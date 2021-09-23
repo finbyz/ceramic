@@ -413,10 +413,16 @@ def html_sales_invoice_data(sales_invoice_map,total_taxes_and_charges):
 				</p>
 			"""
 			for k,v in value.items():
-				table+= f"""<p>
-						{v["qty"]} x {frappe.format(k,{'fieldtype': 'Currency'})} = <span><strong>{frappe.format(v["qty"] * k,{'fieldtype': 'Currency'})}</strong></span>
+				if v['sqf_exists'] == "Yes":
+					table+= f"""<p style="font-size:10px">
+						{v["qty"]} x {frappe.format(k,{'fieldtype': 'Currency'})} x {[15.5]} = <span><strong>{frappe.format(v["qty"] * k,{'fieldtype': 'Currency'})} {[frappe.format(v["qty"]*k*15.5,{'fieldtype': 'Currency'})]}</strong></span> 
 					</p>	
 				"""
+				else:
+					table+= f"""<p style="font-size:10px">
+							{v["qty"]} x {frappe.format(k,{'fieldtype': 'Currency'})} = <span><strong>{frappe.format(v["qty"] * k,{'fieldtype': 'Currency'})}</strong></span>
+						</p>	
+					"""
 	if total_taxes_and_charges:
 		table += f"""<p>
 			<span><strong>Taxes & Charges = {frappe.format(total_taxes_and_charges,{'fieldtype': 'Currency'})}</strong></span>
@@ -443,7 +449,7 @@ def get_sales_invoice_data(filters):
 	
 	si_data = frappe.db.sql(f"""
 		SELECT 
-			gle.name, sii.parent as si_name, si.total,si.rounded_total, sii.item_group,  IF(sii.sqf_rate > 0,sii.sqf_rate,sii.rate) as rate, sii.qty
+			gle.name, sii.parent as si_name, si.total,si.rounded_total, sii.item_group,  IF(sii.sqf_rate > 0,sii.sqf_rate,sii.rate) as rate, sii.qty, IF(sii.sqf_rate > 0,'Yes','No') as sqf_exists
 		FROM
 			`tabGL Entry` as gle
 			JOIN `tabSales Invoice Item` as sii ON sii.parent=gle.voucher_no
@@ -459,10 +465,11 @@ def get_sales_invoice_data(filters):
 		sales_invoice_map.setdefault(row.name, {})\
 			.setdefault(row.item_group, {})\
 			.setdefault(row.rate, frappe._dict({
-				"qty": 0.0,
+				"qty": 0.0,"sqf_exists":''
 			}))
 		sales_invoice_dict = sales_invoice_map[row.name][row.item_group][row.rate]
 		sales_invoice_dict.qty += row.qty
+		sales_invoice_dict.sqf_exists = row.sqf_exists
 
 	return sales_invoice_map,total_taxes_and_charges
 

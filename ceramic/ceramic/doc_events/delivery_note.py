@@ -456,7 +456,7 @@ def create_invoice(source_name, target_doc=None):
 				"rate":"full_rate",
 				"batch_no": "real_batch_no",
 				"stock_uom": "stock_uom",
-				"conversation_factor": "conversation_factor"
+				"conversion_factor": "conversion_factor"
 			},
 			"field_no_map": [
 				"income_account",
@@ -571,7 +571,9 @@ def create_invoice_test(source_name, target_doc=None):
 				"so_detail": "so_detail",
 				"against_sales_order": "sales_order",
 				"serial_no": "serial_no",
-				"cost_center": "cost_center"
+				"cost_center": "cost_center",
+				"stock_uom": "stock_uom",
+				"conversion_factor": "conversion_factor"
 			},
 			"postprocess": update_item,
 			"filter": lambda d: get_pending_qty(d) <= 0 if not doc.get("is_return") else get_pending_qty(d) > 0
