@@ -66,7 +66,7 @@ def generate_data(filters, res):
 		reference_doc_map = {(i.party, i.voucher_no): (i.credit, i.debit, i.balance,i.qty, i.si_details) for i in res if i.company == filters.company and i.reference_doc}
 	else:
 		reference_doc_map = {(i.party, i.voucher_no): (i.credit, i.debit, i.balance, i.qty) for i in res if i.company == filters.company and i.reference_doc}
-
+	# frappe.msgprint(str(reference_doc_map))
 	for d in res:
 		flag = False
 					
@@ -76,14 +76,16 @@ def generate_data(filters, res):
 			d.billed_debit = d.debit
 			d.billed_balance = d.balance
 			
-			if d.reference_doc:
+			if d.reference_doc and reference_doc_map[(d.party, d.reference_doc)]:
+				frappe.msgprint(reference_doc_map[(d.party, d.reference_doc)])
 				if filters.get('print_with_item'):
 					d.total_credit, d.total_debit, d.total_balance,d.qty, d.si_details = reference_doc_map[(d.party, d.reference_doc)]
 				else:
 					d.total_credit, d.total_debit, d.total_balance,d.qty = reference_doc_map[(d.party, d.reference_doc)]
 
 			else:
-				d.total_credit = d.total_debit = d.total_balance = 0
+				frappe.msgpint(d.reference_doc)
+				d.total_credit = d.total_debit = d.total_balance = 0.0
 
 		elif d.company == filters.company and not d.reference_doc:
 			flag = True
@@ -216,7 +218,7 @@ def get_result(filters, account_details):
 		company_placeholder_list += alternate_company
 
 		company_placeholder= ', '.join(f"'{i}'" for i in company_placeholder_list)
-		conditions += (f"AND gle.company in ({company_placeholder})")
+		conditions += (f" AND gle.company in ({company_placeholder})")
 
 	conditions += f" AND gle.`posting_date` >= '{filters.from_date}'"	
 	conditions += f" AND gle.`posting_date` <= '{filters.to_date}'"
