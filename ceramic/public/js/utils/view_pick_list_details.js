@@ -383,6 +383,7 @@ pickListItem = Class.extend({
 					trans_items.push({
 						'item_code': d.item,
 						'rate':d.rate,
+						'sqf_rate':d.sqf_rate,
 						'discounted_rate': d.discounted_rate,
 						'name':d.sales_order_item,
 						'docname':d.sales_order_item,

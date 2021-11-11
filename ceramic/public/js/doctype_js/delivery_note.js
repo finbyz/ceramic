@@ -360,7 +360,6 @@ frappe.ui.form.on('Delivery Note', {
 		frm.doc.items.forEach(function(doc){
 			if (doc.uom != doc.stock_uom){
 				if (doc.stock_qty && doc.qty){
-				console.log(doc.stock_qty/doc.qty)
 				frappe.model.set_value(doc.doctype,doc.name,"conversion_factor",doc.stock_qty/doc.qty)
 				}
 			}
@@ -368,7 +367,6 @@ frappe.ui.form.on('Delivery Note', {
 	},
 	get_taxes: function (frm) {
 		if(frm.doc.tax_category){
-			console.log('called')
 			frappe.call({
 				method: "ceramic.ceramic.doc_events.sales_order.get_tax_template",
 				args: {
@@ -473,7 +471,6 @@ frappe.ui.form.on("Delivery Note Item", {
 		frm.events.calculate_total(frm)
 		if (d.uom != d.stock_uom){
 			if (d.stock_qty && d.qty){
-				console.log(d.stock_qty/d.qty)
 				frappe.model.set_value(cdt,cdn,"conversion_factor",d.stock_qty/d.qty)
 				frm.refresh();
 				}
@@ -489,7 +486,6 @@ frappe.ui.form.on("Delivery Note Item", {
         var doc=locals[cdt][cdn]
 		if (doc.uom != doc.stock_uom){
         if (doc.stock_qty && doc.qty){
-        console.log(doc.stock_qty/doc.qty)
         frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
 		frm.refresh();
         }
@@ -499,7 +495,6 @@ uom:function(frm,cdt,cdn){
 	var doc=locals[cdt][cdn]
 	if (doc.uom != doc.stock_uom){
 	if (doc.stock_qty && doc.qty){
-	console.log(doc.stock_qty/doc.qty)
 	frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
 	}
 }

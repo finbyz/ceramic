@@ -413,9 +413,10 @@ def html_sales_invoice_data(sales_invoice_map,total_taxes_and_charges):
 				</p>
 			"""
 			for k,v in value.items():
+					# {frappe.format(v["qty"] * k,{'fieldtype': 'Currency'})}
 				if v['sqf_exists'] == "Yes":
 					table+= f"""<p style="font-size:10px">
-						{v["qty"]} x {frappe.format(k,{'fieldtype': 'Currency'})} x {[15.5]} = <span><strong>{frappe.format(v["qty"] * k,{'fieldtype': 'Currency'})} {[frappe.format(v["qty"]*k*15.5,{'fieldtype': 'Currency'})]}</strong></span> 
+						{v["qty"]} x {frappe.format(k,{'fieldtype': 'Currency'})} x {[15.5]} = <span><strong> {frappe.format(v["qty"]*k*15.5,{'fieldtype': 'Currency'})}</strong></span> 
 					</p>	
 				"""
 				else:

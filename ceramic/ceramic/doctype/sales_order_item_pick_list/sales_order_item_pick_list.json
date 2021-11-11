@@ -1,4 +1,5 @@
 {
+ "actions": [],
  "creation": "2020-06-25 19:22:15.516785",
  "doctype": "DocType",
  "editable_grid": 1,
@@ -142,8 +143,10 @@
    "read_only": 1
   }
  ],
+ "index_web_pages_for_search": 1,
  "istable": 1,
- "modified": "2021-08-12 15:21:17.855638",
+ "links": [],
+ "modified": "2021-11-10 16:40:56.596973",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Sales Order Item Pick List",

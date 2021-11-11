@@ -214,7 +214,7 @@ def validate_taxes_sales_invoice(self):
 		target_company_abbr = frappe.db.get_value("Company", si_ref_doc.company, "abbr")
 
 		for si_tax in si_ref_doc.taxes:
-			if round(flt(si_tax.tax_amount),1) != round(flt(tax_map.get(si_tax.account_head.replace(target_company_abbr,source_company_abbr))),1):
+			if round(flt(si_tax.tax_amount)) != round(flt(tax_map.get(si_tax.account_head.replace(target_company_abbr,source_company_abbr)))):
 				frappe.throw("Tax Amount is Different in Row: {}".format(si_tax.idx))
 
 def update_status_pick_list(self):

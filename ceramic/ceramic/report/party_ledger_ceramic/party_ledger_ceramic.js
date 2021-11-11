@@ -86,7 +86,8 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 		{
 			"label": __("Show Unlinked Transactions"),
 			"fieldname": "show_unlinked_transactions",
-			"fieldtype": "Check"
+			"fieldtype": "Check",
+			"default":1,
 		},	
 		{
 			"label": __("Show Only Unlinked Transactions"),
@@ -120,7 +121,6 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 					});
 				}
 			}
-			
 		})
 	
 	}

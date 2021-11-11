@@ -277,6 +277,7 @@ frappe.ui.form.on('Pick List', {
 							frappe.model.set_value(d.doctype, d.name, 'qty', item.qty);
 							frappe.model.set_value(d.doctype, d.name, 'real_qty', item.real_qty);
 							frappe.model.set_value(d.doctype, d.name, 'rate', item.rate);
+							frappe.model.set_value(d.doctype, d.name, 'sqf_rate', item.sqf_rate);
 							frappe.model.set_value(d.doctype, d.name, 'discounted_rate', item.discounted_rate);
 							frappe.model.set_value(d.doctype, d.name, 'picked_qty', item.picked_qty);
 							frappe.model.set_value(d.doctype, d.name, 'batch_no', item.batch_no);

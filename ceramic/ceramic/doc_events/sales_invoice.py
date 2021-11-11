@@ -17,7 +17,7 @@ def before_validate(self, method):
 			
 	self.dont_replicate = 1
 	if self.si_ref:
-		invoice_company, invoice_net_total = frappe.db.get_value("Sales Invoice",self.si_ref,["company","net_total"])
+		invoice_company, invoice_net_total, total_qty = frappe.db.get_value("Sales Invoice",self.si_ref,["company","net_total","total_qty"])
 
 		for item in self.items:
 			item.discounted_amount = invoice_net_total * item.net_amount / self.net_total
@@ -25,7 +25,9 @@ def before_validate(self, method):
 
 			# if not item.rate and item.delivery_childname:
 			# 	item.rate = frappe.db.get_value("Delivery Note Item", item.delivery_childname, 'discounted_rate')
-	
+		if self.authority == "Unauthorized":
+			self.total_si_qty = flt(total_qty)
+
 	if self.authority == "Unauthorized":
 		for item in self.items:
 			item.full_rate = 0

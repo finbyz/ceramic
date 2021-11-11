@@ -617,7 +617,6 @@ frappe.ui.form.on('Sales Order', {
 						// 	var val=this.get_value();
 						// 	frappe.msgprint(val)
 						// 	frappe.throw("You cannot change item group")
-						// 	console.log("change")
 						// 	frm.refresh();
 						// }
 					},
@@ -1000,7 +999,6 @@ frappe.ui.form.on('Sales Order', {
 		frm.doc.items.forEach(function(doc){
 			if (doc.uom != doc.stock_uom){
 				if (doc.stock_qty && doc.qty){
-				console.log(doc.stock_qty/doc.qty)
 				frappe.model.set_value(doc.doctype,doc.name,"conversion_factor",doc.stock_qty/doc.qty)
 				}
 			}
@@ -1056,7 +1054,6 @@ frappe.ui.form.on("Sales Order Item", {
 		var doc=locals[cdt][cdn]
 		if (doc.uom != doc.stock_uom){
         if (doc.stock_qty && doc.qty){
-        console.log(doc.stock_qty/doc.qty)
         frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
         }
 	}
@@ -1094,7 +1091,6 @@ frappe.ui.form.on("Sales Order Item", {
         var doc=locals[cdt][cdn]
 		if (doc.uom != doc.stock_uom){
         if (doc.stock_qty && doc.qty){
-        console.log(doc.stock_qty/doc.qty)
         frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
         }
     }
@@ -1103,7 +1099,6 @@ uom:function(frm,cdt,cdn){
 	var doc=locals[cdt][cdn]
 	if (doc.uom != doc.stock_uom){
 	if (doc.stock_qty && doc.qty){
-	console.log(doc.stock_qty/doc.qty)
 	frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
 	}
 }

@@ -100,13 +100,13 @@ class AccountsReceivablePrimaryCustomer(ReceivablePayableReport):
 
 
 		self.data = sorted(self.data, key = lambda i: (i['next_follow_up_date'], i['primary_customer'], i['party']))
-		if row.next_follow_up_date == dt.datetime.strptime("2100-10-10", '%Y-%m-%d').date():
-			row.next_follow_up_date = None
+		# if row.next_follow_up_date == dt.datetime.strptime("2100-10-10", '%Y-%m-%d').date():
+		# 	row.next_follow_up_date = None
 		# d = [item for item in self.data if 'next_follow_up_date' != dt.datetime.strptime("2023-05-05", '%Y-%m-%d').date()]
 		# self.data = sorted(d, key=lambda i: (i['next_follow_up_date'], i['primary_customer'], i['party']))
-		# for row in self.data:
-		# 	if row.next_follow_up_date == dt.datetime.strptime("2100-10-10", '%Y-%m-%d').date():
-		# 		row.next_follow_up_date = None
+		for row in self.data:
+			if row.next_follow_up_date == dt.datetime.strptime("2100-10-10", '%Y-%m-%d').date():
+				row.next_follow_up_date = None
 				
 
 	def remark_map(self):

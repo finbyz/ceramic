@@ -20,7 +20,20 @@ def validate(self, method):
 		if item.qty < 0:
 			frappe.throw(f"Row: {item.idx} Quantity can not be negative.")
 
+def validate_sales_order(self):
+	if self.sales_order:
+		status = frappe.db.get_value("Sales Order",self.sales_order,"status")
+		if status == "Closed" or status == "Cancelled":
+			frappe.throw(_(f"Sales Order Cannot be cancelled or submitted"))
+
+	for item in self.sales_order_item:
+		if item.sales_order:
+			status = frappe.db.get_value("Sales Order",item.sales_order,"status")
+			if status == "Closed" or status == "Cancelled":
+				frappe.throw(_(f"ROW: {item.idx} : Sales Order Cannot be cancelled or submitted"))
+
 def before_submit(self, method):
+	validate_sales_order(self)
 	update_available_qty(self)
 	update_remaining_qty(self)
 	self.picked_sales_orders = []
@@ -724,6 +737,7 @@ def get_sales_order_items(sales_order):
 			'real_qty': item.real_qty - item.delivered_real_qty,
 			'item_code': item.item_code,
 			'rate': item.rate,
+			'sqf_rate': item.sqf_rate,
 			'discounted_rate': item.discounted_rate,
 			'picked_qty': item.picked_qty + item.delivered_without_pick - item.delivered_qty,
 			'delivered_qty': item.delivered_qty,

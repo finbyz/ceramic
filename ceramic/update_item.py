@@ -182,7 +182,9 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
 			comment += f" Qty Change From {child_item.qty} to {d.get('qty')}."
 		if d.get('rate') != child_item.rate or d.get('discounted_rate') != child_item.discounted_rate:
 			comment += f" Rate Changed in Item: {d.get('item_code')}"
-		
+		if d.get('sqf_rate') != child_item.sqf_rate or d.get('discounted_rate') != child_item.discounted_rate:
+			comment += f"SQF Rate Changed in Item: {d.get('item_code')}"
+
 		if parent_doctype == "Sales Order" and flt(d.get("qty")) < flt(child_item.delivered_qty):
 			frappe.throw(_("Cannot set quantity less than delivered quantity"))
 
