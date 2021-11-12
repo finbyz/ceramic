@@ -62,10 +62,10 @@ def generate_data(filters, res):
 	cash_balance_total = opening['cash_balance']
 	qty_total = 0
 
-	if filters.get('print_with_item'):
-		reference_doc_map = {(i.party, i.voucher_no): (i.credit, i.debit, i.balance,i.qty, i.si_details) for i in res if i.company == filters.company and i.reference_doc}
-	else:
-		reference_doc_map = {(i.party, i.voucher_no): (i.credit, i.debit, i.balance, i.qty) for i in res if i.company == filters.company and i.reference_doc}
+	# if filters.get('print_with_item'):
+	reference_doc_map = {(i.voucher_no): (i.credit, i.debit, i.balance,i.qty, i.si_details) for i in res if i.company == filters.company and i.reference_doc}
+	# else:
+	# 	reference_doc_map = {(i.party, i.voucher_no): (i.credit, i.debit, i.balance, i.qty) for i in res if i.company == filters.company and i.reference_doc}
 
 	for d in res:
 		flag = False
@@ -76,20 +76,18 @@ def generate_data(filters, res):
 			d.billed_debit = float(d.debit)
 			d.billed_balance = float(d.balance)
 			
-			if d.reference_doc and d.party :
-				if ("('{}','{}')".format(d.party, d.reference_doc)) in reference_doc_map:
-					if filters.get('print_with_item'):
-						d.total_credit, d.total_debit, d.total_balance,d.qty, d.si_details = reference_doc_map["('{}','{}')".format(d.party, d.reference_doc)]
-					else:
-						d.total_credit, d.total_debit, d.total_balance,d.qty = reference_doc_map["('{}','{}')".format(d.party, d.reference_doc)]
-				else:
-					d.total_credit = d.total_debit = d.total_balance = float(0)
+			if d.reference_doc:
+				# if filters.get('print_with_item'):
+				d.total_credit, d.total_debit, d.total_balance,d.qty, d.si_details = reference_doc_map[(d.reference_doc)]
+				# else:
+					# d.total_credit, d.total_debit, d.total_balance,d.qty = reference_doc_map[(d.party, d.reference_doc)]
+
 			else:
-				d.total_credit = d.total_debit = d.total_balance = float(0)
+				d.total_credit = d.total_debit = d.total_balance = 0
 
 		elif d.company == filters.company and not d.reference_doc:
 			flag = True
-			d.total_debit = float(d['debit'])
+			d.total_debit = d.debit
 			d.total_credit = d.credit
 			d.total_balance = d.balance
 

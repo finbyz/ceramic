@@ -582,13 +582,6 @@ def ignore_permission(self):
 	if self._action == "update_after_submit":
 		self.flags.ignore_validate_update_after_submit = True
 
-def checking_rate(self):
-	""" This function is use to calculate rate is not 0 if status is apporved """
-
-	if self.workflow_state == 'Approved':
-		for row in self.items:
-			if not row.rate:
-				frappe.throw(_(f"Row {row.idx}: {row.item_code} Rate cannot be 0 in Approved Sales Order {self.name}."))
 
 def remove_pick_list(self):
 	from ceramic.ceramic.doc_events.pick_list import update_delivered_percent

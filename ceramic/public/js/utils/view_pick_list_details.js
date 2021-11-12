@@ -180,7 +180,6 @@ pickListItem = Class.extend({
 				r.message.forEach(value => {
 					value.actual_available_qty = value.available_qty
 					value.available_qty = value.actual_available_qty - value.picked_qty
-					console.log(value)
 					picked_item_location.grid.df.data.push({
 						'batch_no': value.batch_no,
 						'lot_no': value.lot_no,
@@ -409,10 +408,8 @@ pickListItem = Class.extend({
 								pick_list_item: row.pick_list_item
 							})
 						})
-						console.log(items)
 						frappe.call({
 							method: 'ceramic.ceramic.doc_events.pick_list.update_pick_list',
-							freeze: true,
 							args: {
 								items: items
 							},
