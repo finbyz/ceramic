@@ -44,16 +44,28 @@ def update_child_price(parent_doctype, trans_items, parent_doctype_name, child_d
 		
 		
 
+	comment = ''
 	parent_table= frappe.db.get_all("Sales Order Item",{'parent':parent_doctype_name})
 	for child_item in parent_table:
 		child_doc=frappe.get_doc("Sales Order Item", child_item)
 		if child_doc.item_group in item_group_list:
+			if item.get('rate') != child_doc.rate:
+				comment += f"Rate Changed in Item Group: {item.get('item_group')} , "
+			if item.get('sqf_rate') != child_doc.sqf_rate :
+				comment += f"SQF Rate Changed for Item Goups: {item.get('item_group')} , "
+			if item.get('discount_rate') != child_doc.discounted_rate :
+				comment += f"Discounted Rate Changed for Item Goups: {item.get('item_group')} , "
+			# if item.get('item_group') != child_doc.item_code:
+			# 	comment += f""" Item Change From {frappe.bold(child_doc.item_code)} to {item.get('item_group')}. """
+				# href='{get_url_to_form("Item Group", child_doc.item_group)}'
+				# href='{frappe.bold(get_url_to_form("Item Group", item.get("item_group")))}'
+
 			if item.get("item_group") not in item_group_list:
 				item_group_list.append(child_doc.item_group)
 
 			child_doc.item_group
 			if not flt(price_dict[child_doc.item_group]):
-					price_dict[child_doc.item_group] = child_item.rate
+					price_dict[child_doc.item_group] = child_doc.rate
 			precision = child_doc.precision("rate") or 2
 
 			if flt(child_doc.billed_amt, precision) > flt(flt(price_dict[child_doc.item_group]) * flt(child_doc.get("qty")), precision):
@@ -99,6 +111,16 @@ def update_child_price(parent_doctype, trans_items, parent_doctype_name, child_d
 			child_doc.save()
 		else:
 			frappe.throw("Not Permitted to change Item Group")
+	if comment :
+		comment_doc = frappe.new_doc("Comment")
+		comment_doc.comment_type = "Info"
+		comment_doc.comment_email = frappe.session.user
+		comment_doc.reference_doctype = "Sales Order"
+		comment_doc.reference_name = parent_doctype_name
+
+		comment_doc.content =  ":" +comment
+
+		comment_doc.save()
 	parent.calculate_taxes_and_totals()
 
 
