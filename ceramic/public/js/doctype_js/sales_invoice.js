@@ -192,7 +192,8 @@ frappe.ui.form.on('Sales Invoice', {
             })
         }
         frm.trigger('fetch_city');
-        frm.trigger('set_filter_queries')
+        frm.trigger('set_filter_queries');
+        frm.trigger('update_payment_terms_from_sales_order');
         // if(frm.doc.docstatus == 0 && frm.doc.si_ref && frm.doc.name.includes("New Sales Invoice")){
         // 	frappe.db.get_value("Sales Invoice",frm.doc.si_ref,["company_series","naming_series","series_value"],function(r){
         // 		frm.set_value("naming_series",'A' + String(r.company_series) + r.naming_series)
@@ -216,7 +217,8 @@ frappe.ui.form.on('Sales Invoice', {
             })
         }
         frm.trigger('fetch_city');
-        frm.trigger('set_filter_queries')
+        frm.trigger('set_filter_queries');
+        frm.trigger('update_payment_terms_from_sales_order');
 	},
     shipping_address_name: function(frm){
         frm.trigger('fetch_city');
@@ -342,6 +344,7 @@ frappe.ui.form.on('Sales Invoice', {
         frm.set_value("total_net_weight", total_net_weight);
     },
     update_payment_terms_from_sales_order: function(frm){
+        if (frm.doc.docstatus == 0 && frm.doc.items)
         if (frm.doc.items[0].sales_order){
             frappe.db.get_value("Sales Order",frm.doc.items[0].sales_order,"payment_terms_template", function(r){
                 if (frm.doc.payment_terms_template != r.payment_terms_template){

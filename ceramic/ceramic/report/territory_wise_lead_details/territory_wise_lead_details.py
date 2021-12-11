@@ -22,6 +22,7 @@ def get_columns(filters):
 		{"label": _("Person Name"), "fieldname": "lead_name", "fieldtype": "Data","width": 170},
 		{"label": _("Territory"), "fieldname": "territory", "fieldtype": "Link", "options": "Territory", "width": 100},
 		{"label": _("Parent Territory"), "fieldname": "parent_territory", "fieldtype": "Link", "options": "Territory", "width": 100},
+		{"label": _("City"), "fieldname": "city", "fieldtype": "Data", "width": 100},
 		{"label": _("State"), "fieldname": "state", "fieldtype": "Data", "width": 100},
 		{"label": _("Customer Group"), "fieldname": "customer_group", "fieldtype": "Link", "options": "Customer Group","width": 100},
 		{"label": _("Size of Business"), "fieldname": "size_of_business", "fieldtype": "Data", "width": 90},
@@ -68,7 +69,7 @@ def get_data(filters):
 	
 	if filters.get('show_product'):
 		data = frappe.db.sql("""
-			select l.name, l.status, l.lead_name, l.territory, t.parent_territory, l.state, l.customer_group, l.company_name,
+			select l.name, l.status, l.lead_name, l.territory, t.parent_territory, l.city, l.state, l.customer_group, l.company_name,
 			l.size_of_business, pl.product_looking_for_details as products_looking_for, l.cash_and_carry, l.reference_reviews_and_other_information, 
 			l.payment_performance_or_relations, l.source, pd.previous_details_item as previously_worked_with, l.lead_owner, l.phone, l.mobile_no, l.fax
 			from `tabLead` as l 

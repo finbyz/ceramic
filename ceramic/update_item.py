@@ -192,10 +192,13 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
 			# 	child_item = set_purchase_order_defaults(parent_doctype, parent_doctype_name, child_docname, d)
 		else:
 			child_item = frappe.get_doc(parent_doctype + ' Item', d.get("docname"))
+			
+			if child_item.item_code != d.get("item_code"):
+				frappe.throw("Please delete old item row and add new row for item change")
+
 			if child_item.item_code == d.get("item_code") and (not d.get("rate") or flt(child_item.get("rate")) == flt(d.get("rate"))) and flt(child_item.get("qty")) == flt(d.get("qty")) and flt(child_item.get("discounted_rate")) == flt(d.get("discounted_rate")) and flt(child_item.get("real_qty")) == flt(d.get("real_qty")) and flt(child_item.get("sqf_rate")) == flt(d.get("sqf_rate")):
 				continue
 
-		
 		comment = ''
 		
 		if d.get('item_code') != child_item.item_code:

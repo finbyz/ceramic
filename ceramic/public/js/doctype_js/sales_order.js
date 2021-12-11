@@ -53,6 +53,12 @@ erpnext.utils.update_child_items = function (opts) {
 					disabled: 0,
 					columns: 3,
 					label: __('Item Code'),
+					change: function(){
+						let item_code = this.get_value();
+						if(item_code){ 
+							this.grid_row.on_grid_fields_dict.rate.set_value(0);		
+						}
+					},
 				}, {
 					fieldtype: 'Float',
 					fieldname: "qty",

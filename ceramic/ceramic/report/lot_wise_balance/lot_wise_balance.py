@@ -490,4 +490,4 @@ def create_stock_entry(company,warehouse,item_code,balance_qty,buying_unit_price
 			url = get_url_to_form("Stock Entry", se.name)
 			frappe.msgprint("Stock Entry <b><a href='{url}'>{name}</a></b> has been created successfully!".format(url=url, name=frappe.bold(se.name)))
 		except Exception as e:
-			frappe.msgprint(e)
+			frappe.throw(str(e))
