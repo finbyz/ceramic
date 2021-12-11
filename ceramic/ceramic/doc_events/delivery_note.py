@@ -201,6 +201,8 @@ def before_submit(self, method):
 	check_item_without_pick(self)
 	update_status_pick_list_and_sales_order(self)
 	validate_taxes_sales_invoice(self)
+	if not self.loading_notes:
+		frappe.throw(_('Loading Notes is mandatory'), frappe.MandatoryError)
 
 def validate_taxes_sales_invoice(self):
 	tax_map={}

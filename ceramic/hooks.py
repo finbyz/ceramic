@@ -167,14 +167,6 @@ doctype_list_js = {
 
 # Scheduled Tasks
 # ---------------
-
-# scheduler_events = {
-# 	"all": [
-# 		"ceramic.tasks.all"
-# 	],
-# 	"daily": [
-# 		"ceramic.tasks.daily"
-# 	],
 # 	"hourly": [
 # 		"ceramic.tasks.hourly"
 # 	],
@@ -184,11 +176,11 @@ doctype_list_js = {
 # 	"monthly": [
 # 		"ceramic.tasks.monthly"
 # 	]
-# }
 
 scheduler_events = {
 	"daily": [
-		"ceramic.ceramic.doc_events.sales_order.schedule_daily"
+		"ceramic.ceramic.doc_events.sales_order.schedule_daily",
+		"ceramic.payment_reconcillation.execute"
 	]
 }
 

@@ -75,7 +75,7 @@ def update_payment_entries(self):
 				row.voucher_detail_no = None
 				row.difference_amount = 0
 				row.difference_account = None
-				if row.against_voucher not in payment_doc_reference_list:
+				if row.against_voucher and row.against_voucher not in payment_doc_reference_list:
 					row.against_voucher_type = row.reference_doctype
 					row.grand_total = row.total_amount
 					update_reference_in_payment_entry(row, payment_doc)
