@@ -75,6 +75,9 @@ def on_submit(self, test):
 			frappe.db.set_value("Sales Invoice",self.si_ref,"si_ref",self.name)
 		elif si_ref != self.name:
 			frappe.throw("Sales Invoice already generated for: {}".format(frappe.bold(self.si_ref)))
+	
+	if not self.loading_notes:
+		frappe.throw(_('Loading Notes is mandatory'), frappe.MandatoryError)
 			
 def before_update_after_submit(self, method):
 	"""On Update after Submit Custom Function for Sales Invoice"""
