@@ -4,6 +4,7 @@ import frappe
 from frappe import _, msgprint
 from frappe.model.document import Document
 from frappe.utils import flt, getdate, nowdate, today
+from frappe.utils.background_jobs import enqueue, get_jobs
 
 import erpnext
 from erpnext.accounts.utils import get_outstanding_invoices, reconcile_against_document
@@ -15,7 +16,11 @@ from erpnext.accounts.party import get_party_account
 # from frappe.utils.data import flt
 # # from ceramic.ceramic.report.accounts_receivable_ceramic.accounts_receivable_ceramic import ReceivablePayableReport
 
-def execute(filters=None):
+def execute():
+	enqueue(execute_background,queue= "long", timeout= 10800)
+	# execute_background()
+
+def execute_background(filters=None):
 	company_list = frappe.db.get_all("Company",{"authority":"Authorized"},pluck="name")
 
 	for company in company_list:
