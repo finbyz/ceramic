@@ -967,9 +967,6 @@ def send_media_whatsapp(mobile_number,content,path_url):
 		try:
 			input_box = driver.find_element_by_css_selector('._1LbR4')
 			input_box.send_keys(content)
-			WebDriverWait(driver,60).until(EC.element_to_be_clickable((By.CSS_SELECTOR, '._4sWnG')))
-			click_element = driver.find_element_by_css_selector('._4sWnG')
-			driver.execute_script("arguments[0].click();", click_element)
 		except:
 			ss_name_sixth =  'whatsapp error ' + frappe.session.user + 'sixth' + frappe.generate_hash(length=5) +  '.png'
 			# f_sixth = save_file(ss_name_sixth, '', '','')
@@ -984,6 +981,27 @@ def send_media_whatsapp(mobile_number,content,path_url):
 			frappe.db.commit()
 			driver.quit()
 			return error_log_sixth.name 
+
+
+		try:
+			WebDriverWait(driver,60).until(EC.element_to_be_clickable((By.CSS_SELECTOR, '._4sWnG')))
+			click_element = driver.find_element_by_css_selector('._4sWnG')
+			driver.execute_script("arguments[0].click();", click_element)
+		except:
+			ss_name_sixth_1 =  'whatsapp error ' + frappe.session.user + 'sixth_1' + frappe.generate_hash(length=5) +  '.png'
+			# f_sixth = save_file(ss_name_sixth_1, '', '','')
+			driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_sixth_1)
+			error_log_sixth_1 = frappe.log_error(frappe.get_traceback(),"Error while trying to send the media file in whatsapp in {} : {}".format(doctype,name))
+			f_sixth_1 = frappe.new_doc("File")
+			f_sixth_1.file_url = "/files/"+ss_name_sixth_1
+			f_sixth_1.attached_to_doctype = 'Error Log'
+			f_sixth_1.attached_to_name = error_log_sixth_1.name
+			f_sixth_1.flags.ignore_permissions = True
+			f_sixth_1.insert()
+			frappe.db.commit()
+			driver.quit()
+			return False
+
 	try:
 		WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.CSS_SELECTOR, 'span[data-icon="clip"]')))
 		WebDriverWait(driver, 60).until(EC.element_to_be_clickable((By.CSS_SELECTOR, 'span[data-icon="clip"]')))
