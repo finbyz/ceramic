@@ -59,7 +59,7 @@ def generate_data(filters, res):
 	billed_balance_total = opening['billed_balance']
 	cash_balance_total = opening['cash_balance']
 
-	reference_doc_map = {(i.party, i.voucher_no): (i.credit, i.debit, i.balance) for i in res if i.company == filters.company and i.reference_doc}
+	reference_doc_map = {(i.voucher_no): (i.credit, i.debit, i.balance) for i in res if i.company == filters.company and i.reference_doc}
 
 	for d in res:
 		flag = False
@@ -71,7 +71,7 @@ def generate_data(filters, res):
 			d.billed_balance = d.balance
 			
 			if d.reference_doc:
-				d.total_credit, d.total_debit, d.total_balance = reference_doc_map[(d.party, d.reference_doc)]
+				d.total_credit, d.total_debit, d.total_balance = reference_doc_map[(d.reference_doc)]
 			else:
 				d.total_credit = d.total_debit = d.total_balance = 0
 

@@ -33,9 +33,9 @@ def on_update_after_submit(self, method):
 		frappe.db.set_value("Payment Entry", self.pe_ref, 'primary_customer', self.primary_customer)
 	update_payment_entries(self)
 
-	if self.authority == "Unauthorized":
-		self.make_gl_entries(cancel=1)
-		self.make_gl_entries(cancel=0)	
+	# if self.authority == "Unauthorized":
+	# 	self.make_gl_entries(cancel=1)
+	# 	self.make_gl_entries(cancel=0)	
 	
 def update_payment_entries(self):
 	authority = frappe.db.get_value("Company", self.company, 'authority')
@@ -62,7 +62,7 @@ def update_payment_entries(self):
 					frappe.db.set_value("Purchase Invoice", item.reference_name, 'pay_amount_left', diff_value)
 
 
-	if self.pe_ref and not self.get('dont_replicate'):
+	if self.pe_ref and not self.get('dont_replicate') and authority == "Authorized":
 		payment_doc = frappe.get_doc("Payment Entry", self.pe_ref)
 		payment_doc.dont_replicate = 1
 		payment_doc.db_set('primary_customer',self.primary_customer)
@@ -79,8 +79,19 @@ def update_payment_entries(self):
 					row.against_voucher_type = row.reference_doctype
 					row.grand_total = row.total_amount
 					update_reference_in_payment_entry(row, payment_doc)
-	
+					payment_doc.make_gl_entries(cancel=1)
+					payment_doc.make_gl_entries(cancel=0)	
 
+					if payment_doc.get('transaction_status'):
+						frappe.db.sql(f"""
+							update 
+								`tabGL Entry` as gle
+							SET
+								gle.transaction_status = '{payment_doc.transaction_status}'
+							where
+								gle.is_cancelled = 0 and gle.party_type in ('Customer','Supplier') and gle.party is not null
+								and gle.voucher_type = '{payment_doc.doctype}' and gle.voucher_no = '{payment_doc.name}'
+						""")
 
 def on_submit(self, method):
 	"""On Submit Custom Function for Payment Entry"""

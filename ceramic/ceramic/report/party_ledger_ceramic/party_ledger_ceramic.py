@@ -631,7 +631,7 @@ def get_report_data_pdf(filters):
 @frappe.whitelist()
 def generate_report_pdf(html,filters):
 	filters = json.loads(filters)
-	filecontent = get_pdf(html,{"orientation":"Landscape"})
+	filecontent = get_pdf(html,{"orientation":"Portrait"})
 	pdf_hash = frappe.utils.generate_hash(length=10)
 	try:
 		primary_customer = filters['primary_customer']

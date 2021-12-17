@@ -21,7 +21,7 @@ def execute():
 	# execute_background()
 
 def execute_background(filters=None):
-	company_list = frappe.db.get_all("Company",{"authority":"Authorized"},pluck="name")
+	company_list = frappe.db.get_all("Company",{"authority":"Authorized"},pluck= 'name', order_by= "authority ASC")
 
 	for company in company_list:
 		filters = {"company": company , "range1": "30", "range2": "60", "range3": "90",
@@ -362,6 +362,9 @@ def get_conditions(self, get_invoices=False, get_payments=False, get_return_invo
 		if self.maximum_payment_amount:
 			condition += " and unallocated_amount <= {0}".format(flt(self.maximum_payment_amount)) if get_payments \
 				else " and total_debit <= {0}".format(flt(self.maximum_payment_amount))
+
+		if (get_payments and frappe.db.get_value("Company", self.company, "authority") == "Unauthorized"):
+			condition += " and authority = 'Unauthorized' and pe_ref is null "
 
 	return condition
 
