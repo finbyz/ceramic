@@ -180,7 +180,7 @@ doctype_list_js = {
 scheduler_events = {
 	"daily": [
 		"ceramic.ceramic.doc_events.sales_order.schedule_daily",
-		"ceramic.payment_reconcillation.execute"
+		# "ceramic.payment_reconcillation.execute"
 	]
 }
 

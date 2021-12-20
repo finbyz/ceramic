@@ -991,7 +991,7 @@ def send_media_whatsapp(mobile_number,content,path_url):
 			ss_name_sixth_1 =  'whatsapp error ' + frappe.session.user + 'sixth_1' + frappe.generate_hash(length=5) +  '.png'
 			# f_sixth = save_file(ss_name_sixth_1, '', '','')
 			driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_sixth_1)
-			error_log_sixth_1 = frappe.log_error(frappe.get_traceback(),"Error while trying to send the media file in whatsapp in {} : {}".format(doctype,name))
+			error_log_sixth_1 = frappe.log_error(frappe.get_traceback(),"Error while trying to send the media file in whatsapp")
 			f_sixth_1 = frappe.new_doc("File")
 			f_sixth_1.file_url = "/files/"+ss_name_sixth_1
 			f_sixth_1.attached_to_doctype = 'Error Log'

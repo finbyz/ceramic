@@ -172,17 +172,28 @@ def create_payment_entry(self):
 			reference_name = source_doc.reference_name
 			if source_parent.payment_type == 'Pay':
 				if source_doc.reference_doctype == 'Purchase Invoice':
+
 					target_doc.reference_name = frappe.db.get_value("Purchase Invoice", reference_name, 'pi_ref')
 					target_doc.total_amount = frappe.db.get_value("Purchase Invoice", target_doc.reference_name, 'rounded_total') or frappe.db.get_value("Purchase Invoice", target_doc.reference_name, 'total')
 					target_doc.outstanding_amount = frappe.db.get_value("Purchase Invoice", target_doc.reference_name, 'outstanding_amount')
-					target_doc.allocated_amount = min(target_doc.outstanding_amount - (frappe.db.get_value("Purchase Invoice", target_doc.reference_name, 'pay_amount_left')), source_doc.allocated_amount)
+					target_allocated_amount = min(target_doc.outstanding_amount - (frappe.db.get_value("Purchase Invoice", target_doc.reference_name, 'pay_amount_left')), source_doc.allocated_amount)
+					
+					if target_allocated_amount > target_doc.outstanding_amount:
+						target_allocated_amount = target_doc.outstanding_amount
+					
+					target_doc.allocated_amount = target_allocated_amount
 
 			if source_parent.payment_type == 'Receive':
 				if source_doc.reference_doctype == 'Sales Invoice':
 					target_doc.reference_name = frappe.db.get_value("Sales Invoice", reference_name, 'si_ref')
 					target_doc.total_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'rounded_total') or frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'total')
 					target_doc.outstanding_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'outstanding_amount')
-					target_doc.allocated_amount = min(target_doc.outstanding_amount - (frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'pay_amount_left')), source_doc.allocated_amount)
+					target_allocated_amount = min(target_doc.outstanding_amount - (frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'pay_amount_left')), source_doc.allocated_amount)
+
+					if target_allocated_amount > target_doc.outstanding_amount:
+						target_allocated_amount = target_doc.outstanding_amount
+
+					target_doc.allocated_amount = target_allocated_amount
 
 		fields = {
 			"Payment Entry": {
