@@ -630,3 +630,74 @@ def set_status(self):
 		else:
 			self.status = 'Draft'
 			self.db_set("status","Draft")
+
+
+@frappe.whitelist()
+def unallocate_payment(child_doc_name,parent_doc_name,reference_doctype,reference_name):
+	if reference_doctype in ['Sales Invoice','Purchase Invoice']:
+
+		deleted_row = frappe.db.sql(f"select allocated_amount from `tabPayment Entry Reference` where name = '{child_doc_name}'",as_dict=True)
+
+		frappe.db.sql(f"delete from `tabPayment Entry Reference` where name = '{child_doc_name}'")
+
+		doc = frappe.get_doc("Payment Entry",parent_doc_name)
+		doc.set_amounts()
+		doc.db_update()
+		doc.make_gl_entries(cancel=1)
+		doc.make_gl_entries(cancel=0)	
+		
+		authority = frappe.get_value("Company", doc.company, 'authority')
+		if authority == "Unauthorized" and not doc.pe_ref:
+			diff_value = frappe.db.get_value(reference_doctype, reference_name, 'pay_amount_left')
+			frappe.db.set_value(reference_doctype, reference_name, 'pay_amount_left', diff_value + deleted_row[0].allocated_amount)
+
+		update_outstanding_amt(
+			doc.paid_from if doc.payment_type == "Receive" else doc.paid_to,
+			doc.party_type,
+			doc.party,
+			reference_doctype,
+			reference_name
+		)
+
+		ref_doc = frappe.get_doc(reference_doctype, reference_name)
+		ref_doc.delink_advance_entries(doc.name)
+
+
+		return "Payment Unallocated Successfully"
+	else:
+		return "Not able to Unallocate the Payment"
+	
+
+def update_outstanding_amt(account, party_type, party, against_voucher_type, against_voucher):
+	if party_type and party:
+		party_condition = " and party_type={0} and party={1}"\
+			.format(frappe.db.escape(party_type), frappe.db.escape(party))
+	else:
+		party_condition = ""
+
+	if against_voucher_type == "Sales Invoice":
+		party_account = frappe.db.get_value(against_voucher_type, against_voucher, "debit_to")
+		account_condition = "and account in ({0}, {1})".format(frappe.db.escape(account), frappe.db.escape(party_account))
+	else:
+		account_condition = " and account = {0}".format(frappe.db.escape(account))
+
+	# get final outstanding amt
+	bal = flt(frappe.db.sql("""
+		select sum(debit_in_account_currency) - sum(credit_in_account_currency)
+		from `tabGL Entry`
+		where is_cancelled = 0 and against_voucher_type=%s and against_voucher=%s
+		and voucher_type != 'Invoice Discounting'
+		{0} {1}""".format(party_condition, account_condition),
+		(against_voucher_type, against_voucher))[0][0] or 0.0)
+
+	if against_voucher_type == 'Purchase Invoice':
+		bal = -bal
+
+	if against_voucher_type in ["Sales Invoice", "Purchase Invoice"]:
+		ref_doc = frappe.get_doc(against_voucher_type, against_voucher)
+
+		# Didn't use db_set for optimisation purpose
+		ref_doc.outstanding_amount = bal
+		frappe.db.set_value(against_voucher_type, against_voucher, 'outstanding_amount', bal)
+
+		ref_doc.set_status(update=True)
