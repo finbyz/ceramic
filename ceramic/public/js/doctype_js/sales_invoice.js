@@ -243,7 +243,6 @@ frappe.ui.form.on('Sales Invoice', {
                     frm.doc.sales_team = []
                     frappe.db.get_value("Company",frm.doc.company,"alternate_company", function(r){
                     frappe.model.with_doc("Customer", frm.doc.customer, function() {
-                        
                         var cus_doc = frappe.model.get_doc("Customer", frm.doc.customer)
                         $.each(cus_doc.sales_team, function(index, row) {
                             if (row.company == frm.doc.company || row.company == r.alternate_company) {
@@ -318,6 +317,68 @@ frappe.ui.form.on('Sales Invoice', {
             frm.set_value('primary_customer', frm.doc.customer)
         }
         frm.trigger('calculate_total');
+        // frm.trigger('customer')
+    },
+    set_sales_team_details: function(frm){
+        if (frm.doc.customer && !frm.doc.primary_customer) {
+                setTimeout(function() {
+                    frm.doc.sales_team = []
+                    frappe.db.get_value("Company",frm.doc.company,"alternate_company", function(r){
+                    frappe.model.with_doc("Customer", frm.doc.customer, function() {
+                        var cus_doc = frappe.model.get_doc("Customer", frm.doc.customer)
+                        $.each(cus_doc.sales_team, function(index, row) {
+                            if (row.company == frm.doc.company || row.company == r.alternate_company) {
+
+                                if (row.sales_person) {
+                                    let st = frm.add_child("sales_team");
+                                    st.sales_person = row.sales_person
+                                    st.contact_no = row.contact_no
+                                    st.allocated_percentage = row.allocated_percentage
+                                    st.allocated_amount = row.allocated_amount
+                                    st.commission_rate = row.commission_rate
+                                    st.incentives = row.incentives
+                                    st.company = row.company
+                                    st.regional_sales_manager = frm.doc.regional_sales_manager
+                                    st.sales_manager = row.sales_manager
+                                }
+                            }
+                        })
+                        frm.refresh_field("sales_team");
+                    });
+                })
+                }, 1000);
+            }
+
+
+            if (frm.doc.customer && frm.doc.primary_customer) {
+                setTimeout(function() {
+                    frm.doc.sales_team = []
+                    frappe.db.get_value("Company",frm.doc.company,"alternate_company", function(r){
+                    frappe.model.with_doc("Customer", frm.doc.primary_customer, function() {
+                        var cus_doc = frappe.model.get_doc("Customer", frm.doc.primary_customer)
+                        $.each(cus_doc.sales_team, function(index, row) {
+                            if (row.company == frm.doc.company) {
+                                if (row.sales_person) {
+                                    let st = frm.add_child("sales_team");
+                                    st.sales_person = row.sales_person
+                                    st.contact_no = row.contact_no
+                                    st.allocated_percentage = row.allocated_percentage
+                                    st.allocated_amount = row.allocated_amount
+                                    st.commission_rate = row.commission_rate
+                                    st.incentives = row.incentives
+                                    st.company = row.company
+                                    st.regional_sales_manager = frm.doc.regional_sales_manager
+                                    st.sales_manager = row.sales_manager
+                                }
+                            }
+                        })
+    
+                        frm.refresh_field("sales_team");
+                    })
+                    });
+                }, 2000);
+            }
+
     },
     validate: function(frm){
         frm.trigger('update_payment_terms_from_sales_order');
