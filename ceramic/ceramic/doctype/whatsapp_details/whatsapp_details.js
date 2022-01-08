@@ -1,7 +1,7 @@
-// Copyright (c) 2021, Finbyz and contributors
+// Copyright (c) 2022, Finbyz and contributors
 // For license information, please see license.txt
 
-frappe.ui.form.on('Whatsapp Comment', {
+frappe.ui.form.on('Whatsapp Details', {
 	// refresh: function(frm) {
 
 	// }
