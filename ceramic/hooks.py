@@ -410,3 +410,10 @@ doc_events = {
 	},
 }
 
+scheduler_events = {
+	"cron":{
+		"0  5 * * *":[
+			"ceramic.api.delete_email_queue"
+		]
+	}
+}

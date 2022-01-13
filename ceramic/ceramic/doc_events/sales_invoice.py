@@ -53,6 +53,8 @@ def before_validate(self, method):
 	if self.authority == "Authorized" and not (self.items[0].delivery_note or self.items[0].delivery_docname):
 		self.update_stock = 1
 
+	update_sales_team(self)
+
 def before_naming(self, method):
 	if self.is_opening == "Yes":
 		if not self.get('name'):
@@ -86,6 +88,48 @@ def on_cancel(self, test):
 
 def on_trash(self, test):
 	delete_sales_invoice(self)
+
+def update_sales_team(self):
+	if (self.customer and not self.primary_customer):
+		self.sales_team = []
+		alternate_company = frappe.db.get_value("Company",self.company,"alternate_company")
+		
+		customer_sales_team = frappe.db.get_all("Sales Team",{"parent":self.customer},['*'])
+
+		for row in customer_sales_team:
+			if row.company in [self.company, alternate_company] and row.sales_person:
+				self.append("sales_team",{
+					"sales_person": row.sales_person,
+					"contact_no": row.contact_no,
+					"allocated_percentage": row.allocated_percentage,
+					"allocated_amount": row.allocated_amount,
+					"commission_rate": row.commission_rate,
+					"incentives": row.incentives,
+					"company": row.company,
+					"regional_sales_manager": self.regional_sales_manager,
+					"sales_manager": row.sales_manager
+				})
+
+
+	elif (self.customer and self.primary_customer):
+		self.sales_team = []
+		alternate_company = frappe.db.get_value("Company",self.company,"alternate_company")
+		
+		customer_sales_team = frappe.db.get_all("Sales Team",{"parent":self.primary_customer},['*'])
+
+		for row in customer_sales_team:
+			if row.company in [self.company, alternate_company] and row.sales_person:
+				self.append("sales_team",{
+					"sales_person": row.sales_person,
+					"contact_no": row.contact_no,
+					"allocated_percentage": row.allocated_percentage,
+					"allocated_amount": row.allocated_amount,
+					"commission_rate": row.commission_rate,
+					"incentives": row.incentives,
+					"company": row.company,
+					"regional_sales_manager": self.regional_sales_manager,
+					"sales_manager": row.sales_manager
+				})
 
 def change_delivery_authority(name):
 	dn_status = frappe.get_value("Delivery Note", name, "status")

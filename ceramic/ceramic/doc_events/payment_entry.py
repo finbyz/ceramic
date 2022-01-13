@@ -640,16 +640,29 @@ def unallocate_payment(child_doc_name,parent_doc_name,reference_doctype,referenc
 
 		frappe.db.sql(f"delete from `tabPayment Entry Reference` where name = '{child_doc_name}'")
 
+		frappe.flags.ignore_party_validation = True
+
 		doc = frappe.get_doc("Payment Entry",parent_doc_name)
 		doc.set_amounts()
 		doc.db_update()
 		doc.make_gl_entries(cancel=1)
 		doc.make_gl_entries(cancel=0)	
 		
+		frappe.flags.ignore_party_validation = False
+
 		authority = frappe.get_value("Company", doc.company, 'authority')
 		if authority == "Unauthorized" and not doc.pe_ref:
 			diff_value = frappe.db.get_value(reference_doctype, reference_name, 'pay_amount_left')
 			frappe.db.set_value(reference_doctype, reference_name, 'pay_amount_left', diff_value + deleted_row[0].allocated_amount)
+
+		if doc.pe_ref:
+			ref_field = "si_ref" if reference_doctype == 'Sales Invoice' else 'pi_ref'
+			ref_field_voucher = frappe.db.get_value(reference_doctype, reference_name, ref_field)
+			if ref_field_voucher:
+				ref_child_name= frappe.db.get_value("Payment Entry Reference",{'reference_name': ref_field_voucher, 'parent':doc.pe_ref, 'docstatus': 1},'name')
+				if ref_child_name:
+					unallocate_payment(ref_child_name, doc.pe_ref, reference_doctype, ref_field_voucher)
+
 
 		update_outstanding_amt(
 			doc.paid_from if doc.payment_type == "Receive" else doc.paid_to,

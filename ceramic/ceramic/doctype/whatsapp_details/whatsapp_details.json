@@ -15,6 +15,7 @@
   "send_time",
   "primary_customer",
   "message_info",
+  "error_log",
   "message"
  ],
  "fields": [
@@ -29,14 +30,12 @@
   {
    "fieldname": "from_date",
    "fieldtype": "Date",
-   "in_list_view": 1,
    "label": "From Date",
    "read_only": 1
   },
   {
    "fieldname": "to_date",
    "fieldtype": "Date",
-   "in_list_view": 1,
    "label": "To Date",
    "read_only": 1
   },
@@ -50,7 +49,6 @@
   {
    "fieldname": "message_info",
    "fieldtype": "Data",
-   "in_list_view": 1,
    "label": "Message Info",
    "read_only": 1
   },
@@ -76,19 +74,24 @@
   {
    "fieldname": "mobile_no",
    "fieldtype": "Data",
-   "in_list_view": 1,
-   "label": "Mobile No",
-   "reqd": 1
+   "label": "Mobile No"
   },
   {
    "default": "Now",
    "fieldname": "send_time",
    "fieldtype": "Datetime",
    "label": "Send Time"
+  },
+  {
+   "fieldname": "error_log",
+   "fieldtype": "Link",
+   "label": "Error Log",
+   "options": "Error Log",
+   "read_only": 1
   }
  ],
  "links": [],
- "modified": "2022-01-07 11:28:00.478352",
+ "modified": "2022-01-13 12:33:57.640967",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Whatsapp Details",
