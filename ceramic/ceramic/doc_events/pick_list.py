@@ -20,6 +20,10 @@ def validate(self, method):
 		if item.qty < 0:
 			frappe.throw(f"Row: {item.idx} Quantity can not be negative.")
 
+		ig = frappe.db.get_value("Item",item.item_code,'item_group')
+		if ig != item.item_group:
+			item.item_group = ig
+
 def validate_sales_order(self):
 	if self.sales_order:
 		status = frappe.db.get_value("Sales Order",self.sales_order,"status")
