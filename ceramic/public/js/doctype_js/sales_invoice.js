@@ -274,6 +274,7 @@ frappe.ui.form.on('Sales Invoice', {
                 }, 1000);
             }
         }
+
     },
     primary_customer: function(frm) {
         if (frm.doc.primary_customer) {
@@ -317,7 +318,6 @@ frappe.ui.form.on('Sales Invoice', {
             frm.set_value('primary_customer', frm.doc.customer)
         }
         frm.trigger('calculate_total');
-        // frm.trigger('customer')
     },
     set_sales_team_details: function(frm){
         if (frm.doc.customer && !frm.doc.primary_customer) {
@@ -378,7 +378,6 @@ frappe.ui.form.on('Sales Invoice', {
                     });
                 }, 2000);
             }
-
     },
     validate: function(frm){
         frm.trigger('update_payment_terms_from_sales_order');

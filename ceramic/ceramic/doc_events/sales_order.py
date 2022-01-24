@@ -10,6 +10,7 @@ from frappe.contacts.doctype.address.address import get_company_address
 from erpnext.accounts.party import get_party_details
 import math
 import datetime
+from frappe.utils.background_jobs import enqueue, get_jobs
 
 def before_validate(self, method):
 	ignore_permission(self)
@@ -50,7 +51,7 @@ def on_trash(self, method):
 #sales order status change
 def cancel_on_sales_status():
 	so_list = frappe.get_list("Sales Order", {'authority': 'Authorized'})
-	for sale_order in so_list:
+	for idx,sale_order in enumerate(so_list):
 		st = None
 		if frappe.db.exists("Sales Order",sale_order.name):
 			so_ref = frappe.db.get_value("Sales Order",sale_order.name,'so_ref')
@@ -59,16 +60,21 @@ def cancel_on_sales_status():
 			
 				if not st or st in ["Cancelled","Completed","Closed"]:
 					so_doc = frappe.get_doc("Sales Order",sale_order.name)
-					if so_doc.docstatus == 1:
-						so_doc.so_ref = ''
-						frappe.db.set_value("Sales Order",sale_order.so_ref,"so_ref",'')
-						so_doc.cancel()
-						so_doc.delete()
+					try:
+						if so_doc.docstatus == 1:
+							so_doc.so_ref = ''
+							frappe.db.set_value("Sales Order",sale_order.so_ref,"so_ref",'')
+							so_doc.cancel()
+							so_doc.delete()
 
-					elif so_doc.docstatus != 1:
-						so_doc.delete()
-		
+						elif so_doc.docstatus != 1:
+							so_doc.delete()
+					except:
+						frappe.log_error(frappe.get_traceback(),f'Error While Deleting Sales Order: {sale_order.name}')
 
+					if idx% 10 == 0:
+						frappe.db.commit()
+						
 	# for item in pick_list_list:
 	# 	pl = frappe.get_doc("Pick List Item", item.name)
 	# 	if not frappe.db.exists("Sales Order Item", pl.sales_order_item):
@@ -888,10 +894,15 @@ def make_delivery_note(source_name, target_doc=None, skip_item_mapping=False):
 
 # shedule function
 def schedule_daily():
+	enqueue(execute_schedule_daily, queue= "long", timeout= 10800)
+
+def execute_schedule_daily():
 	calculate_order_item_priority()
 	calculate_order_rank()
 	set_transaction_status()
+	print("cancel sales order")
 	cancel_on_sales_status()
+
 
 def set_transaction_status():
 	frappe.db.sql(f"update `tabSales Order` set transaction_status = 'Old' WHERE status in ('Cancelled', 'Closed', 'Completed') AND transaction_status != 'Old' AND modified < '{datetime.datetime.today()-datetime.timedelta(7)}'")
@@ -900,7 +911,6 @@ def set_transaction_status():
 	frappe.db.sql(f"update `tabDelivery Note` set transaction_status = 'Old' WHERE transaction_status != 'Old' AND modified < '{datetime.datetime.today()-datetime.timedelta(7)}'")
 	frappe.db.sql(f"update `tabDelivery Note` set transaction_status = 'New' WHERE transaction_status != 'New' AND modified >= '{datetime.datetime.today()-datetime.timedelta(7)}'")
 
-	frappe.db.commit()
 
 def calculate_order_item_priority():
 	data = frappe.db.sql(f"""
@@ -921,7 +931,6 @@ def calculate_order_item_priority():
 
 		frappe.db.set_value("Sales Order Item", soi.name, 'order_item_priority', order_item_priority, update_modified = True)
 
-	frappe.db.commit()
 
 def calculate_order_rank():
 	companies_list = frappe.get_list("Company", {'authority': 'Unauthorized'})
@@ -960,7 +969,6 @@ def calculate_order_rank():
 			print(item.name, item.rank)
 			frappe.db.set_value("Sales Order", item.name, 'order_rank', item.rank, update_modified = False)
 
-	frappe.db.commit()
 
 @frappe.whitelist()
 def update_order_rank_(date, order_priority, company):
