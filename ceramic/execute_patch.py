@@ -1,0 +1,111 @@
+# Patch Start: Update outstanding amount if overallocated
+
+import frappe
+from frappe.utils import flt
+from ceramic.ceramic.doc_events.payment_entry import unallocate_payment
+from ceramic.payment_reconcillation import payment_reconcile
+
+
+# Patch Start: Update outstanding amount if overallocated
+def execute():
+    for doctype in ['Sales Invoice','Purchase Invoice']:
+        if doctype == "Sales Invoice":
+            party_type = "Customer"
+            debit_credit = "debit_to"
+        else:
+            party_type = "Supplier"
+            debit_credit = "credit_to"             
+
+        data = frappe.db.sql(f"""
+                select
+                    doctype.*
+                from
+                    `tab{doctype}` as doctype
+                    JOIN `tabCompany` as company on company.name = doctype.company
+                where
+                    doctype.docstatus = 1
+                order by company.authority ASC
+                """,as_dict= True)
+
+
+        for doc in data:
+            bal = frappe.db.sql(f"""
+                select sum(debit_in_account_currency) - sum(credit_in_account_currency)
+                from `tabGL Entry`
+                where is_cancelled = 0 and against_voucher_type = '{doctype}' and against_voucher = '{doc.name}'
+                and party_type = '{party_type}' and party = '{doc.get(frappe.scrub(party_type))}' and account = '{doc.get(debit_credit)}'
+                """)
+
+            if bal:
+                 bal = bal[0][0] or 0.0
+            else:
+                bal = 0.0
+
+            if doctype == 'Purchase Invoice':
+                bal = -bal
+
+
+            if bal != doc.outstanding_amount:
+                print(doc.name)
+                pe_ref_list = frappe.db.get_all("Payment Entry Reference",{'reference_name': doc.name, 'docstatus': 1},['name', 'parent', 'reference_doctype', 'reference_name'])
+                for pe_ref in pe_ref_list:
+                    unallocate_payment(pe_ref.name, pe_ref.parent, pe_ref.reference_doctype, pe_ref.reference_name)
+                    frappe.db.commit()
+                # payment_reconcile(si.company,'receivable',si.customer)
+
+
+# Patch End
+
+# Patch Start
+
+
+data = frappe.db.sql("""
+    select
+        si.name
+    from
+        `tabPayment Entry Reference` as per
+        JOIN `tabPayment Entry` as pe on pe.name = per.parent
+        JOIN `tabSales Invoice` as si on si.name = per.reference_name
+    where
+        pe.docstatus = 1 and si.docstatus = 1
+        and pe.party_type = 'Customer' and pe.party != si.customer
+""")
+
+# Patch End
+
+# Patch Start
+
+data = frappe.db.sql("""
+    select
+        pi.name
+    from
+        `tabPayment Entry Reference` as per
+        JOIN `tabPayment Entry` as pe on pe.name = per.parent
+        JOIN `tabPurchase Invoice` as pi on pi.name = per.reference_name
+    where
+        pe.docstatus = 1 and pi.docstatus = 1
+        and pe.party_type = 'Supplier' and pe.party != pi.supplier
+""")
+
+# Patch End
+
+# Patch Start
+
+
+data = frappe.db.sql("""
+    select
+        pe1.name
+    from
+        `tabPayment Entry Reference` as pe1_ref
+        JOIN `tabSales Invoice` as si1 on si1.name = pe1_ref.reference_name
+        JOIN `tabPayment Entry` as pe1 on pe1.name = pe1_ref.parent
+        JOIN `tabPayment Entry Reference` as pe2_ref on pe2_ref.parent = pe1.pe_ref
+        JOIN `tabSales Invoice` as si2 on si2.name = pe2_ref.reference_name
+        JOIN `tabPayment Entry` as pe2 on pe2.name = pe1.pe_ref
+    where
+        si1.docstatus = 1 and si2.docstatus = 1 and pe1.docstatus = 1 and pe2.docstatus = 1
+        and pe1.party_type = 'Customer' and pe2.party_type = 'Customer' and
+        (pe1.party != si1.customer or pe2.party != si2.customer)
+""",as_dict=1)
+
+# Patch End

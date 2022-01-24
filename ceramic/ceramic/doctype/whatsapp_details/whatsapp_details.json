@@ -15,6 +15,7 @@
   "send_time",
   "primary_customer",
   "message_info",
+  "error_log",
   "message"
  ],
  "fields": [
@@ -77,18 +78,25 @@
    "fieldname": "mobile_no",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Mobile No",
-   "reqd": 1
+   "label": "Mobile No"
   },
   {
    "default": "Now",
    "fieldname": "send_time",
    "fieldtype": "Datetime",
    "label": "Send Time"
+  },
+  {
+   "depends_on": "eval: doc.status == \"Fail\"",
+   "fieldname": "error_log",
+   "fieldtype": "Link",
+   "label": "Error Log",
+   "options": "Error Log",
+   "read_only": 1
   }
  ],
  "links": [],
- "modified": "2022-01-07 11:28:00.478352",
+ "modified": "2022-01-13 12:24:51.029178",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Whatsapp Details",

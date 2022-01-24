@@ -771,7 +771,7 @@ def get_report_pdf_whatsapp(mobile_number,content,file_url,file_name,filters):
 	# send_msg_background(mobile_number, content, file_url,file_name,filters)
 	frappe.enqueue(send_whatsapp_report,queue= "long",mobile_number = mobile_number, content = content, file_url = file_url, file_name = file_name, filters = filters)
 
-def send_whatsapp_report(mobile_number, content, file_url,file_name,filters,status):
+def send_whatsapp_report(mobile_number, content, file_url,file_name,filters):
 	filters = json.loads(filters)
 	path = frappe.get_site_path('private','files') + "/" + file_name
 	path_url = frappe.utils.get_bench_path() + "/sites" + path[1:]
@@ -782,6 +782,7 @@ def send_whatsapp_report(mobile_number, content, file_url,file_name,filters,stat
 		comment_whatsapp = frappe.new_doc("Comment")
 		comment_whatsapp.comment_type = "Info"
 		comment_whatsapp.subject = "Whatsapp"
+		comment_whatsapp.mobile_no = mobile_number
 		comment_whatsapp.comment_email = frappe.session.user
 		comment_whatsapp.reference_doctype = "Customer"
 		comment_whatsapp.reference_name = filters.get('primary_customer')
@@ -790,47 +791,32 @@ def send_whatsapp_report(mobile_number, content, file_url,file_name,filters,stat
 
 		comment_whatsapp.save(ignore_permissions=True)
 
-		doc = frappe.get_doc("Whatsapp Details")
+		doc = frappe.new_doc("Whatsapp Details")
 		message_info = "You Have Sent the Whatsapp Message To: " + str(mobile_number) + " At: " + now()
 		doc.primary_customer = filters.get('primary_customer')
 		doc.company = filters.get('company')
 		doc.status = "Success"
+		doc.mobile_no = mobile_number
 		doc.from_date = filters.get('from_date')
 		doc.to_date = filters.get('to_date')
-		doc.message_info = 'message_info'
+		doc.message_info = message_info
 		doc.message = str(content)
 
 		
 		doc.save(ignore_permissions=True)
 
-	remove_file_from_os(path)
-
-	frappe.db.sql("delete from `tabFile` where file_name='{}'".format(file_name))
-	frappe.db.sql("delete from `tabComment` where reference_doctype='{}' and reference_name='{}' and comment_type='Attachment' and content LIKE '%{}%'"
-		.format('Report','Party Ledger Ceramic',file_name))
-
-	frappe.db.commit()
 	
 	if not send_msg == True and send_msg:
-		comment_whatsapp = frappe.new_doc("Comment")
-		comment_whatsapp.comment_type = "Info"
-		comment_whatsapp.subject = "Whatsapp"
-		comment_whatsapp.comment_email = frappe.session.user
-		comment_whatsapp.reference_doctype = "Customer"
-		comment_whatsapp.reference_name = filters.get('primary_customer')
 
-		comment_whatsapp.content = "You Have Sent the Whatsapp Message To: " + str(mobile_number) + " At: " + now()
-
-		comment_whatsapp.save(ignore_permissions=True)
-
-		doc = frappe.get_doc("Whatsapp Details")
-		message_info = "You Have Sent the Whatsapp Message To: " + str(mobile_number) + " At: " + now()
+		doc = frappe.new_doc("Whatsapp Details")
 		doc.primary_customer = filters.get('primary_customer')
 		doc.company = filters.get('company')
 		doc.status = "Fail"
+		doc.mobile_no = mobile_number
 		doc.from_date = filters.get('from_date')
 		doc.to_date = filters.get('to_date')
-		doc.message_info = 'message_info'
+		doc.message_info = "Failed to Send Message, Please Check Error Log For More Info"
+		doc.error_log = send_msg
 		doc.message = str(content)
 
 		
@@ -843,7 +829,8 @@ def send_whatsapp_report(mobile_number, content, file_url,file_name,filters,stat
 		.format('Report','Party Ledger Ceramic',file_name))
 
 	frappe.db.commit()
-		return str(get_url_to_form("Error Log", str(send_msg)))
+	# if not send_msg == True and send_msg:
+	# 	return str(get_url_to_form("Error Log", str(send_msg)))
 
 def send_media_whatsapp(mobile_number,content,path_url):
 	user = frappe.db.get_value("User",{'default_user':1},'name')
@@ -1038,7 +1025,7 @@ def send_media_whatsapp(mobile_number,content,path_url):
 			f_sixth_1.insert()
 			frappe.db.commit()
 			driver.quit()
-			return False
+			return error_log_sixth_1.name
 
 	try:
 		WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.CSS_SELECTOR, 'span[data-icon="clip"]')))
