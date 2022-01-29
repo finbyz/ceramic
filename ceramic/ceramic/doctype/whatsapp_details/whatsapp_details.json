@@ -78,7 +78,7 @@
       "fieldname": "mobile_no",
       "fieldtype": "Data",
       "in_list_view": 1,
-      "label": "Mobile No",
+      "label": "Mobile No"
      },
      {
       "default": "Now",

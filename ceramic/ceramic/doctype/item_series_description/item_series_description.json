@@ -1,4 +1,6 @@
 {
+ "actions": [],
+ "allow_rename": 1,
  "autoname": "field:description",
  "creation": "2021-05-27 17:17:28.058417",
  "doctype": "DocType",
@@ -17,7 +19,8 @@
    "unique": 1
   }
  ],
- "modified": "2021-05-27 17:17:51.430861",
+ "links": [],
+ "modified": "2022-01-24 16:49:16.758725",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Item Series description",
