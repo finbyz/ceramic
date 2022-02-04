@@ -29,8 +29,8 @@ def validate(self,method):
 	set_status(self)
 
 def on_update_after_submit(self, method):
-	if self.pe_ref:
-		frappe.db.set_value("Payment Entry", self.pe_ref, 'primary_customer', self.primary_customer)
+	# if self.pe_ref:
+	# 	frappe.db.set_value("Payment Entry", self.pe_ref, 'primary_customer', self.primary_customer)
 	update_payment_entries(self)
 
 	# if self.authority == "Unauthorized":
@@ -65,7 +65,7 @@ def update_payment_entries(self):
 	if self.pe_ref and not self.get('dont_replicate') and authority == "Authorized":
 		payment_doc = frappe.get_doc("Payment Entry", self.pe_ref)
 		payment_doc.dont_replicate = 1
-		payment_doc.db_set('primary_customer',self.primary_customer)
+		# payment_doc.db_set('primary_customer',self.primary_customer)
 		payment_doc_reference_list = [x.reference_name for x in payment_doc.references]
 
 		for idx, row in enumerate(self.references):
