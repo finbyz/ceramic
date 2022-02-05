@@ -7,6 +7,8 @@ from frappe.utils import flt
 from ceramic.ceramic.doc_events.sales_order import update_sales_order_total_values, calculate_rate
 from ceramic.ceramic.doc_events.sales_invoice import validate_tax_template
 from erpnext.stock.doctype.serial_no.serial_no import get_delivery_note_serial_no
+from ceramic.api import company_authorization
+
 
 
 def before_validate(self, method):
@@ -254,6 +256,7 @@ def update_status_pick_list(self):
 
 def on_submit(self,method):
 	# validate_addresses(self)
+	company_authorization(self)
 	wastage_stock_entry(self)
 	for item in self.items:
 		if item.against_sales_order:

@@ -11,6 +11,7 @@ from erpnext.accounts.party import get_party_details
 import math
 import datetime
 from frappe.utils.background_jobs import enqueue, get_jobs
+from ceramic.api import company_authorization
 
 def before_validate(self, method):
 	ignore_permission(self)
@@ -28,6 +29,7 @@ def validate(self, method):
 	# create_main_sales_order(self)
 
 def on_submit(self, method):
+	company_authorization(self)
 	create_main_sales_order(self)
 	checking_real_qty(self)
 	update_sales_order_total_values(self)
