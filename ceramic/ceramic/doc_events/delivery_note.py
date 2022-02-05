@@ -61,8 +61,11 @@ def validate_si_ref(self):
 		if si_ref:
 			frappe.throw("Please select correct invoice, Sales Invoice already generated.")
 
-		# if customer != self.primary_customer:
-		# 	frappe.throw("Please Select Correct Invoice, Wrong Customer Selected.")
+		if not self.billing_customer:
+			frappe.throw("Please Enter Billing Customer")
+
+		if customer != self.billing_customer:
+			frappe.throw("Please Select Correct Invoice, Wrong Customer Selected as Per Billing Customer.")
 
 		if primary_customer != self.customer:
 			frappe.throw("Please Select Correct Invoice, Wrong Primary Customer Selected.")

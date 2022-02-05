@@ -235,6 +235,7 @@ frappe.ui.form.on('Delivery Note', {
 					return {
 						filters: {
 							"primary_customer":frm.doc.customer,
+							"customer":frm.doc.billing_customer,
 							"company":r.alternate_company,
 							"si_ref":'',
 							"docstatus":1,

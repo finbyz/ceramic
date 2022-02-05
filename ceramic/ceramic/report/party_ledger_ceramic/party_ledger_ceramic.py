@@ -351,7 +351,9 @@ def get_result(filters, account_details):
 			IFNULL(pi.total_qty, IFNULL(si.total_qty, 0)) as qty,
 			IFNULL(si.is_return, 0) as is_return, jv.user_remark as remark,
 			IFNULL(si.authority, IFNULL(pi.authority, IFNULL(pe.authority,jv.authority))) as authority,
+			si.sales_head, si.regional_sales_manager,
 			IFNULL(si.si_ref, IFNULL(pi.pi_ref, pe.pe_ref)) as reference_doc{primary_customer_pe_fields}
+			
 		FROM
 			`tabGL Entry` as gle
 			LEFT JOIN `tabJournal Entry` as jv on jv.name = gle.voucher_no
@@ -600,6 +602,20 @@ def get_columns(filters):
 			"width": 120
 		},	
 		{
+			"label": _("Sales Head"),
+			"fieldname": "sales_head",
+			"fieldtype": "Link",
+			"options": "Sales Person",
+			"width": 120
+		},
+		{
+			"label": _("Regional Sales Manager"),
+			"fieldname": "regional_sales_manager",
+			"fieldtype": "Link",
+			"options": "Sales Person",
+			"width": 120
+		},	
+		{
 			"label": _("Remark"),
 			"fieldname": "remark",
 			"fieldtype": "data",
@@ -611,7 +627,6 @@ def get_columns(filters):
 			"fieldtype": "button",
 			"width": 120
 		},
-		
 	]
 	return columns
 
