@@ -17,11 +17,13 @@ from erpnext.accounts.party import get_party_account
 # # from ceramic.ceramic.report.accounts_receivable_ceramic.accounts_receivable_ceramic import ReceivablePayableReport
 
 def execute():
-	enqueue(execute_background,queue= "long", timeout= 10800)
+	enqueue(execute_background, queue= "long", timeout= 10800)
 	# execute_background()
 
 def execute_background(filters=None):
-	company_list = frappe.db.get_all("Company",{"authority":"Authorized"},pluck= 'name', order_by= "authority ASC")
+	company_list = frappe.db.get_all("Company", {
+			"name": ("in","Millennium Vitrified Tiles Pvt. Ltd.","Millennium Vitrified Tiles Pvt. Ltd. Testing")
+			} , pluck= 'name', order_by= "authority ASC")
 
 	for company in company_list:
 		filters = {"company": company , "range1": "30", "range2": "60", "range3": "90",
@@ -166,6 +168,76 @@ def get_dr_or_cr_notes(self):
 			'account': self.receivable_payable_account
 		}, as_dict=1)
 
+# def get_advance_payment_entries(self, party_type, party, party_account, order_doctype,
+# 		order_list=None, include_unallocated=True, against_all_orders=False, limit=None, condition=None):
+# 	party_account_field = "paid_from" if party_type == "Customer" else "paid_to"
+# 	currency_field = "paid_from_account_currency" if party_type == "Customer" else "paid_to_account_currency"
+# 	payment_type = "Receive" if party_type == "Customer" else "Pay"
+# 	exchange_rate_field = "source_exchange_rate" if payment_type == "Receive" else "target_exchange_rate"
+
+# 	payment_entries_against_order, unallocated_payment_entries = [], []
+# 	limit_cond = "limit %s" % limit if limit else ""
+
+# 	if order_list or against_all_orders:
+# 		if order_list:
+# 			reference_condition = " and t2.reference_name in ({0})" \
+# 				.format(', '.join(['%s'] * len(order_list)))
+# 		else:
+# 			reference_condition = ""
+# 			order_list = []
+
+# 		payment_entries_against_order = frappe.db.sql("""
+# 			select
+# 				"Payment Entry" as reference_type, t1.name as reference_name,
+# 				t1.remarks, t2.allocated_amount as amount, t2.name as reference_row,
+# 				t2.reference_name as against_order, t1.posting_date,
+# 				t1.{0} as currency, t1.{4} as exchange_rate
+# 			from `tabPayment Entry` t1, `tabPayment Entry Reference` t2
+# 			where
+# 				t1.name = t2.parent and t1.{1} = %s and t1.payment_type = %s
+# 				and t1.party_type = %s and t1.party = %s and t1.docstatus = 1
+# 				and t2.reference_doctype = %s {2}
+# 			order by t1.posting_date {3}
+# 		""".format(currency_field, party_account_field, reference_condition, limit_cond, exchange_rate_field),
+# 													  [party_account, payment_type, party_type, party,
+# 													   order_doctype] + order_list, as_dict=1)
+
+# 	if include_unallocated:
+# 		new_condition = " and pe.company = '{0}' ".format(self.company)
+# 		new_condition += " and pe.posting_date >= {0}".format(frappe.db.escape(self.from_payment_date)) if self.from_payment_date else ""
+# 		new_condition += " and pe.posting_date <= {0}".format(frappe.db.escape(self.to_payment_date)) if self.to_payment_date else ""
+
+# 		if self.minimum_payment_amount:
+# 			new_condition += " and pe.unallocated_amount >= {0}".format(flt(self.minimum_payment_amount))
+# 		if self.maximum_payment_amount:
+# 			new_condition += " and pe.unallocated_amount <= {0}".format(flt(self.maximum_payment_amount))
+
+# 		company_authority = frappe.db.get_value("Company", self.company, "authority")
+
+# 		if company_authority == "Unauthorized":
+# 			new_condition += " and pe.authority = 'Unauthorized' and pe.pe_ref is null "
+
+# 		elif company_authority == "Authorized":
+# 			join_cond = "LEFT JOIN `tabPayment Entry` as pe2 on pe2.name = pe.pe_ref"
+# 			new_condition += " and pe.authority = 'Authorized' and pe.primary_customer = pe2.party"
+
+# 		unallocated_payment_entries = frappe.db.sql("""
+# 				select 
+# 					"Payment Entry" as reference_type, pe.name as reference_name, pe.posting_date,
+# 					pe.remarks, pe.unallocated_amount as amount, pe.{2} as exchange_rate, pe.{3} as currency
+# 				from 
+# 					`tabPayment Entry` as pe
+# 					{join_cond}
+# 				where
+# 					pe.{0} = %s and pe.party_type = %s and pe.party = %s and pe.payment_type = %s
+# 					and pe.docstatus = 1 and pe.unallocated_amount > 0 {condition}
+# 				order by pe.posting_date {1}
+# 			""".format(party_account_field, limit_cond, exchange_rate_field, currency_field, condition=new_condition, join_cond=join_cond),
+# 			(party_account, party_type, party, payment_type), as_dict=1)
+
+# 	return list(payment_entries_against_order) + list(unallocated_payment_entries)
+
+
 def add_payment_entries(self, non_reconciled_payments):
 	self.set('payments', [])
 
@@ -180,6 +252,12 @@ def get_invoice_entries(self):
 
 	non_reconciled_invoices = get_outstanding_invoices(self.party_type, self.party,
 		self.receivable_payable_account, condition=condition)
+
+	if frappe.db.get_value("Company",self.company,"authority") == "Unauthorized":
+
+		for invoice_row in non_reconciled_invoices:
+			if invoice_row.voucher_type == "Sales Invoice" and frappe.db.get_value("Sales Invoice",invoice_row.voucher_no,"si_ref"):
+				non_reconciled_invoices.remove(invoice_row)
 
 	if self.invoice_limit:
 		non_reconciled_invoices = non_reconciled_invoices[:self.invoice_limit]
@@ -310,6 +388,43 @@ def validate_allocation(self):
 		unreconciled_invoices.setdefault(inv.invoice_type, {}).setdefault(inv.invoice_number, inv.original_outstanding_amount) # Finbyz Changes
 
 	invoices_to_reconcile = []
+	remove_entry_list = []
+	for row in self.get("allocation"):
+		if row.invoice_type and row.invoice_number and row.allocated_amount:
+			if row.reference_type == "Payment Entry" and row.invoice_type == "Sales Invoice" and row.reference_name:
+
+				authorized_invoice_party, invoice_ref = frappe.db.get_value("Sales Invoice", row.invoice_number, ["customer","si_ref"])
+				
+				company_authority = frappe.db.get_value("Company", self.company, "authority")
+
+				if invoice_ref:
+					if company_authority == "Authorized":
+						unauthorized_invoice_party = frappe.db.get_value("Sales Invoice", invoice_ref, "customer")
+
+						validate_party = frappe.db.sql(f"""
+							select
+								pe.name
+							from
+								`tabPayment Entry` as pe
+								JOIN `tabPayment Entry` as pe2 on pe2.name = pe.pe_ref
+							where
+								pe.name = '{row.reference_name}' and pe.docstatus = 1 and pe2.docstatus = 1
+								and pe.authority = "Authorized" and pe2.authority = "Unauthorized"
+								and pe.party = '{authorized_invoice_party}' and pe2.party = '{unauthorized_invoice_party}'
+								and pe.unallocated_amount >= {row.allocated_amount} and pe2.unallocated_amount >= {row.allocated_amount}
+						""")
+						
+					elif company_authority == "Unauthorized":
+						validate_party = False
+
+					if not validate_party:
+						remove_entry_list.append(row)	
+
+	for i in remove_entry_list:
+		self.allocation.remove(i)
+
+	# [self.allocation.remove(x) for x in remove_entry_list]
+
 	for row in self.get("allocation"):
 		if row.invoice_type and row.invoice_number and row.allocated_amount:
 			invoices_to_reconcile.append(row.invoice_number)
@@ -322,6 +437,8 @@ def validate_allocation(self):
 			if flt(row.allocated_amount) - invoice_outstanding > 0.009:
 				frappe.throw(_("Row {0}: Allocated amount {1} must be less than or equal to invoice outstanding amount {2}")
 					.format(row.idx, row.allocated_amount, invoice_outstanding))
+
+
 
 	if not invoices_to_reconcile:
 		frappe.throw(_("No records found in Allocation table"))
@@ -420,6 +537,8 @@ def payment_reconcile(company, party_type, party):
 	cpr.party_type = "Customer" if party_type == "receivable" else "Supplier"
 	cpr.party=party
 
+	done = False
+
 	try:
 		cpr.receivable_payable_account = get_party_account(cpr.party_type,cpr.party,cpr.company)
 		get_unreconciled_entries(cpr)
@@ -427,11 +546,16 @@ def payment_reconcile(company, party_type, party):
 		if cpr.get('payments',[]) and cpr.get('invoices',[]):
 			allocate_entries(cpr,{"invoices":cpr.invoices,"payments":cpr.payments})
 			if cpr.allocation:
+				
 				reconcile(cpr)
 				print(f"reconciled for {cpr.party}")
+				done = True
 				return True
 
 	except:
 		frappe.log_error(frappe.get_traceback(),f'error when reconsiling for {cpr.party_type} {cpr.party} ')
 		print(f"error log for {cpr.party_type} {cpr.party}")
 		return False
+
+	# if done:
+	# 	frappe.db.commit()

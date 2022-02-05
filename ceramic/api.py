@@ -679,25 +679,24 @@ def update_po():
 
 @frappe.whitelist()
 def test():
-    return "hello"
+	return "hello"
 
 # console patches
-from ceramic.ceramic.doc_events.sales_order import update_sales_order_total_values
-def update_so_wastage_qty():
-	sales_order_item_list = frappe.get_list("Sales Order Item", {'docstatus': 1}, ['name', 'wastage_qty', 'picked_qty'])
+# def update_so_wastage_qty():
+# 	sales_order_item_list = frappe.get_list("Sales Order Item", {'docstatus': 1}, ['name', 'wastage_qty', 'picked_qty'])
 
-	for i in sales_order_item_list:
-		qty = frappe.db.get_value("Pick List Item", {'docstatus': 1, 'sales_order_item': i.name}, ['sum(wastage_qty)', 'sum(qty)'])
-		wastage_qty = qty[0] or 0
-		picked_qty = qty[1] or 0
-		if (wastage_qty or 0) != i.wastage_qty:
-			print(f"Wastage Qty: {doc.parent}")
-			frappe.db.set_value('Sales Order Item', i.name, 'wastage_qty', wastage_qty or 0.0, update_modified = False)
-		if (picked_qty or 0) != i.picked_qty:
-			print(f"Picked Qty: {doc.parent}")
-			frappe.db.set_value('Sales Order Item', i.name, 'picked_qty', picked_qty or 0.0, update_modified = False)
+# 	for i in sales_order_item_list:
+# 		qty = frappe.db.get_value("Pick List Item", {'docstatus': 1, 'sales_order_item': i.name}, ['sum(wastage_qty)', 'sum(qty)'])
+# 		wastage_qty = qty[0] or 0
+# 		picked_qty = qty[1] or 0
+# 		if (wastage_qty or 0) != i.wastage_qty:
+# 			print(f"Wastage Qty: {doc.parent}")
+# 			frappe.db.set_value('Sales Order Item', i.name, 'wastage_qty', wastage_qty or 0.0, update_modified = False)
+# 		if (picked_qty or 0) != i.picked_qty:
+# 			print(f"Picked Qty: {doc.parent}")
+# 			frappe.db.set_value('Sales Order Item', i.name, 'picked_qty', picked_qty or 0.0, update_modified = False)
 
-	frappe.db.commit()
+# 	frappe.db.commit()
 
 def sales_order_item_patch():
 	data = frappe.get_list("Sales Order Item", ['name', 'sales_order_item'])
@@ -889,3 +888,8 @@ def delete_email_queue():
 	frappe.db.sql("""DELETE FROM `tabEmail Queue`""")
 	frappe.db.sql("""DELETE FROM `tabEmail Queue Recipient`""")
 	frappe.db.commit()
+
+def company_authorization(self):
+	authority = frappe.db.get_value("Company", self.company, "authority")
+	if authority == "Unauthorized" and self.customer != self.primary_customer:
+		frappe.throw("Customer and Primary Customer should be same.")

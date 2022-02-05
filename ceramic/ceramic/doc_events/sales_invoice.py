@@ -6,6 +6,7 @@ from frappe.model.utils import get_fetch_values
 from erpnext.stock.doctype.delivery_note.delivery_note import get_returned_qty_map,get_invoiced_qty_map
 from frappe.contacts.doctype.address.address import get_company_address
 from ceramic.ceramic.doc_events.sales_order import calculate_rate
+from ceramic.api import company_authorization
 
 def before_validate(self, method):
 	self.flags.ignore_permissions = True
@@ -61,6 +62,7 @@ def before_naming(self, method):
 			self.naming_series = 'O' + self.naming_series
 
 def on_submit(self, test):
+	company_authorization(self)
 	"""On Submit Custom Function for Sales Invoice"""
 
 	
