@@ -816,7 +816,6 @@ def send_whatsapp_report(mobile_number, content, file_url,file_name,filters):
 		doc.to_date = filters.get('to_date')
 		doc.message_info = message_info
 		doc.message = str(content)
-
 		
 		doc.save(ignore_permissions=True)
 
@@ -831,11 +830,17 @@ def send_whatsapp_report(mobile_number, content, file_url,file_name,filters):
 		doc.from_date = filters.get('from_date')
 		doc.to_date = filters.get('to_date')
 		doc.message_info = "Failed to Send Message, Please Check Error Log For More Info"
-		doc.error_log = send_msg
+		doc.error_log = send_msg[0]
 		doc.message = str(content)
 
-		
 		doc.save(ignore_permissions=True)
+		if send_msg[1]:
+			error_file = frappe.new_doc("File")
+			error_file.file_url = send_msg[1]
+			error_file.attached_to_doctype = 'Whatsapp Details'
+			error_file.attached_to_name = doc.name
+			error_file.flags.ignore_permissions = True
+			error_file.insert()
 
 	remove_file_from_os(path)
 
@@ -887,7 +892,7 @@ def send_media_whatsapp(mobile_number,content,path_url):
 		frappe.db.set_value("System Settings","System Settings","default_login",0)
 		frappe.db.commit()
 		driver.quit()
-		return error_log_first.name
+		return [error_log_first.name, f_first.file_url]
 
 	try:
 		driver.find_element_by_css_selector('.two')
@@ -908,7 +913,7 @@ def send_media_whatsapp(mobile_number,content,path_url):
 		frappe.db.set_value("System Settings","System Settings","default_login",0)
 		frappe.db.commit()
 		driver.quit()
-		return error_log_second.name
+		return [error_log_second.name, f_first.file_url]
 	
 	if not loggedin:
 		qr_hash = frappe.generate_hash(length = 15)
@@ -933,7 +938,7 @@ def send_media_whatsapp(mobile_number,content,path_url):
 			f_first.insert()
 			frappe.db.commit()
 			driver.quit()
-			return error_log_third.name
+			return [error_log_third.name, f_first.file_url]
 
 		try:
 			driver.find_element_by_css_selector("div[data-ref] > span > div").click()
@@ -969,7 +974,7 @@ def send_media_whatsapp(mobile_number,content,path_url):
 			frappe.db.commit()
 			driver.quit()
 			remove_qr_code(user,qr_hash)
-			return error_log_fourth.name
+			return [error_log_fourth.name, f_first.file_url]
 
 	link = "https://web.whatsapp.com/send?phone='{}'&text&source&data&app_absent".format(mobile_number)
 	driver.get(link)
@@ -991,7 +996,7 @@ def send_media_whatsapp(mobile_number,content,path_url):
 			f_first.insert()
 			frappe.db.commit()
 			driver.quit()
-			return error_log_sixth_1.name
+			return [error_log_sixth_1.name, f_first.file_url]
 		# try:
 		# 	WebDriverWait(driver, 120).until(EC.visibility_of_element_located((By.XPATH, '//*[@id="main"]/footer/div[1]/div[2]/div/div[2]')))
 		# except:
@@ -1020,7 +1025,7 @@ def send_media_whatsapp(mobile_number,content,path_url):
 			f_first.insert()
 			frappe.db.commit()
 			driver.quit()
-			return error_log_sixth.name 
+			return [error_log_sixth.name, f_first.file_url]
 
 
 		try:
@@ -1040,7 +1045,7 @@ def send_media_whatsapp(mobile_number,content,path_url):
 			f_sixth_1.insert()
 			frappe.db.commit()
 			driver.quit()
-			return error_log_sixth_1.name
+			return [error_log_sixth_1.name, f_sixth_1.file_url]
 
 	try:
 		WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.CSS_SELECTOR, 'span[data-icon="clip"]')))
@@ -1070,7 +1075,8 @@ def send_media_whatsapp(mobile_number,content,path_url):
 		f_first.insert()
 		frappe.db.commit()
 		driver.quit()
-		return error_log_eight.name
+		return [error_log_eight.name, f_first.file_url]
+
 	time.sleep(30)
 	driver.quit()
 	return True
