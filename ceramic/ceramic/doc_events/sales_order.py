@@ -1076,4 +1076,5 @@ def get_rate_discounted_rate(item_code, customer, company, so_number = None):
 def calculate_rate(self):
 	for row in self.items:
 		if row.sqf_rate:
-			row.rate = flt(row.sqf_rate*15.5)
+			sqf_calculation=frappe.db.get_value("Item Group",row.item_group,'sqf_calculation')
+			row.rate = flt(row.sqf_rate * (sqf_calculation or 15.5))

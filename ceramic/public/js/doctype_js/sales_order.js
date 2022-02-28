@@ -88,7 +88,16 @@ erpnext.utils.update_child_items = function (opts) {
 					change: function(){
 						let sqf_rate = this.get_value();
 						if(sqf_rate){ 
-							this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*15.5));		
+							frappe.db.get_value("Item",this.grid_row.on_grid_fields_dict.item_code.get_value(),'item_group', (r) =>{
+							frappe.db.get_value("Item Group",r.item_group,'sqf_calculation' ,(r) =>{
+									if (r.sqf_calculation){
+										this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*r.sqf_calculation));
+									}
+									else{
+										this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*15.5));
+									}
+								})
+							})
 						}
 					},
 				}, 
@@ -645,7 +654,16 @@ frappe.ui.form.on('Sales Order', {
 						change:function(){
 							let sqf_rate = this.get_value();
 							if(sqf_rate){ 
-								this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*15.5));		
+								frappe.db.get_value("Item",this.grid_row.on_grid_fields_dict.item_code.get_value(),'item_group', (r) =>{
+									frappe.db.get_value("Item Group",r.item_group,'sqf_calculation' ,(r) =>{
+											if (r.sqf_calculation){
+												this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*r.sqf_calculation));
+											}
+											else{
+												this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*15.5));
+											}
+										})
+									})
 							}
 						}
 					},
@@ -721,7 +739,10 @@ frappe.ui.form.on('Sales Order', {
 		frm.set_df_property("company", "read_only", (!frm.doc.__islocal || frm.doc.amended_from) ? 1 : 0);
 	},
 	lotwise_balance: function(frm){
-		window.open(window.location.href.split('app')[0] + "app/query-report/Lot-Wise Balance" + "/?" + "company="+ frm.doc.company + "&" + "sales_order=" + frm.doc.name,"_blank")
+		// window.open(window.location.href.split('app')[0] + "app/query-report/Lot-Wise Balance" + "/?" + "company="+ frm.doc.company + "&" + "sales_order=" + frm.doc.name,"_blank")
+		// window.open("app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}"");
+		window.open(`/app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}`);
+		console.log(`/app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}`);
 	},
 	onload: function (frm) {
 		frm.trigger('set_filter_queries')
@@ -1048,7 +1069,16 @@ frappe.ui.form.on("Sales Order Item", {
 	sqf_rate: (frm, cdt, cdn) => {
 		let d = locals[cdt][cdn];
 		if(d.sqf_rate){
-			frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * 15.5));
+			frappe.db.get_value("Item Group",d.item_group,'sqf_calculation',function(r){
+				if (r.sqf_calculation){
+					frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * r.sqf_calculation));
+				}
+				else{
+					frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * 15.5));
+				}
+			}
+		)
+			// frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * 15.5));
 		}
 	},
 	discounted_rate: (frm, cdt, cdn) => {

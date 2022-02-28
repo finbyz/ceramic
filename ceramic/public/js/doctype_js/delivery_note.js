@@ -480,7 +480,16 @@ frappe.ui.form.on("Delivery Note Item", {
 	sqf_rate: (frm, cdt, cdn) => {
 		let d = locals[cdt][cdn];
 		if(d.sqf_rate){
-			frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * 15.5));
+			frappe.db.get_value(
+				"Item Group",d.item_group,'sqf_calculation',function(r){
+					if (r.sqf_calculation){
+						frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * r.sqf_calculation));
+					}
+					else{
+						frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * 15.5));
+					}
+				}
+			)
 		}
 	},
 	stock_qty:function(frm,cdt,cdn){

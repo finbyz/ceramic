@@ -74,7 +74,8 @@ def update_child_price(parent_doctype, trans_items, parent_doctype_name, child_d
 			else:
 				child_doc.sqf_rate = flt(sqf_dict[child_doc.item_group])
 				if child_doc.sqf_rate:
-					child_doc.rate = flt(sqf_dict[child_doc.item_group] * 15.5)
+					sqf_calculation=frappe.db.get_value("Item Group",child_doc.item_group,'sqf_calculation')
+					child_doc.rate = flt(sqf_dict[child_doc.item_group] * (sqf_calculation or 15.5))
 				else:
 					child_doc.rate = flt(price_dict[child_doc.item_group])
 				child_doc.discounted_rate = flt(discount_dict[child_doc.item_group])
@@ -286,7 +287,8 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
 		else:
 			child_item.sqf_rate = flt(d.get("sqf_rate"))
 			if child_item.sqf_rate:
-				child_item.rate = flt(d.get("sqf_rate") * 15.5)
+				sqf_calculation=frappe.db.get_value("Item Group",child_doc.item_group,'sqf_calculation')
+				child_item.rate = flt(d.get("sqf_rate") * (sqf_calculation or 15.5))
 			else:
 				child_item.rate = flt(d.get("rate"))
 			child_item.discounted_rate = flt(d.get("discounted_rate"))
