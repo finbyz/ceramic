@@ -287,7 +287,7 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
 		else:
 			child_item.sqf_rate = flt(d.get("sqf_rate"))
 			if child_item.sqf_rate:
-				sqf_calculation=frappe.db.get_value("Item Group",child_doc.item_group,'sqf_calculation')
+				sqf_calculation=frappe.db.get_value("Item Group",child_item.item_group,'sqf_calculation')
 				child_item.rate = flt(d.get("sqf_rate") * (sqf_calculation or 15.5))
 			else:
 				child_item.rate = flt(d.get("rate"))
