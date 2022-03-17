@@ -64,6 +64,7 @@ def execute(filters=None):
 								'tile_quality': qty_dict.tile_quality,
 								'item_design': qty_dict.item_design,
 								'image': qty_dict.image,
+								'posting_date': qty_dict.posting_date,
 								'so_picked_qty': so_picked_qty,
 								'warehouse': wh,
 								'company': frappe.db.get_value("Warehouse",wh,"company")
@@ -110,6 +111,7 @@ def execute(filters=None):
 							'tile_quality': qty_dict.tile_quality,
 							'item_design': qty_dict.item_design,
 							'image': qty_dict.image,
+						    	'posting_date': qty_dict.posting_date,
 							'so_picked_qty': so_picked_qty
 						})
 	
@@ -196,6 +198,12 @@ def get_columns(filters):
 	]
 
 	columns += [
+		{
+			"label": _("Posting Date"),
+			"fieldname": "posting_date",
+			"fieldtype": "Date",
+			"width": 100
+		},
 		{
 			"label": _("Batch"),
 			"fieldname": "batch_no",
@@ -370,6 +378,7 @@ def get_item_warehouse_batch_map(filters, float_precision):
 		qty_dict.item_design = d.item_design
 		qty_dict.packing_type = d.packing_type
 		qty_dict.image = d.image
+		qty_dict.posting_date = d.posting_date
 	return iwb_map
 
 
