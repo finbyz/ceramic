@@ -654,16 +654,14 @@ frappe.ui.form.on('Sales Order', {
 						change:function(){
 							let sqf_rate = this.get_value();
 							if(sqf_rate){ 
-								frappe.db.get_value("Item",this.grid_row.on_grid_fields_dict.item_code.get_value(),'item_group', (r) =>{
-									frappe.db.get_value("Item Group",r.item_group,'sqf_calculation' ,(r) =>{
-											if (r.sqf_calculation){
-												this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*r.sqf_calculation));
-											}
-											else{
-												this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*15.5));
-											}
-										})
-									})
+								frappe.db.get_value("Item Group",this.grid_row.on_grid_fields_dict.item_group.get_value(),'sqf_calculation' ,(r) =>{
+									if (r.sqf_calculation){
+										this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*r.sqf_calculation));
+									}
+									else{
+										this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*15.5));
+									}
+								})
 							}
 						}
 					},
@@ -701,8 +699,8 @@ frappe.ui.form.on('Sales Order', {
 							'items_table':c.doc.items,
 						},
 						callback: function () {
-							c.reload_doc();
-							c.refresh();
+							frm.reload_doc();
+							// c.refresh();
 						}
 				});
 				this.hide();
@@ -711,26 +709,26 @@ frappe.ui.form.on('Sales Order', {
 			primary_action_label: __('Update')
 		});
 						
-						const item_group=[];
-						c.doc.items.forEach(d => {
-							if( !item_group.includes(d.item_group)){
-								
-								dialog.fields_dict.trans_items.df.data.push({
-									"docname": d.name,
-									"name": d.name,
-									"item_group": d.item_group,
-									"rate": d.rate,
-									"discount_rate": d.discounted_rate,
-									'sqf_rate':d.sqf_rate
-								});
-								data = dialog.fields_dict.trans_items.df.data;
-								dialog.fields_dict.trans_items.grid.refresh();
-								item_group.push(d.item_group)
-							}
-						})
-						dialog.show();
+		const item_group=[];
+		c.doc.items.forEach(d => {
+			if( !item_group.includes(d.item_group)){
+				
+				dialog.fields_dict.trans_items.df.data.push({
+					"docname": d.name,
+					"name": d.name,
+					"item_group": d.item_group,
+					"rate": d.rate,
+					"discount_rate": d.discounted_rate,
+					'sqf_rate':d.sqf_rate
+				});
+				data = dialog.fields_dict.trans_items.df.data;
+				dialog.fields_dict.trans_items.grid.refresh();
+				item_group.push(d.item_group)
+			}
+		})
+		dialog.show();
 					
-				},
+	},
 	refresh: function(frm,opts){
 		frm.trigger('set_filter_queries')
 		if (frm.doc.amended_from && frm.doc.__islocal && frm.doc.docstatus == 0){
@@ -742,7 +740,6 @@ frappe.ui.form.on('Sales Order', {
 		// window.open(window.location.href.split('app')[0] + "app/query-report/Lot-Wise Balance" + "/?" + "company="+ frm.doc.company + "&" + "sales_order=" + frm.doc.name,"_blank")
 		// window.open("app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}"");
 		window.open(`/app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}`);
-		console.log(`/app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}`);
 	},
 	onload: function (frm) {
 		frm.trigger('set_filter_queries')

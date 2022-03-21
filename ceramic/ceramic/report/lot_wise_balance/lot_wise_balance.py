@@ -199,10 +199,10 @@ def get_columns(filters):
 
 	columns += [
 		{
-			"label": _("Posting Date"),
+			"label": _("Date"),
 			"fieldname": "posting_date",
 			"fieldtype": "Date",
-			"width": 100
+			"width": 85
 		},
 		{
 			"label": _("Batch"),

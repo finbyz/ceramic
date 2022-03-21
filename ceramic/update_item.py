@@ -63,7 +63,6 @@ def update_child_price(parent_doctype, trans_items, parent_doctype_name, child_d
 			if item.get("item_group") not in item_group_list:
 				item_group_list.append(child_doc.item_group)
 
-			child_doc.item_group
 			if not flt(price_dict[child_doc.item_group]):
 					price_dict[child_doc.item_group] = child_doc.rate
 			precision = child_doc.precision("rate") or 2

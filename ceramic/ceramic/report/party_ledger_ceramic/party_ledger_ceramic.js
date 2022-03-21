@@ -95,8 +95,13 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 			"fieldtype": "Check"
 		},	
 		{
-			"label": __("Show Party wise closing"),
+			"label": __("Show Partywise Closing"),
 			"fieldname": "show_party_wise_closing",
+			"fieldtype": "Check"
+		},	
+		{
+			"label": __("Show Conditional Balance"),
+			"fieldname": "show_conditional_balance",
 			"fieldtype": "Check"
 		},	
 	],

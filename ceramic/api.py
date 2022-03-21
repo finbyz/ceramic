@@ -6,7 +6,7 @@ import datetime
 from frappe.utils import getdate
 from erpnext.accounts.utils import get_fiscal_year
 from frappe.desk.notifications import get_filters_for
-from frappe.utils import get_url_to_form
+from frappe.utils import  get_absolute_url
 import json
 
 check_sub_string = lambda string, sub_string: not string.find(sub_string) == -1
@@ -535,9 +535,9 @@ def get_picked_item(item_code, batch_no, company, from_date, to_date, bal_qty, t
 	""", as_dict = 1)
 	total_unlocked_qty = 0.0
 	for item in picked_item:
-		url = get_url_to_form("Sales Order", item.sales_order)
+		url = get_absolute_url("Sales Order", item.sales_order)
 		sales_order_link = "<a href='{url}'>{name}</a>".format(url=url, name=item.sales_order)
-		pickurl = get_url_to_form("Pick List", item.pick_list)
+		pickurl = get_absolute_url("Pick List", item.pick_list)
 		pick_list_link = "<a href='{pickurl}'>{name}</a>".format(pickurl=pickurl, name=item.pick_list)		
 		total_unlocked_qty += flt(item.unlocked_qty)
 		item.sales_order_link = sales_order_link

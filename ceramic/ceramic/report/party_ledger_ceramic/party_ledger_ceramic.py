@@ -7,6 +7,7 @@ from __future__ import unicode_literals
 import frappe, os, time, json, shutil
 from frappe.utils import flt,now
 from frappe import _, _dict
+from frappe.utils import add_to_date
 from frappe.utils import get_url_to_form
 from frappe.utils.pdf import get_pdf
 from frappe.utils.file_manager import save_file
@@ -55,7 +56,9 @@ def process_data(filters, res):
 		result += [{}]
 		result += closing
 		result += [{}]
+
 	result.append({
+		"posting_date": filters.to_date,
 		"voucher_no": "Closing (Opening + Total)",
 		"total_debit": total['total_debit'] + opening['total_debit'],
 		"total_credit": total['total_credit'] + opening['total_credit'],
@@ -67,6 +70,13 @@ def process_data(filters, res):
 		"cash_credit": total['cash_credit'] + opening['cash_credit'],
 		"cash_balance": total['cash_balance'],
 	})
+
+        
+	result += [{}]
+	#result += [{
+	#    "posting_date": add_to_date(filters.to_date, days=-30),
+	#    "voucher_no": "30 days",
+	#}]
 
 	
 	return result
