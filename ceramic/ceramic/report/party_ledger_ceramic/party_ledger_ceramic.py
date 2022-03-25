@@ -59,6 +59,9 @@ def process_data(filters, res):
 
 	if filters.get('show_conditional_balance'):
 		condition = get_conditional_balance(filters, result)
+		result += [{}]
+		result += condition
+		result += [{}]
 
 	if closing:
 		result += [{}]
@@ -79,10 +82,6 @@ def process_data(filters, res):
 		"cash_credit": total['cash_credit'] + opening['cash_credit'],
 		"cash_balance": total['cash_balance'],
 	})
-
-	if condition:
-		result += [{}]
-		result += condition
 
 	return result
 
