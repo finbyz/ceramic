@@ -329,9 +329,11 @@ def get_conditional_balance(filters, res):
 		if is_customer:
 			billed = max(0, i['billed_balance'] - bill_credit)
 			total =  max(0, i['total_balance'] - total_credit)
+			cash = max(0, total-billed)
 		else : 
 			billed = min(0, i['billed_balance'] + bill_debit)
 			total =  min(0, i['total_balance'] + total_debit)
+			cash = min(0, total-billed)
 
 		return {
 			"billed_debit": bill_debit,	
@@ -339,6 +341,7 @@ def get_conditional_balance(filters, res):
 			"billed_credit": bill_credit,
 			"total_credit": total_credit,
 			"billed_balance": billed,
+			"cash_balance": cash,
 			"total_balance": total
 		}
 
