@@ -8,6 +8,7 @@ import frappe, os, time, json, shutil
 from frappe.utils import flt,now
 from frappe import _, _dict
 from frappe.utils import add_to_date
+from frappe.utils import getdate
 from frappe.utils import get_url_to_form
 from frappe.utils.pdf import get_pdf
 from frappe.utils.file_manager import save_file
@@ -51,7 +52,13 @@ def process_data(filters, res):
 	
 	total = result[-1]
 	opening = result[0]
-	
+
+	if filters.get('show_conditional_balance'):
+		condition = get_conditional_balance(filters, result)
+		result += [{}]
+		result += condition
+		result += [{}]
+
 	if closing:
 		result += [{}]
 		result += closing
@@ -59,6 +66,7 @@ def process_data(filters, res):
 
 	result.append({
 		"posting_date": filters.to_date,
+		"party": str(filters.get('show_conditional_balance')),
 		"voucher_no": "Closing (Opening + Total)",
 		"total_debit": total['total_debit'] + opening['total_debit'],
 		"total_credit": total['total_credit'] + opening['total_credit'],
@@ -308,6 +316,66 @@ def get_party_wise_closing(filters):
 			# }]
 
 	return data
+
+def get_conditional_balance(filters, res):
+	data = []
+	today = getdate(filters.to_date)
+	d30_before = add_to_date(today, days=-30)
+	d60_before = add_to_date(today, days=-60)
+	d90_before = add_to_date(today, days=-90)
+
+	if len(res) < 3 : 
+		return data
+
+	def add_data(i,bill_debit,total_debit,bill_credit,total_credit,is_customer):
+		if is_customer:
+			billed = max(0, i['billed_balance'] - bill_credit)
+			total =  max(0, i['total_balance'] - total_credit)
+		else : 
+			billed = min(0, i['billed_balance'] + bill_debit)
+			total =  min(0, i['total_balance'] + total_debit)
+
+		return {
+			"billed_debit": bill_debit,	
+			"total_debit": total_debit,
+			"billed_credit": bill_credit,
+			"total_credit": total_credit,
+			"billed_balance": billed,
+			"total_balance": total
+		}
+
+	is_customer = filters.get("party_type") == "Customer" 
+	got30 = got60 = got90 = False
+	bill_debit = total_debit = bill_credit = total_credit = 0
+	for i in res[-2:0:-1]:
+		total_debit += i['total_debit']
+		bill_debit += i['billed_debit']
+		total_credit += i['total_credit']
+		bill_credit += i['billed_credit']
+
+		if not got30 and i['posting_date'] <= d30_before :
+			got30 = True
+			item = add_data(i,bill_debit,total_debit,bill_credit,total_credit,is_customer)
+			item["posting_date"] = d30_before
+			item["voucher_no"] = "30 days"
+			data.append(item)
+
+		if not got60 and i['posting_date'] <= d60_before :
+			got60 = True
+			item = add_data(i,bill_debit,total_debit,bill_credit,total_credit,is_customer)
+			item["posting_date"] = d60_before
+			item["voucher_no"] = "60 days"
+			data.append(item)
+
+		if not got90 and i['posting_date'] <= d90_before :
+			got90 = True
+			item = add_data(i,bill_debit,total_debit,bill_credit,total_credit,is_customer)
+			item["posting_date"] = d90_before
+			item["voucher_no"] = "90 days"
+			data.append(item)
+
+	return data[::-1]
+
 
 # def get_closing(data):
 # 	debit = credit = balance = qty = 0
