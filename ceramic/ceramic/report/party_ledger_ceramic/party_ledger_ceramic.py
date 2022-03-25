@@ -36,13 +36,16 @@ def execute(filters=None):
 	
 	account_details = {}
 	validate_filters(filters, account_details)
+
+	if filters.get('180_days'): filters.from_date = add_to_date(filters.to_date, days=-180)
+
 	columns = get_columns(filters)
 	res = get_result(filters, account_details)
 	data = process_data(filters, res)
 	return columns, data
 
 def process_data(filters, res):
-	result, closing = [], []
+	result, closing, condition = [], [], []
 	result += get_opening(filters)
 	
 	result += generate_data(filters, res)
@@ -50,14 +53,12 @@ def process_data(filters, res):
 	if filters.get('show_party_wise_closing'):
 		closing = get_party_wise_closing(filters)
 	
-	total = result[-1]
+	result[0]['posting_date'] = getdate(filters.from_date)
 	opening = result[0]
+	total = result[-1]
 
 	if filters.get('show_conditional_balance'):
 		condition = get_conditional_balance(filters, result)
-		result += [{}]
-		result += condition
-		result += [{}]
 
 	if closing:
 		result += [{}]
@@ -66,7 +67,7 @@ def process_data(filters, res):
 
 	result.append({
 		"posting_date": filters.to_date,
-		"party": str(filters.get('show_conditional_balance')),
+		"party": "",
 		"voucher_no": "Closing (Opening + Total)",
 		"total_debit": total['total_debit'] + opening['total_debit'],
 		"total_credit": total['total_credit'] + opening['total_credit'],
@@ -79,14 +80,10 @@ def process_data(filters, res):
 		"cash_balance": total['cash_balance'],
 	})
 
-        
-	result += [{}]
-	#result += [{
-	#    "posting_date": add_to_date(filters.to_date, days=-30),
-	#    "voucher_no": "30 days",
-	#}]
+	if condition:
+		result += [{}]
+		result += condition
 
-	
 	return result
 
 def generate_data(filters, res):
@@ -323,6 +320,8 @@ def get_conditional_balance(filters, res):
 	d30_before = add_to_date(today, days=-30)
 	d60_before = add_to_date(today, days=-60)
 	d90_before = add_to_date(today, days=-90)
+	d120_before = add_to_date(today, days=-120)
+	d180_before = add_to_date(today, days=-180)
 
 	if len(res) < 3 : 
 		return data
@@ -345,14 +344,9 @@ def get_conditional_balance(filters, res):
 		}
 
 	is_customer = filters.get("party_type") == "Customer" 
-	got30 = got60 = got90 = False
+	got30 = got60 = got90 = got120 = got180 = False
 	bill_debit = total_debit = bill_credit = total_credit = 0
-	for i in res[-2:0:-1]:
-		total_debit += i['total_debit']
-		bill_debit += i['billed_debit']
-		total_credit += i['total_credit']
-		bill_credit += i['billed_credit']
-
+	for i in res[-2::-1]:
 		if not got30 and i['posting_date'] <= d30_before :
 			got30 = True
 			item = add_data(i,bill_debit,total_debit,bill_credit,total_credit,is_customer)
@@ -373,6 +367,25 @@ def get_conditional_balance(filters, res):
 			item["posting_date"] = d90_before
 			item["voucher_no"] = "90 days"
 			data.append(item)
+
+		if not got120 and i['posting_date'] <= d120_before :
+			got120 = True
+			item = add_data(i,bill_debit,total_debit,bill_credit,total_credit,is_customer)
+			item["posting_date"] = d120_before
+			item["voucher_no"] = "120 days"
+			data.append(item)
+
+		if not got180 and i['posting_date'] <= d180_before :
+			got180 = True
+			item = add_data(i,bill_debit,total_debit,bill_credit,total_credit,is_customer)
+			item["posting_date"] = d180_before
+			item["voucher_no"] = "180 days"
+			data.append(item)
+
+		total_debit += i['total_debit']
+		bill_debit += i['billed_debit']
+		total_credit += i['total_credit']
+		bill_credit += i['billed_credit']
 
 	return data[::-1]
 

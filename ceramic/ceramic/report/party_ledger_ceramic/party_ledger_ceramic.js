@@ -102,6 +102,11 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 		{
 			"label": __("Show Conditional Balance"),
 			"fieldname": "show_conditional_balance",
+			"fieldtype": "Check",
+		},	
+		{
+			"label": __("180 Days"),
+			"fieldname": "180_days",
 			"fieldtype": "Check"
 		},	
 	],
