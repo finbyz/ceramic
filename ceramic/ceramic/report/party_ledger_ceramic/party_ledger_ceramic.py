@@ -348,7 +348,7 @@ def get_conditional_balance(filters, res):
 		}
 
 	is_customer = filters.get("party_type") == "Customer" 
-	got30 = got60 = got90 = got120 = got180 = False
+	got30 = got60 = got90 = got120 = got150 = got180 = False
 	bill_debit = total_debit = bill_credit = total_credit = 0
 	for i in res[-2::-1]:
 		if not got30 and i['posting_date'] <= d30_before :
