@@ -143,6 +143,7 @@ frappe.ui.form.on('Purchase Order', {
 				method: "ceramic.api.check_counter_series",
 				args: {
 					'name': frm.doc.naming_series,
+					'date': frm.doc.transaction_date,
 					'company_series': frm.doc.company_series,
 				},
 				callback: function(e) {

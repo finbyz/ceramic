@@ -419,6 +419,7 @@ frappe.ui.form.on('Sales Invoice', {
                 method: "ceramic.api.check_counter_series",
                 args: {
                     'name': frm.doc.naming_series,
+                    'date': frm.doc.posting_date,
                     'company_series': frm.doc.company_series,
                 },
                 callback: function(e) {

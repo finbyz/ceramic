@@ -13,8 +13,9 @@ frappe.db.get_value('Global Defaults', 'Global Defaults', 'restricted_access')
     .then(r => {
         let check = r.message.restricted_access;
         if (check == 0){
-            $(window).load(function () {
-                $("#toolbar-help").append('<a class="dropdown-item" href="#" onclick="return ceramic.restrict_access.restrict_access();">Restrict Access</a>');
+            $(document).ready(function () {
+                $("#toolbar-help").append('<a class="dropdown-item" href="#" onclick="return ceramic.restrict_access.restrict_access();">Clear Cache Data</a>');
             });
         }
     });
+

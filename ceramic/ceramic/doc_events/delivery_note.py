@@ -83,8 +83,9 @@ def calculate_items_discounted_fields(self):
 		invoice_company, invoice_net_total, total_qty = frappe.db.get_value("Sales Invoice",self.si_ref,["company","net_total","total_qty"])
 
 		for item in self.items:
-			item.discounted_amount = flt(invoice_net_total) * flt(item.net_amount) / flt(self.net_total)
-			item.discounted_net_amount = flt(item.discounted_amount)
+			if self.net_total:
+				item.discounted_amount = flt(invoice_net_total) * flt(item.net_amount) / flt(self.net_total)
+				item.discounted_net_amount = flt(item.discounted_amount)
 
 		self.total_si_qty = flt(total_qty)
 		
