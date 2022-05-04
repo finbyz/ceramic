@@ -4,7 +4,7 @@
 from __future__ import unicode_literals
 import frappe
 from frappe import _, scrub
-from frappe.utils import flt, cint
+from frappe.utils import flt, cint, add_to_date
 #from erpnext.accounts.party import get_partywise_advanced_payment_amount
 from ceramic.ceramic.report.accounts_receivable_ceramic.accounts_receivable_ceramic import ReceivablePayableReport
 from six import iteritems
@@ -28,10 +28,11 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 
 	def get_data(self, args):
 		self.data = []
-
 		self.receivables = ReceivablePayableReport(self.filters).run(args)[1]
 
 		self.get_party_total(args)
+		if args.get("range_wise_data"):
+			self.get_range_wise_data()
 
 		for party, party_dict in iteritems(self.party_total):
 			if party_dict.outstanding == 0 and party_dict.bank_outstanding == 0 and party_dict.cash_outstanding ==0:
@@ -43,9 +44,94 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 				row.party_name = frappe.get_cached_value(self.party_type, party, scrub(self.party_type) + "_name")
 
 			row.update(party_dict)
-			
+
+			if args.get("range_wise_data"):
+				party_wise_balance_dict = self.party_wise_balance_data.get(row.party)
+				party_wise_credit_debit_dict = self.party_wise_credit_debit_data.get(row.party)
+
+				if party_wise_balance_dict:
+					balance_range1 = party_wise_balance_dict.get("range1") or 0
+					balance_range2 = party_wise_balance_dict.get("range2") or 0
+					balance_range3 = party_wise_balance_dict.get("range3") or 0
+					balance_range4 = party_wise_balance_dict.get("range4") or 0
+				else:
+					balance_range1 = 0
+					balance_range2 = 0
+					balance_range3 = 0
+					balance_range4 = 0				
+
+				if party_wise_credit_debit_dict:
+					credit_debit_range1 = party_wise_credit_debit_dict.get("range1") or 0
+					credit_debit_range2 = party_wise_credit_debit_dict.get("range2") or 0
+					credit_debit_range3 = party_wise_credit_debit_dict.get("range3") or 0
+					credit_debit_range4 = party_wise_credit_debit_dict.get("range4") or 0
+				else:
+					credit_debit_range1 = 0
+					credit_debit_range2 = 0
+					credit_debit_range3 = 0
+					credit_debit_range4 = 0
+
+				if balance_range1:			
+					row.range1 = max(0,balance_range1 - credit_debit_range1)
+				if balance_range2:
+					row.range2 = max(0,balance_range2 - credit_debit_range2)
+				if balance_range3:
+					row.range3 = max(0,balance_range3 - credit_debit_range3)
+				if balance_range4:
+					row.range4 = max(0,balance_range4 - credit_debit_range4)
+
 			self.data.append(row)
 			self.data = sorted(self.data, key = lambda i: (i['primary_customer'], i['party'])) 
+
+	def get_range_wise_data(self):
+		if not (self.filters.range1 and self.filters.range2 and self.filters.range3 and self.filters.range4):
+			self.filters.range1, self.filters.range2, self.filters.range3, self.filters.range4 = 30, 60, 90, 120
+
+		self.party_wise_balance_data = {}
+		self.party_wise_credit_debit_data = {}
+
+		# if party_tuple:
+		for i, days in enumerate([self.filters.range1, self.filters.range2, self.filters.range3, self.filters.range4]):
+			to_date = add_to_date(self.filters.report_date, days=-days)
+			
+			cond = ""
+			if self.filters.company:
+				cond += " and company in %(company)s"
+
+			total_balance = frappe.db.sql(f"""
+				select
+					IF(party_type = "Customer", SUM(debit_in_account_currency - credit_in_account_currency), SUM(credit_in_account_currency - debit_in_account_currency)) as balance, party
+				from
+					`tabGL Entry`
+				where
+					party_type = '{self.party_type}' and
+					is_cancelled = 0 and posting_date <= '{to_date}'{cond}
+				group by party
+			""", self.filters, as_dict= True)
+
+			credit_or_debit = frappe.db.sql(f"""
+				select
+					IF(party_type = "Customer", SUM(credit_in_account_currency), SUM(debit_in_account_currency)) as credit_debit, party
+				from
+					`tabGL Entry`
+				where
+					party_type = '{self.party_type}' and is_cancelled = 0 and
+					posting_date > '{to_date}' and posting_date <= '{self.filters.report_date}'{cond}
+				group by party
+			""", self.filters, as_dict= True)
+
+			for row in total_balance:
+				if self.party_wise_balance_data.get(row.party):
+					self.party_wise_balance_data[row.party].update({'range'+ str(i+1): flt(row.balance)})
+				else:
+					self.party_wise_balance_data[row.party] = frappe._dict({'range'+ str(i+1): flt(row.balance)})
+
+			for row in credit_or_debit:
+				if self.party_wise_credit_debit_data.get(row.party):
+					self.party_wise_credit_debit_data[row.party].update({'range'+ str(i+1): flt(row.credit_debit)})
+				else:
+					self.party_wise_credit_debit_data[row.party] = frappe._dict({'range'+ str(i+1): flt(row.credit_debit)})
+
 
 	def get_party_total(self, args):
 		self.party_total = frappe._dict()
@@ -146,9 +232,8 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 			options='Currency', width=80)
 
 	def setup_ageing_columns(self):
-		for i, label in enumerate(["0-{range1}".format(range1=self.filters["range1"]),
-			"{range1}-{range2}".format(range1=cint(self.filters["range1"])+ 1, range2=self.filters["range2"]),
-			"{range2}-{range3}".format(range2=cint(self.filters["range2"])+ 1, range3=self.filters["range3"]),
-			"{range3}-{range4}".format(range3=cint(self.filters["range3"])+ 1, range4=self.filters["range4"]),
-			"{range4}-{above}".format(range4=cint(self.filters["range4"])+ 1, above=_("Above"))]):
+		for i, label in enumerate(["{range1}".format(range1=self.filters["range1"]),
+			"{range2}".format(range1=cint(self.filters["range1"])+ 1, range2=self.filters["range2"]),
+			"{range3}".format(range2=cint(self.filters["range2"])+ 1, range3=self.filters["range3"]),
+			"{range4}".format(range3=cint(self.filters["range3"])+ 1, range4=self.filters["range4"])]):
 				self.add_column(label=label, fieldname='range' + str(i+1))

@@ -10,5 +10,6 @@ def execute(filters=None):
 	args = {
 		"party_type": "Supplier",
 		"naming_by": ["Buying Settings", "supp_master_name"],
+		"range_wise_data": True
 	}
 	return AccountsReceivableSummary(filters).run(args)
