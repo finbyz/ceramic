@@ -13,6 +13,7 @@ def execute(filters=None):
 	args = {
 		"party_type": "Customer",
 		"naming_by": ["Selling Settings", "cust_master_name"],
+		"range_wise_data":True
 	}
 
 	return AccountsReceivableSummary(filters).run(args)
@@ -71,14 +72,10 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 					credit_debit_range3 = 0
 					credit_debit_range4 = 0
 
-				if balance_range1:			
-					row.range1 = max(0,balance_range1 - credit_debit_range1)
-				if balance_range2:
-					row.range2 = max(0,balance_range2 - credit_debit_range2)
-				if balance_range3:
-					row.range3 = max(0,balance_range3 - credit_debit_range3)
-				if balance_range4:
-					row.range4 = max(0,balance_range4 - credit_debit_range4)
+				row.range1 = max(0,balance_range1 - credit_debit_range1)
+				row.range2 = max(0,balance_range2 - credit_debit_range2)
+				row.range3 = max(0,balance_range3 - credit_debit_range3)
+				row.range4 = max(0,balance_range4 - credit_debit_range4)
 
 			self.data.append(row)
 			self.data = sorted(self.data, key = lambda i: (i['primary_customer'], i['party'])) 
