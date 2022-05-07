@@ -198,7 +198,10 @@ override_whitelisted_methods = {
 	"erpnext.regional.india.utils.download_ewb_json": "ceramic.ceramic.eway_update.download_ewb_json",
 	"erpnext.stock.doctype.batch.batch.get_batch_no": "ceramic.ceramic.override.stock.batch.get_batch_no",
 	"erpnext.stock.get_item_details.get_item_details": "ceramic.ceramic.override.stock.get_item_details.get_item_details",
-	"finbyzerp.finbyzerp.doc_events.payment_entry.unallocate_payment":"ceramic.ceramic.doc_events.payment_entry.unallocate_payment"
+	"finbyzerp.finbyzerp.doc_events.payment_entry.unallocate_payment":"ceramic.ceramic.doc_events.payment_entry.unallocate_payment",
+	"erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_receipt":"ceramic.ceramic.doc_events.purchase_order.make_purchase_receipt",
+	"erpnext.buying.doctype.purchase_order.purchase_order.set_missing_values":"ceramic.ceramic.doc_events.purchase_order.set_missing_values",
+	"erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice":"ceramic.ceramic.doc_events.purchase_order.make_purchase_invoice",
 }
 #
 # each overriding function accepts a `data` argument;

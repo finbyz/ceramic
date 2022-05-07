@@ -120,7 +120,8 @@ def make_purchase_invoice(source_name, target_doc=None):
 			"doctype": "Purchase Invoice",
 			"field_map": {
 				"supplier_warehouse":"supplier_warehouse",
-				"is_return": "is_return"
+				"is_return": "is_return",
+				"posting_date":"posting_date",
 			},
 			"field_no_map":{
 				"credit_to"

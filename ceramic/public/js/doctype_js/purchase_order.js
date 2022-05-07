@@ -126,6 +126,29 @@ this.frm.cscript.onload = function (frm) {
 	});
 }
 frappe.ui.form.on('Purchase Order', {
+	// onload: function(frm) {
+	// 	if (frm.doc.per_received < 100) {
+	// 		frm.add_custom_button(__('Purchase Receipt test'), () => {
+	// 			frappe.throw("test")
+	// 			frm.events.make_purchase_receipt(frm);
+	// 			}, __('Create'));
+	// 		}
+	// 	},
+	
+	make_purchase_receipt: function(frm) {
+		frappe.model.open_mapped_doc({
+			method: "ceramic.ceramic.doc_events.purchase_order.make_purchase_receipt",
+			frm: frm,
+			freeze_message: __("Creating Purchase Receipt ...")
+		})
+		
+	},
+	make_purchase_invoice: function() {
+		frappe.model.open_mapped_doc({
+			method: "ceramic.ceramic.doc_events.purchase_order.make_purchase_invoice",
+			frm: cur_frm
+		})
+	},
 	refresh: function(frm){
 		if (frm.doc.__islocal){
 			if (cur_frm.doc.company){
