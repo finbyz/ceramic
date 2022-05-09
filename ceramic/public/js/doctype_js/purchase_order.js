@@ -126,6 +126,13 @@ this.frm.cscript.onload = function (frm) {
 	});
 }
 frappe.ui.form.on('Purchase Order', {
+	transaction_date:function(frm){
+		frm.doc.schedule_date = frm.doc.transaction_date
+		frm.refresh()
+	},
+	onload:function(frm){
+		frm.trigger("transaction_date")
+	},
 	// onload: function(frm) {
 	// 	if (frm.doc.per_received < 100) {
 	// 		frm.add_custom_button(__('Purchase Receipt test'), () => {
