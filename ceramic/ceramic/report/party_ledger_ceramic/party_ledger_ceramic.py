@@ -854,7 +854,7 @@ def whatsapp_login_check():
 		qr = Image.open(BytesIO(png))
 		qr = qr.crop((element.location['x'], element.location['y'], element.location['x'] + element.size['width'], element.location['y'] + element.size['height']))
 		qr.save(path_private_files)
-		msg = "<img src='/files/{}.png' alt='No Image' data-pagespeed-no-transform>".format(frappe.session.user + qr_hash)
+		msg = "<img src='/files/{}.png' alt='No Image' data-pagespeed-no-transform>".format(user + qr_hash)
 		event = str('Party Ledger Ceramic' + frappe.session.user)
 		frappe.publish_realtime(event=event, message=msg,user=frappe.session.user)
 
@@ -903,7 +903,7 @@ def send_whatsapp_report(mobile_number, content, file_url,file_name,filters):
 	path = frappe.get_site_path('private','files') + "/" + file_name
 	path_url = frappe.utils.get_bench_path() + "/sites" + path[1:]
 
-	send_msg = send_media_whatsapp(mobile_number,content,path_url)
+	send_msg = send_media_whatsapp(mobile_number, content, path_url, filters)
 
 	if send_msg == True:
 		comment_whatsapp = frappe.new_doc("Comment")
@@ -964,8 +964,9 @@ def send_whatsapp_report(mobile_number, content, file_url,file_name,filters):
 	# if not send_msg == True and send_msg:
 	# 	return str(get_url_to_form("Error Log", str(send_msg)))
 
-def send_media_whatsapp(mobile_number,content,path_url):
-	user = frappe.db.get_value("User",{'default_user':1},'name')
+def send_media_whatsapp(mobile_number, content, path_url, filters):
+	# user = frappe.db.get_value("User",{'default_user':1},'name')
+	user = frappe.db.get_value("Company",filters.get("company"),"abbr")
 	if len(mobile_number) == 10:
 		mobile_number = "91" + mobile_number
 
@@ -1029,7 +1030,7 @@ def send_media_whatsapp(mobile_number,content,path_url):
 	
 	if not loggedin:
 		qr_hash = frappe.generate_hash(length = 15)
-		path_private_files = frappe.get_site_path('public','files') + '/{}.png'.format(frappe.session.user + qr_hash)
+		path_private_files = frappe.get_site_path('public','files') + '/{}.png'.format(user + qr_hash)
 		try:
 			driver.find_element_by_css_selector('._1a-np')
 			driver.find_element_by_name('rememberMe').click()
@@ -1061,7 +1062,7 @@ def send_media_whatsapp(mobile_number,content,path_url):
 		qr = Image.open(BytesIO(png))
 		qr = qr.crop((element.location['x'], element.location['y'], element.location['x'] + element.size['width'], element.location['y'] + element.size['height']))
 		qr.save(path_private_files)
-		msg = "<img src='/files/{}.png' alt='No Image' data-pagespeed-no-transform>".format(frappe.session.user + qr_hash)
+		msg = "<img src='/files/{}.png' alt='No Image' data-pagespeed-no-transform>".format(user + qr_hash)
 		event = str('Party Ledger Ceramic' + frappe.session.user)
 		frappe.publish_realtime(event=event, message=msg,user=frappe.session.user)
 
@@ -1092,6 +1093,12 @@ def send_media_whatsapp(mobile_number,content,path_url):
 	driver.get(link)
 	attach_list = []
 
+	try:
+		disappearing_msg = driver.find_element_by_css_selector('._2Zdgs')
+		disappearing_msg.click()
+	except:
+		pass
+
 	if content:
 		try:
 			WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '._1LbR4')))	
@@ -1121,6 +1128,13 @@ def send_media_whatsapp(mobile_number,content,path_url):
 		# 	frappe.db.commit()
 		# 	driver.quit()
 		# 	return False
+
+		try:
+			disappearing_msg = driver.find_element_by_css_selector('._2Zdgs')
+			disappearing_msg.click()
+		except:
+			pass
+
 		try:
 			input_box = driver.find_element_by_css_selector('._1LbR4')
 			input_box.send_keys(content)
@@ -1139,10 +1153,15 @@ def send_media_whatsapp(mobile_number,content,path_url):
 			driver.quit()
 			return [error_log_sixth.name, f_first.file_url]
 
+		try:
+			disappearing_msg = driver.find_element_by_css_selector('._2Zdgs')
+			disappearing_msg.click()
+		except:
+			pass
 
 		try:
-			WebDriverWait(driver,60).until(EC.element_to_be_clickable((By.CSS_SELECTOR, '._4sWnG')))
-			click_element = driver.find_element_by_css_selector('._4sWnG')
+			WebDriverWait(driver,60).until(EC.element_to_be_clickable((By.CSS_SELECTOR, 'span[data-icon="send"]')))
+			click_element = driver.find_element_by_css_selector('span[data-icon="send"]')
 			driver.execute_script("arguments[0].click();", click_element)
 		except:
 			ss_name_sixth_1 =  'whatsapp error ' + frappe.session.user + 'sixth_1' + frappe.generate_hash(length=5) +  '.png'
@@ -1160,6 +1179,12 @@ def send_media_whatsapp(mobile_number,content,path_url):
 			return [error_log_sixth_1.name, f_sixth_1.file_url]
 
 	try:
+		disappearing_msg = driver.find_element_by_css_selector('._2Zdgs')
+		disappearing_msg.click()
+	except:
+		pass
+
+	try:
 		WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.CSS_SELECTOR, 'span[data-icon="clip"]')))
 		WebDriverWait(driver, 60).until(EC.element_to_be_clickable((By.CSS_SELECTOR, 'span[data-icon="clip"]')))
 		click_element_span = driver.find_element_by_css_selector('span[data-icon="clip')
@@ -1168,12 +1193,6 @@ def send_media_whatsapp(mobile_number,content,path_url):
 		attach=driver.find_element_by_css_selector('input[type="file"]')
 		attach.send_keys(path_url)
 
-		WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '._33pCO')))
-		# WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.XPATH, '//*[@id="app"]/div/div/div[2]/div[2]/span/div/span/div/div/div[2]/span/div/div')))
-
-		driver.find_element_by_css_selector('._33pCO').click()
-		# whatsapp_send_button = driver.find_element_by_xpath('//*[@id="app"]/div/div/div[2]/div[2]/span/div/span/div/div/div[2]/span/div/div')
-		# whatsapp_send_button.click()
 	except:
 		ss_name_eight =  'whatsapp error ' + frappe.session.user + 'eight' + frappe.generate_hash(length=5) +  '.png'
 		# f_eight = save_file(ss_name_eight, '', '','')
@@ -1188,6 +1207,34 @@ def send_media_whatsapp(mobile_number,content,path_url):
 		frappe.db.commit()
 		driver.quit()
 		return [error_log_eight.name, f_first.file_url]
+
+	try:
+		disappearing_msg = driver.find_element_by_css_selector('._2Zdgs')
+		disappearing_msg.click()
+	except:
+		pass
+
+	try:
+		WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '._33pCO')))
+		# WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.XPATH, '//*[@id="app"]/div/div/div[2]/div[2]/span/div/span/div/div/div[2]/span/div/div')))
+		driver.find_element_by_css_selector('._33pCO').click()
+		# whatsapp_send_button = driver.find_element_by_xpath('//*[@id="app"]/div/div/div[2]/div[2]/span/div/span/div/div/div[2]/span/div/div')
+		# whatsapp_send_button.click()
+	except:
+		ss_name_nine =  'whatsapp error ' + frappe.session.user + 'nine' + frappe.generate_hash(length=5) +  '.png'
+		# f_eight = save_file(ss_name_nine, '', '','')
+		driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_nine)
+		error_log_nine = frappe.log_error(frappe.get_traceback(),"Error while trying to send the whatsapp message.")
+		f_first = frappe.new_doc("File")
+		f_first.file_url = "/files/"+ss_name_nine
+		f_first.attached_to_doctype = 'Error Log'
+		f_first.attached_to_name = error_log_nine.name
+		f_first.flags.ignore_permissions = True
+		f_first.insert()
+		frappe.db.commit()
+		driver.quit()
+		return [error_log_nine.name, f_first.file_url]
+
 
 	time.sleep(30)
 	driver.quit()
