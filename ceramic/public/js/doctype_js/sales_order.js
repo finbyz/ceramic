@@ -809,18 +809,18 @@ frappe.ui.form.on('Sales Order', {
 							}
 							frm.set_value('dispatch_person',row.sales_manager)
 							
-							if(row.sales_person){
-								let st = frm.add_child("sales_team");
-								st.sales_person = row.sales_person
-								st.contact_no = row.contact_no
-								st.allocated_percentage = row.allocated_percentage
-								st.allocated_amount = row.allocated_amount
-								st.commission_rate = row.commission_rate
-								st.incentives = row.incentives
-								st.company = row.company
-								st.regional_sales_manager = frm.doc.regional_sales_manager
-								st.sales_manager = row.sales_manager
-								}
+							// if(row.sales_person){
+							// 	let st = frm.add_child("sales_team");
+							// 	st.sales_person = row.sales_person
+							// 	st.contact_no = row.contact_no
+							// 	st.allocated_percentage = row.allocated_percentage
+							// 	st.allocated_amount = row.allocated_amount
+							// 	st.commission_rate = row.commission_rate
+							// 	st.incentives = row.incentives
+							// 	st.company = row.company
+							// 	st.regional_sales_manager = frm.doc.regional_sales_manager
+							// 	st.sales_manager = row.sales_manager
+							// 	}
 							}
 
 						})
@@ -848,18 +848,18 @@ frappe.ui.form.on('Sales Order', {
 							}
 							frm.set_value('dispatch_person',row.sales_manager)
 
-							if(row.sales_person){
-								let st = frm.add_child("sales_team");
-								st.sales_person = row.sales_person
-								st.contact_no = row.contact_no
-								st.allocated_percentage = row.allocated_percentage
-								st.allocated_amount = row.allocated_amount
-								st.commission_rate = row.commission_rate
-								st.incentives = row.incentives
-								st.company = row.company
-								st.regional_sales_manager = frm.doc.regional_sales_manager
-								st.sales_manager = row.sales_manager
-						}
+						// 	if(row.sales_person){
+						// 		let st = frm.add_child("sales_team");
+						// 		st.sales_person = row.sales_person
+						// 		st.contact_no = row.contact_no
+						// 		st.allocated_percentage = row.allocated_percentage
+						// 		st.allocated_amount = row.allocated_amount
+						// 		st.commission_rate = row.commission_rate
+						// 		st.incentives = row.incentives
+						// 		st.company = row.company
+						// 		st.regional_sales_manager = frm.doc.regional_sales_manager
+						// 		st.sales_manager = row.sales_manager
+						// }
 						}
 					})
 
@@ -873,6 +873,7 @@ frappe.ui.form.on('Sales Order', {
 		if (!frm.doc.primary_customer) {
 			frm.set_value('primary_customer', frm.doc.customer)
 		}
+		frm.doc.sales_team = []
 	},
 	set_bank_account: function(frm){
 		frappe.db.get_value("Company",frm.doc.company, ['authority','alternate_company'],function(d)
