@@ -739,7 +739,8 @@ frappe.ui.form.on('Sales Order', {
 	lotwise_balance: function(frm){
 		// window.open(window.location.href.split('app')[0] + "app/query-report/Lot-Wise Balance" + "/?" + "company="+ frm.doc.company + "&" + "sales_order=" + frm.doc.name,"_blank")
 		// window.open("app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}"");
-		window.open(`/app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}`);
+		// window.open(`/app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}`);
+		window.open(`/app/query-report/Lot-Wise Balance/%3Fcompany%3D${frm.doc.company}%26sales_order%3D${frm.doc.name}`);
 	},
 	onload: function (frm) {
 		frm.trigger('set_filter_queries')

@@ -417,8 +417,8 @@ def create_stock_entry(date,company,item_code,warehouse,se_qty,rate):
 			if doc.docstatus == 1:
 				try:
 					doc.cancel()
-					remove_repost_item_valuation_entries(doc)
-					doc.delete()
+					# remove_repost_item_valuation_entries(doc)
+					# doc.delete()
 				except Exception as e:
 					frappe.throw(_(str(e)))
 			else:

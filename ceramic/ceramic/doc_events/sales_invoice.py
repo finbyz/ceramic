@@ -5,8 +5,11 @@ from frappe.model.mapper import get_mapped_doc
 from frappe.model.utils import get_fetch_values
 from erpnext.stock.doctype.delivery_note.delivery_note import get_returned_qty_map,get_invoiced_qty_map
 from frappe.contacts.doctype.address.address import get_company_address
-from ceramic.ceramic.doc_events.sales_order import calculate_rate
+from ceramic.ceramic.doc_events.sales_order import calculate_rate, get_tax_template
 from ceramic.api import company_authorization
+
+def before_submit(self, method):
+	validate_taxes_and_charges(self)
 
 def before_validate(self, method):
 	self.flags.ignore_permissions = True
@@ -55,6 +58,7 @@ def before_validate(self, method):
 		self.update_stock = 1
 
 	update_sales_team(self)
+	update_tax_paid_check_in_taxes(self)
 
 def before_naming(self, method):
 	if self.is_opening == "Yes":
@@ -133,6 +137,24 @@ def update_sales_team(self):
 					"sales_manager": row.sales_manager
 				})
 
+def update_tax_paid_check_in_taxes(self):
+	tax_dict = {}
+	get_tax_template_details = get_tax_template(self.tax_category, self.company, self.tax_paid)
+	if get_tax_template_details:
+		self.taxes_and_charges = get_tax_template_details
+		data = frappe.get_all("Sales Taxes and Charges",{"parent":get_tax_template_details},["charge_type","account_head","included_in_print_rate","tax_exclusive"])
+		if data:
+			for row in data:
+				tax_dict[(row.charge_type, row.account_head)] = row
+	if tax_dict:
+		for tax in self.taxes:
+			tax_template_data = tax_dict.get((tax.charge_type, tax.account_head))
+			if tax_template_data:
+				tax.included_in_print_rate = tax_template_data.included_in_print_rate
+				tax.tax_exclusive = tax_template_data.tax_exclusive
+			else:
+				tax.tax_exclusive = self.tax_paid
+				
 def change_delivery_authority(name):
 	dn_status = frappe.get_value("Delivery Note", name, "status")
 	if dn_status == 'Completed':
@@ -539,3 +561,8 @@ def calculate_gst_taxable_value(self):
 
 def tcs_deduction(self):
 	pass
+
+def validate_taxes_and_charges(self):
+	for row in self.taxes:
+		if "gst" in row.account_head.lower() and row.included_in_print_rate != self.tax_paid:
+			frappe.throw("Please Correct Sales Taxes and Charges Templete first.")

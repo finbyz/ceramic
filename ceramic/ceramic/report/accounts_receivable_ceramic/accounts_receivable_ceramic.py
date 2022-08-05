@@ -721,7 +721,7 @@ class ReceivablePayableReport(object):
 			select
 				gle.name, gle.posting_date, gle.account, gle.party_type, gle.party, gle.voucher_type, gle.voucher_no,
 				gle.against_voucher_type, gle.against_voucher, gle.account_currency, IFNULL(pe.reference_no, gle.remarks) as remarks, gle.company, {0},
-				IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer,
+				IFNULL(if(jv.primary_customer='',null,jv.primary_customer), IFNULL(if(si.primary_customer='',null,si.primary_customer), IFNULL(if(pe.primary_customer='',null,pe.primary_customer), gle.party))) as primary_customer,
 				IFNULL(si.si_ref, IFNULL(pi.pi_ref, pe.pe_ref)) as reference_doc, IFNULL(si.vehicle_no, pi.vehicle_no) as vehicle_no
 			from
 				`tabGL Entry` as gle

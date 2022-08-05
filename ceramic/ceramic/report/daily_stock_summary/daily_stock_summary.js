@@ -84,7 +84,7 @@ function create_production_entry(date,item_code,company) {
 
 
 function create_stock_entry(date,item_code,company,se_qty){
-	$(".modal").modal('hide');
+	// $(".modal").modal('hide');
 	frappe.call({
 		method:"ceramic.ceramic.report.daily_stock_summary.daily_stock_summary._create_stock_entry",
 		args:{
@@ -94,6 +94,7 @@ function create_stock_entry(date,item_code,company,se_qty){
 			se_qty:se_qty
 		},
 		callback: function(r){
+			frappe.query_reports.refresh()
 		}
 	})
 }

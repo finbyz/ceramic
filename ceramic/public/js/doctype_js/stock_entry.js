@@ -84,7 +84,7 @@ frappe.ui.form.on('Stock Entry', {
 		if (frm.doc.purpose == "Material Receipt"){
 			frm.doc.items.forEach(function (frm) {
 
-				d = locals[cdt][cdn];
+				var d = locals[cdt][cdn];
 				if (d.packing_type && d.lot_no) {
 					frappe.call({
 						method: "ceramic.query.get_batch",

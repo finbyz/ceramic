@@ -396,7 +396,6 @@ frappe.ui.keys.add_shortcut({
 		e.preventDefault();	
 		if (!cur_dialog){
 			const current_doc = $('.data-row.editable-row').parent().attr("data-name");
-			console.log(current_doc)
 			// const current_doc = $('.grid-row').parent().attr('data-name');
 			const d = locals["Pick List Item"][current_doc];
 			select_items({

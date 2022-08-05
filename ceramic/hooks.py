@@ -3,7 +3,7 @@ from __future__ import unicode_literals
 from . import __version__ as app_version
 
 # import erpnext
-from ceramic.override_default_class_method import raise_exceptions, set_actual_qty, set_item_locations, get_current_tax_amount, determine_exclusive_rate, calculate_taxes, actual_amt_check, create_payment_entry, populate_matching_invoices
+from ceramic.override_default_class_method import raise_exceptions, set_actual_qty, set_item_locations, pick_list_before_submit, get_current_tax_amount, determine_exclusive_rate, calculate_taxes, actual_amt_check, create_payment_entry, populate_matching_invoices
 from ceramic.ceramic.override.delivery_note import validate as delivery_validate
 
 from erpnext.stock.stock_ledger import update_entries_after
@@ -49,6 +49,7 @@ OpeningInvoiceCreationTool.make_invoices = make_invoices
 update_entries_after.raise_exceptions = raise_exceptions
 StockEntry.set_actual_qty = set_actual_qty
 PickList.set_item_locations = set_item_locations
+PickList.before_submit = pick_list_before_submit
 calculate_taxes_and_totals.get_current_tax_amount = get_current_tax_amount
 calculate_taxes_and_totals.determine_exclusive_rate = determine_exclusive_rate
 calculate_taxes_and_totals.calculate_taxes = calculate_taxes
@@ -290,6 +291,7 @@ doc_events = {
 		"before_cancel": "ceramic.ceramic.doc_events.sales_order.before_cancel",
 		"on_cancel": "ceramic.ceramic.doc_events.sales_order.on_cancel",
 		"on_trash": "ceramic.ceramic.doc_events.sales_order.on_trash",
+		"before_submit": "ceramic.ceramic.doc_events.sales_order.before_submit",
 
 	},
 	"Pick List": {
@@ -329,6 +331,7 @@ doc_events = {
 		"before_update_after_submit": "ceramic.ceramic.doc_events.sales_invoice.before_update_after_submit",
 		"on_cancel": "ceramic.ceramic.doc_events.sales_invoice.on_cancel",
 		"on_trash": "ceramic.ceramic.doc_events.sales_invoice.on_trash",
+		"before_submit": "ceramic.ceramic.doc_events.sales_invoice.before_submit",
 	},
 	"Purchase Order": {
 		#"before_naming": "ceramic.api.before_naming",

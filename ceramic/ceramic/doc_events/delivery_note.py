@@ -4,7 +4,7 @@ from frappe.model.mapper import get_mapped_doc
 from frappe.contacts.doctype.address.address import get_company_address
 from frappe.model.utils import get_fetch_values
 from frappe.utils import flt
-from ceramic.ceramic.doc_events.sales_order import update_sales_order_total_values, calculate_rate
+from ceramic.ceramic.doc_events.sales_order import update_sales_order_total_values, calculate_rate, get_tax_template
 from ceramic.ceramic.doc_events.sales_invoice import validate_tax_template
 from erpnext.stock.doctype.serial_no.serial_no import get_delivery_note_serial_no
 from ceramic.api import company_authorization
@@ -36,6 +36,8 @@ def before_validate(self, method):
 		so_doc.db_set("customer",self.customer)
 		so_doc.db_set("title",self.customer)
 		so_doc.db_set("customer_name",self.customer_name)
+	
+	update_tax_paid_check_in_taxes(self)
 
 def get_address(self):
 	if self.si_ref:
@@ -220,6 +222,8 @@ def before_submit(self, method):
 
 	if not self.final_weight:
 		frappe.throw(_('Final Weight is mandatory'), frappe.MandatoryError)
+	
+	validate_taxes_and_charges(self)
 
 def validate_taxes_sales_invoice(self):
 	tax_map={}
@@ -792,3 +796,26 @@ def get_rate_discounted_rate(item_code, customer, company, so_number = None):
 		""", as_dict = True)
 
 	return data[0] if data else {'rate': 0, 'discounted_rate': 0}
+
+def update_tax_paid_check_in_taxes(self):
+	tax_dict = {}
+	get_tax_template_details = get_tax_template(self.tax_category, self.company, self.tax_paid)
+	if get_tax_template_details:
+		self.taxes_and_charges = get_tax_template_details
+		data = frappe.get_all("Sales Taxes and Charges",{"parent":get_tax_template_details},["charge_type","account_head","included_in_print_rate","tax_exclusive"])
+		if data:
+			for row in data:
+				tax_dict[(row.charge_type, row.account_head)] = row
+	if tax_dict:
+		for tax in self.taxes:
+			tax_template_data = tax_dict.get((tax.charge_type, tax.account_head))
+			if tax_template_data:
+				tax.included_in_print_rate = tax_template_data.included_in_print_rate
+				tax.tax_exclusive = tax_template_data.tax_exclusive
+			else:
+				tax.tax_exclusive = self.tax_paid
+
+def validate_taxes_and_charges(self):
+	for row in self.taxes:
+		if "gst" in row.account_head.lower() and row.included_in_print_rate != self.tax_paid:
+			frappe.throw("Please Correct Sales Taxes and Charges Templete first.")

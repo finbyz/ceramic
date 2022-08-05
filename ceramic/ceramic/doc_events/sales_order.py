@@ -12,6 +12,9 @@ import math
 import datetime
 from frappe.utils.background_jobs import enqueue, get_jobs
 
+def before_submit(self, method):
+	validate_taxes_and_charges(self)
+
 def before_validate(self, method):
 	ignore_permission(self)
 	setting_real_qty(self)
@@ -19,6 +22,8 @@ def before_validate(self, method):
 	
 	if not self.primary_customer:
 		self.primary_customer = self.customer
+	
+	update_tax_paid_check_in_taxes(self)
 
 def validate(self, method):
 	calculate_order_priority(self)
@@ -1078,3 +1083,26 @@ def calculate_rate(self):
 		if row.sqf_rate:
 			sqf_calculation=frappe.db.get_value("Item Group",row.item_group,'sqf_calculation')
 			row.rate = flt(row.sqf_rate * (sqf_calculation or 15.5))
+
+def update_tax_paid_check_in_taxes(self):
+	tax_dict = {}
+	get_tax_template_details = get_tax_template(self.tax_category, self.company, self.tax_paid)
+	if get_tax_template_details:
+		self.taxes_and_charges = get_tax_template_details
+		data = frappe.get_all("Sales Taxes and Charges",{"parent":get_tax_template_details},["charge_type","account_head","included_in_print_rate","tax_exclusive"])
+		if data:
+			for row in data:
+				tax_dict[(row.charge_type, row.account_head)] = row
+	if tax_dict:
+		for tax in self.taxes:
+			tax_template_data = tax_dict.get((tax.charge_type, tax.account_head))
+			if tax_template_data:
+				tax.included_in_print_rate = tax_template_data.included_in_print_rate
+				tax.tax_exclusive = tax_template_data.tax_exclusive
+			else:
+				tax.tax_exclusive = self.tax_paid
+	
+def validate_taxes_and_charges(self):
+	for row in self.taxes:
+		if "gst" in row.account_head.lower() and row.included_in_print_rate != self.tax_paid:
+			frappe.throw("Please Correct Sales Taxes and Charges Templete first.")

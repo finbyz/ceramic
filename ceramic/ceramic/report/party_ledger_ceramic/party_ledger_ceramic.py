@@ -232,7 +232,8 @@ def get_opening(filters):
 
 	group_by_having_conditions = primary_customer_select = ''
 	if filters.get('primary_customer'):
-		primary_customer_select = ", IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer"
+		# primary_customer_select = ", IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer"
+		primary_customer_select = ", IFNULL(IF(jv.primary_customer = '', null, jv.primary_customer), IFNULL(IF(si.primary_customer = '', null, si.primary_customer), IFNULL(IF(pe.primary_customer = '', null, pe.primary_customer), gle.party))) as primary_customer"
 		group_by_having_conditions = f" GROUP BY primary_customer HAVING primary_customer = '{filters.primary_customer}'"
 	
 	total_data = get_opening_query(primary_customer_select, filters.company, filters.from_date, conditions, group_by_having_conditions)
@@ -450,12 +451,12 @@ def get_result(filters, account_details):
 	conditions += f" AND gle.`party` = '{filters.party}'" if filters.get('party') else ''
 	having_cond = f" HAVING primary_customer = '{filters.primary_customer}'" if filters.get('primary_customer') else ''
 	primary_customer_pe_fields = f", pe.reference_doctype as pe_ref_doctype, pe.reference_docname as pe_ref_doc" if filters.get('primary_customer') else ''
-	
+	# IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer,
 	data = frappe.db.sql(f"""
 		SELECT 
 			gle.name, gle.posting_date, gle.account, gle.party_type, gle.party, sum(gle.debit) as debit, sum(gle.credit) as credit,
 			gle.voucher_type, gle.voucher_no, SUM(gle.debit - gle.credit) AS balance, gle.cost_center, gle.company,
-			IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer,
+			IFNULL(IF(jv.primary_customer = '', null, jv.primary_customer), IFNULL(IF(si.primary_customer = '', null, si.primary_customer), IFNULL(IF(pe.primary_customer = '', null, pe.primary_customer), gle.party))) as primary_customer,
 			IFNULL(pi.total_qty, IFNULL(si.total_qty, 0)) as qty,
 			IFNULL(si.is_return, 0) as is_return, jv.user_remark as remark,
 			IFNULL(si.authority, IFNULL(pi.authority, IFNULL(pe.authority,jv.authority))) as authority,
@@ -796,7 +797,7 @@ def whatsapp_login_check():
 
 
 	try:
-		WebDriverWait(driver, 120).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two' + ',' + 'canvas')))
+		WebDriverWait(driver, 180).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two' + ',' + 'canvas')))
 	except:
 		ss_name_first =  'whatsapp error ' + frappe.session.user + 'first' +  frappe.generate_hash(length=5) +'.png'
 		f_first = save_file(ss_name_first, '', '','')
@@ -860,7 +861,7 @@ def whatsapp_login_check():
 
 
 		try:
-			WebDriverWait(driver, 120).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two')))
+			WebDriverWait(driver, 180).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two')))
 			driver.quit()
 			remove_qr_code(user,qr_hash)
 			frappe.db.set_value("System Settings","System Settings","default_login",1)
@@ -1101,7 +1102,21 @@ def send_media_whatsapp(mobile_number, content, path_url, filters):
 
 	if content:
 		try:
-			WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '._1LbR4')))	
+			WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.XPATH, '//*[contains(@title,"Type a message") and contains(@role,"textbox") and contains(@contenteditable,"true")]')))	
+		except:
+			ss_name_sixth_1 = 'whatsapp error ' + frappe.session.user + 'sixth 1' + frappe.generate_hash(length=5) +  '.png'
+			# f_sixth_1 = save_file(ss_name_sixth_1, '', '','')
+			driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_sixth_1)
+			error_log_sixth_1 = frappe.log_error(frappe.get_traceback(),"Unable to send the whatsapp message")
+			f_first = frappe.new_doc("File")
+			f_first.file_url = "/files/"+ss_name_sixth_1
+			f_first.attached_to_doctype = 'Error Log'
+			f_first.attached_to_name = error_log_sixth_1.name
+			f_first.flags.ignore_permissions = True
+			f_first.insert()
+			frappe.db.commit()
+		try:
+			WebDriverWait(driver, 120).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.g0rxnol2')))	
 		except:
 			ss_name_sixth_1 = 'whatsapp error ' + frappe.session.user + 'sixth 1' + frappe.generate_hash(length=5) +  '.png'
 			# f_sixth_1 = save_file(ss_name_sixth_1, '', '','')
@@ -1136,7 +1151,10 @@ def send_media_whatsapp(mobile_number, content, path_url, filters):
 			pass
 
 		try:
-			input_box = driver.find_element_by_css_selector('._1LbR4')
+			# input_box = driver.find_element_by_css_selector('.fd365im1')
+			#find text box for message conent by title = "Type a message" and role = "role" and contenteditable = "true"
+			# input_box = driver.find_element_by_css_selector('.fd365im1')
+			input_box = driver.find_element_by_xpath('//*[contains(@title,"Type a message") and contains(@role,"textbox") and contains(@contenteditable,"true")]')
 			input_box.send_keys(content)
 		except:
 			ss_name_sixth =  'whatsapp error ' + frappe.session.user + 'sixth' + frappe.generate_hash(length=5) +  '.png'

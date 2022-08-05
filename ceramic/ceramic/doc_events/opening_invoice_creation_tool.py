@@ -47,7 +47,7 @@ def get_opening_invoice_summary(self):
 
 	return invoices_summary, max_count
 
-
+@frappe.whitelist()
 def make_invoices(self):
 	names = []
 	authority = frappe.db.get_value("Company", self.company, 'authority')
