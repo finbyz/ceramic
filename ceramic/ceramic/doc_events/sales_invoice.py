@@ -58,7 +58,7 @@ def before_validate(self, method):
 		self.update_stock = 1
 
 	update_sales_team(self)
-	update_tax_paid_check_in_taxes(self)
+	update_tax_paid_check_in_taxes(self) #comment when confirmed,commented to solve error in opening invoice
 
 def before_naming(self, method):
 	if self.is_opening == "Yes":

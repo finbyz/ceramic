@@ -539,23 +539,23 @@ erpnext.selling.SalesOrderController = erpnext.selling.SalesOrderController.exte
 $.extend(cur_frm.cscript, new erpnext.selling.SalesOrderController({ frm: cur_frm }));
 this.frm.cscript.onload = function (frm) {
 	this.frm.set_query("item_code", "items", function (doc) {
-		if (doc.authority == "Unauthorized"){
-			return {
-				query: "erpnext.controllers.queries.item_query",
-				filters: [
-					['is_sales_item', '=', 1],
-					['authority', 'in', ['', doc.authority]]
-				]
-			}
-		}
-		else{
+		// if (doc.authority == "Unauthorized"){
+		// 	return {
+		// 		query: "erpnext.controllers.queries.item_query",
+		// 		filters: [
+		// 			['is_sales_item', '=', 1],
+		// 			['authority', 'in', ['', doc.authority]]
+		// 		]
+		// 	}
+		// }
+		// else{
+			// }
 			return {
 				query: "erpnext.controllers.queries.item_query",
 				filters: [	
 					['is_sales_item', '=', 1],
 				]
 			}
-		}
 	});
 
 	this.frm.set_query("customer", function (doc) {
@@ -875,6 +875,7 @@ frappe.ui.form.on('Sales Order', {
 			frm.set_value('primary_customer', frm.doc.customer)
 		}
 		frm.doc.sales_team = []
+		frm.trigger('get_taxes')
 	},
 	set_bank_account: function(frm){
 		frappe.db.get_value("Company",frm.doc.company, ['authority','alternate_company'],function(d)
@@ -1037,6 +1038,7 @@ frappe.ui.form.on('Sales Order', {
 				}
 			}
 		});
+		frm.trigger('get_taxes')
 	},
 	set_filter_queries(frm){
 		frm.set_query("taxes_and_charges", function(doc) {

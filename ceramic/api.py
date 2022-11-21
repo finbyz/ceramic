@@ -893,3 +893,6 @@ def company_authorization(self):
 	authority = frappe.db.get_value("Company", self.company, "authority")
 	if authority == "Unauthorized" and self.customer != self.primary_customer:
 		frappe.throw("Customer and Primary Customer should be same.")
+
+def remove_unnecessary_dd():
+	frappe.db.sql("delete from `tabDeleted Document`")

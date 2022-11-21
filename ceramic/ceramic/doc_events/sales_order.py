@@ -67,7 +67,12 @@ def cancel_on_sales_status():
 					so_doc = frappe.get_doc("Sales Order",sale_order.name)
 					try:
 						if so_doc.docstatus == 1:
+							if so_doc.status == "Closed":
+								so_doc.status == "Overdue"
+								# frappe.db.set_value("Sales Order",sale_order.name,"status",'Overdue')
+								so_doc.db_set('status',"Overdue")
 							so_doc.so_ref = ''
+							so_doc.db_set('so_ref',"")
 							frappe.db.set_value("Sales Order",sale_order.so_ref,"so_ref",'')
 							so_doc.cancel()
 							so_doc.delete()
@@ -196,7 +201,7 @@ def create_main_sales_order(self):
 				# 	"real_batch_no"
 				# },
 				# "postprocess": account_details,
-			    "postprocess": account_details,
+				"postprocess": account_details,
 			}
 		}
 
@@ -430,7 +435,13 @@ def calculate_order_priority(self):
 
 	for item in self.items:
 		try:
-			days = ((datetime.date.today() - datetime.datetime.strptime(self.transaction_date, '%Y-%m-%d').date()) // datetime.timedelta(days = 1)) + 1
+			try:
+				days = ((datetime.date.today() - datetime.datetime.strptime(self.transaction_date, '%Y-%m-%d').date()) // datetime.timedelta(days = 1)) + 1
+			except:
+				try:
+					days = ((datetime.date.today() - datetime.datetime.strptime(str(self.transaction_date), '%Y-%m-%d %H:%M:%S').date()) // datetime.timedelta(days = 1)) + 1
+				except:
+					days = ((datetime.date.today() - datetime.datetime.strptime(str(self.transaction_date), '%Y-%m-%d').date()) // datetime.timedelta(days = 1)) + 1
 		except:
 			days = ((datetime.date.today() - self.transaction_date) // datetime.timedelta(days = 1)) + 1
 		days = 1 if days <= 0 else days
@@ -516,7 +527,13 @@ def on_update_after_submit(self, method):
 	update_sales_order_total_values(self)
 	update_order_rank(self)
 	update_item_series(self)
-	
+	update_taxes_and_charges(self)
+
+def update_taxes_and_charges(self):
+	get_tax_template_details = get_tax_template(self.tax_category, self.company, self.tax_paid)
+	if get_tax_template_details:
+		self.taxes_and_charges = get_tax_template_details
+
 def update_comment(self):
 	field_list = ['lock_picked_qty','delivery_date']
 	for field in field_list:
@@ -902,6 +919,8 @@ def schedule_daily():
 	enqueue(execute_schedule_daily, queue= "long", timeout= 10800)
 
 def execute_schedule_daily():
+	frappe.log_error("Cron event running for so deletion")
+	import datetime
 	calculate_order_item_priority()
 	calculate_order_rank()
 	set_transaction_status()
@@ -910,11 +929,12 @@ def execute_schedule_daily():
 
 
 def set_transaction_status():
-	frappe.db.sql(f"update `tabSales Order` set transaction_status = 'Old' WHERE status in ('Cancelled', 'Closed', 'Completed') AND transaction_status != 'Old' AND modified < '{datetime.today()-timedelta(7)}'")
+	import datetime
+	frappe.db.sql(f"update `tabSales Order` set transaction_status = 'Old' WHERE status in ('Cancelled', 'Closed', 'Completed') AND transaction_status != 'Old' AND modified < '{datetime.datetime.today()-datetime.timedelta(7)}'")
 	frappe.db.sql(f"update `tabSales Order` set transaction_status = 'New' WHERE status not in ('Cancelled', 'Closed', 'Completed') AND transaction_status != 'New'")
 
-	frappe.db.sql(f"update `tabDelivery Note` set transaction_status = 'Old' WHERE transaction_status != 'Old' AND modified < '{datetime.today()-timedelta(7)}'")
-	frappe.db.sql(f"update `tabDelivery Note` set transaction_status = 'New' WHERE transaction_status != 'New' AND modified >= '{datetime.today()-timedelta(7)}'")
+	frappe.db.sql(f"update `tabDelivery Note` set transaction_status = 'Old' WHERE transaction_status != 'Old' AND modified < '{datetime.datetime.today()-datetime.timedelta(7)}'")
+	frappe.db.sql(f"update `tabDelivery Note` set transaction_status = 'New' WHERE transaction_status != 'New' AND modified >= '{datetime.datetime.today()-datetime.timedelta(7)}'")
 
 
 def calculate_order_item_priority():

@@ -13,3 +13,6 @@ button.restricted-list.form-group {
         width: 140%;
     }
 }
+div[data-fieldname="phone_nos"] p:first-of-type,div[data-fieldname="phone_nos"] label:first-of-type{
+    display: none !important;
+}

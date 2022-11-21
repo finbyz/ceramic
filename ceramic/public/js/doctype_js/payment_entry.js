@@ -14,6 +14,18 @@ this.frm.cscript.onload = function (frm) {
 }
 
 frappe.ui.form.on('Payment Entry', {
+	onload: function(frm){
+		if (frappe.user_roles.includes('Accounts Manager')) {
+            cur_frm.set_df_property("reference_no", "allow_on_submit", 1);
+        } else {
+            cur_frm.set_df_property("reference_no", "allow_on_submit", 0);
+        }
+		if (frappe.user_roles.includes('Accounts Manager')) {
+            cur_frm.set_df_property("reference_date", "allow_on_submit", 1);
+        } else {
+            cur_frm.set_df_property("reference_date", "allow_on_submit", 0);
+        }
+	},
 	refresh: function(frm){
 		if (frm.doc.__islocal){
 			if (cur_frm.doc.company){
@@ -34,6 +46,16 @@ frappe.ui.form.on('Payment Entry', {
 		else{
 			cur_frm.set_df_property("primary_customer", "allow_on_submit", 0);
 		}
+		if (frappe.user_roles.includes('Accounts Manager')) {
+            cur_frm.set_df_property("reference_no", "allow_on_submit", 1);
+        } else {
+            cur_frm.set_df_property("reference_no", "allow_on_submit", 0);
+        }
+		if (frappe.user_roles.includes('Accounts Manager')) {
+            cur_frm.set_df_property("reference_date", "allow_on_submit", 1);
+        } else {
+            cur_frm.set_df_property("reference_date", "allow_on_submit", 0);
+        }
 	},
 	party: function (frm) {
 		if (frm.doc.party_type == "Customer" && frm.doc.customer){

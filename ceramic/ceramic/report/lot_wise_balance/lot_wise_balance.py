@@ -103,6 +103,9 @@ def execute(filters=None):
 							'unlocked_qty': unlocked_qty + (flt(qty_dict.bal_qty, float_precision) - picked_qty),
 							'remaining_qty': flt(qty_dict.bal_qty, float_precision) - picked_qty,
 							'picked_detail': detail_button,
+							'tile_qc_status':qty_dict.tile_qc_status,
+							'other_comments':qty_dict.other_comments,
+							'mor':qty_dict.mor,
 							'opening_qty': flt(qty_dict.opening_qty, float_precision),
 							'in_qty': flt(qty_dict.in_qty, float_precision),
 							'out_qty': flt(qty_dict.out_qty, float_precision), 
@@ -181,6 +184,25 @@ def get_columns(filters):
 			{
 				"label": _("Details"),
 				"fieldname": "picked_detail",
+				"fieldtype": "Data",
+				"width": 70
+			},
+			{
+				"label": _("Tile QC Status"),
+				"fieldname": "tile_qc_status",
+				"fieldtype": "Link",
+				"options": "Tile QC status",
+				"width": 70
+			},
+			{
+				"label": _("Other Comments"),
+				"fieldname": "other_comments",
+				"fieldtype": "Data",
+				"width": 70
+			},
+			{
+				"label": _("MOR"),
+				"fieldname": "mor",
 				"fieldtype": "Data",
 				"width": 70
 			},
@@ -330,7 +352,7 @@ def get_stock_ledger_entries(filters):
 			conditions, as_dict=1)
 	else:
 		return frappe.db.sql("""
-			select sle.item_code, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, sle.posting_date, sum(actual_qty) as actual_qty
+			select sle.item_code, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, sle.posting_date, sum(actual_qty) as actual_qty, batch.tile_qc_status_item as tile_qc_status, batch.other_comments,batch.mor
 			from `tabStock Ledger Entry` as sle 
 			JOIN `tabItem` as i on i.item_code = sle.item_code
 			JOIN `tabBatch` as batch on batch.name = sle.batch_no
@@ -357,7 +379,7 @@ def get_item_warehouse_batch_map(filters, float_precision):
 		else:
 			iwb_map.setdefault(d.item_code, {})\
 				.setdefault(d.batch_no, frappe._dict({
-					"opening_qty": 0.0, "in_qty": 0.0, "out_qty": 0.0, "bal_qty": 0.0
+					"opening_qty": 0.0, "in_qty": 0.0, "out_qty": 0.0, "bal_qty": 0.0,"tile_qc_status":"","other_comments":"","mor":""
 				}))
 			qty_dict = iwb_map[d.item_code][d.batch_no]
 
@@ -379,6 +401,9 @@ def get_item_warehouse_batch_map(filters, float_precision):
 		qty_dict.packing_type = d.packing_type
 		qty_dict.image = d.image
 		qty_dict.posting_date = d.posting_date
+		qty_dict.tile_qc_status = d.tile_qc_status
+		qty_dict.other_comments = d.other_comments
+		qty_dict.mor = d.mor
 	return iwb_map
 
 

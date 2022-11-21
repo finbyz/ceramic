@@ -17,7 +17,7 @@ def validate_item_authority(self,method):
                         else:
                             throw_validation = True
 
-            if throw_validation:
+            if throw_validation and self.doctype != "Stock Entry":
                 frappe.throw(_("Row:{0} Not allowed to create {1} for {2} in {3}, please ensure item/item_series has been selected correctly.".format(row.idx,self.doctype,row.item_code,self.company)))
     
     if ignore_flag_for_dn:

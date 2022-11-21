@@ -29,14 +29,14 @@ cur_frm.fields_dict.items.grid.get_field("t_warehouse").get_query = function (do
 
 
 this.frm.cscript.onload = function (frm) {
-	this.frm.set_query("item_code", "items", function (doc) {
-		return {
-			query: "erpnext.controllers.queries.item_query",
-			filters: [
-				['authority', 'in', ['', doc.authority]]
-			]
-		}
-	});
+	// this.frm.set_query("item_code", "items", function (doc) {
+	// 	return {
+	// 		query: "erpnext.controllers.queries.item_query",
+	// 		filters: [
+	// 			['authority', 'in', ['', doc.authority]]
+	// 		]
+	// 	}
+	// });
 	this.frm.set_query("batch_no", "items", function (doc, cdt, cdn) {
 		let d = locals[cdt][cdn];
 		if (!d.item_code) {

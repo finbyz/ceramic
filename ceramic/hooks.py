@@ -182,7 +182,15 @@ scheduler_events = {
 	"daily": [
 		"ceramic.ceramic.doc_events.sales_order.schedule_daily",
 		# "ceramic.payment_reconcillation.execute"
-	]
+	],
+	"daily_long":[
+		"ceramic.api.remove_unnecessary_dd"
+	],
+	"cron":{
+		"0  5 * * *":[
+			"ceramic.api.delete_email_queue"
+		]
+	}
 }
 
 # Testing
@@ -195,8 +203,8 @@ scheduler_events = {
 #
 override_whitelisted_methods = {
 	"frappe.desk.notifications.get_open_count": "ceramic.api.get_open_count",
-	"erpnext.regional.india.utils.generate_ewb_json": "ceramic.ceramic.eway_update.generate_ewb_json",
-	"erpnext.regional.india.utils.download_ewb_json": "ceramic.ceramic.eway_update.download_ewb_json",
+	# "erpnext.regional.india.utils.generate_ewb_json": "ceramic.ceramic.eway_update.generate_ewb_json",
+	# "erpnext.regional.india.utils.download_ewb_json": "ceramic.ceramic.eway_update.download_ewb_json",
 	"erpnext.stock.doctype.batch.batch.get_batch_no": "ceramic.ceramic.override.stock.batch.get_batch_no",
 	"erpnext.stock.get_item_details.get_item_details": "ceramic.ceramic.override.stock.get_item_details.get_item_details",
 	"finbyzerp.finbyzerp.doc_events.payment_entry.unallocate_payment":"ceramic.ceramic.doc_events.payment_entry.unallocate_payment",
@@ -214,10 +222,14 @@ override_whitelisted_methods = {
 
 import erpnext
 from ceramic.e_invoice_ceramic import validate_einvoice_fields,validate_document_name,make_einvoice,get_item_list
-erpnext.regional.india.e_invoice.utils.validate_einvoice_fields = validate_einvoice_fields
-erpnext.regional.india.utils.validate_document_name = validate_document_name
-erpnext.regional.india.e_invoice.utils.make_einvoice = make_einvoice
-erpnext.regional.india.e_invoice.utils.get_item_list = get_item_list
+# erpnext.regional.india.e_invoice.utils.validate_einvoice_fields = validate_einvoice_fields
+from finbyzerp import e_invoice_override
+e_invoice_override.validate_document_name = validate_document_name
+e_invoice_override.make_einvoice = make_einvoice 
+e_invoice_override.get_item_list = get_item_list
+
+# erpnext.regional.india.e_invoice.utils.make_einvoice = make_einvoice
+# erpnext.regional.india.e_invoice.utils.get_item_list = get_item_list
 
 override_doctype_dashboards = {
 	"Sales Order": "ceramic.ceramic.dashboard.sales_order.get_data",
@@ -414,12 +426,8 @@ doc_events = {
 	"Lead": {
 		'validate':"ceramic.ceramic.doc_events.lead.validate",
 	},
-}
-
-scheduler_events = {
-	"cron":{
-		"0  5 * * *":[
-			"ceramic.api.delete_email_queue"
-		]
+	"Journal Entry":{
+		"on_submit":"ceramic.ceramic.doc_events.journal_entry.on_submit"
 	}
 }
+

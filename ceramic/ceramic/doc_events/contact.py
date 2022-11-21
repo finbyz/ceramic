@@ -3,7 +3,8 @@ from frappe import _
 from frappe.utils import cint
 
 def validate(self,method):
-    validate_contact_number(self)
+    return
+    # validate_contact_number(self)
 
 def validate_contact_number(self):
     if self.get('phone_nos'):

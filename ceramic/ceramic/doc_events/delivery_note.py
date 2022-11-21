@@ -617,7 +617,7 @@ def create_invoice_test(source_name, target_doc=None):
 
 	if doc.si_ref:
 		si_company_series, si_naming_series, si_series_value = frappe.db.get_value("Sales Invoice",doc.si_ref,["company_series","naming_series","series_value"])
-		doc.naming_series =  'A' + str(si_company_series) + si_naming_series
+		doc.naming_series =  'A' + si_naming_series
 		doc.series_value = si_series_value
 		doc.save(ignore_permissions=True)
 	return doc
