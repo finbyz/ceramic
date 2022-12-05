@@ -269,6 +269,8 @@ def on_submit(self,method):
 	for item in self.items:
 		if item.against_sales_order:
 			update_sales_order_total_values(frappe.get_doc("Sales Order", item.against_sales_order))
+	validate_customer_sales_person(self)
+	validate_customer_link_contact(self)
 	
 def validate_addresses(self):
 	if not self.shipping_address_name:
@@ -330,6 +332,8 @@ def on_cancel(self, method):
 	cancel_wastage_entry(self)
 
 def before_save(self, method):
+	# customer_group = frappe.db.get_value("Customer", self.customer, 'customer_group')
+	# frappe.msgprint(customer_group)
 	for row in self.items:
 		row.full_qty = flt(row.qty)
 
@@ -819,3 +823,21 @@ def validate_taxes_and_charges(self):
 	for row in self.taxes:
 		if "gst" in row.account_head.lower() and row.included_in_print_rate != self.tax_paid:
 			frappe.throw("Please Correct Sales Taxes and Charges Templete first.")
+
+
+def validate_customer_sales_person(self):
+	doc = frappe.get_doc("Customer", self.customer)
+	if not (len(doc.sales_team) > 0):
+		frappe.throw('Mention a Sales Person in Customer {}'.format(self.customer))
+	if len(doc.sales_team) > 0:
+		if not doc.sales_team[0].sales_person:
+			frappe.throw('Mention a Sales Person in Customer {}'.format(self.customer))
+
+def validate_customer_link_contact(self):
+	# doc = frappe.get_doc("Dynamic Link")
+	link = frappe.db.exists("Dynamic Link", {
+				"link_name": self.customer,
+				"parenttype":'Contact'
+			})
+	if not link:
+		frappe.throw("Mention a Contact in customer {}".format(self.customer))

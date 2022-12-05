@@ -377,6 +377,7 @@ frappe.ui.form.on('Delivery Note', {
 					'company': frm.doc.company
 				},
 				callback: function (r) {
+					console.log(r.message)
 					if (r.message) {
 						if(r.message != frm.doc.taxes_and_charges){
 							frm.set_value('taxes_and_charges', r.message)

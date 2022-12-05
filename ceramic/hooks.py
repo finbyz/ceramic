@@ -261,6 +261,7 @@ doctype_js = {
 	"Customer": "public/js/doctype_js/customer.js",
 	"User":"public/js/doctype_js/user.js",
 	"Bank Statement Transaction Entry": "public/js/doctype_js/bank_statement_transaction_entry.js",
+	"Contact":"public/js/doctype_js/contact.js"
 }
 
 doc_events = {

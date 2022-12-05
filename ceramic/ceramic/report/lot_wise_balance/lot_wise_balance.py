@@ -187,6 +187,20 @@ def get_columns(filters):
 				"fieldtype": "Data",
 				"width": 70
 			},
+		]
+	if filters.get('sales_order'):
+		columns += [
+		{
+			"label": _("Sales Order Picked Qty"),
+			"fieldname": "so_picked_qty",
+			"fieldtype": "Float",
+			"width": 70,
+			"default": 0
+		}
+	]
+	
+	if not filters.get('warehouse'):
+		columns += [
 			{
 				"label": _("Tile QC Status"),
 				"fieldname": "tile_qc_status",
@@ -208,16 +222,7 @@ def get_columns(filters):
 			},
 		]
 		
-	if filters.get('sales_order'):
-		columns += [
-		{
-			"label": _("Sales Order Picked Qty"),
-			"fieldname": "so_picked_qty",
-			"fieldtype": "Float",
-			"width": 70,
-			"default": 0
-		}
-	]
+	
 
 	columns += [
 		{
@@ -341,7 +346,7 @@ def get_stock_ledger_entries(filters):
 		# order by item_code, warehouse""" %
 		# conditions, as_dict=1)
 		return frappe.db.sql("""
-			select sle.item_code, sle.warehouse, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, sle.posting_date, sum(actual_qty) as actual_qty
+			select sle.item_code, sle.warehouse, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, MIN(sle.posting_date) as posting_date, sum(actual_qty) as actual_qty
 			from `tabStock Ledger Entry` as sle 
 			JOIN `tabItem` as i on i.item_code = sle.item_code
 			JOIN `tabBatch` as batch on batch.name = sle.batch_no
@@ -352,7 +357,7 @@ def get_stock_ledger_entries(filters):
 			conditions, as_dict=1)
 	else:
 		return frappe.db.sql("""
-			select sle.item_code, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, sle.posting_date, sum(actual_qty) as actual_qty, batch.tile_qc_status_item as tile_qc_status, batch.other_comments,batch.mor
+			select sle.item_code, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, MIN(sle.posting_date) as posting_date, sum(actual_qty) as actual_qty, batch.tile_qc_status_item as tile_qc_status, batch.other_comments,batch.mor
 			from `tabStock Ledger Entry` as sle 
 			JOIN `tabItem` as i on i.item_code = sle.item_code
 			JOIN `tabBatch` as batch on batch.name = sle.batch_no

@@ -16,9 +16,9 @@ def validate_item_authority(self,method):
                                 ignore_flag_for_dn = True
                         else:
                             throw_validation = True
-
-            if throw_validation and self.doctype != "Stock Entry":
-                frappe.throw(_("Row:{0} Not allowed to create {1} for {2} in {3}, please ensure item/item_series has been selected correctly.".format(row.idx,self.doctype,row.item_code,self.company)))
+            if self.doctype not in ['Sales Invoice', 'Delivery Note']:
+                if throw_validation and self.doctype != "Stock Entry":
+                    frappe.throw(_("Row:{0} Not allowed to create {1} for {2} in {3}, please ensure item/item_series has been selected correctly.".format(row.idx,self.doctype,row.item_code,self.company)))
     
     if ignore_flag_for_dn:
         self.ignore_batch_validate = True
