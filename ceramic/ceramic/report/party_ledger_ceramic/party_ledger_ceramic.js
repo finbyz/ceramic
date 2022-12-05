@@ -21,7 +21,7 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 		{
 			"fieldname":"from_date",
 			"label": __("From Date"),
-			"fieldtype": "Date",
+			"fieldtype": "Date",	
 			"default": frappe.datetime.add_months(frappe.datetime.get_today(), -3),
 			"reqd": 1,
 			"width": "40px"

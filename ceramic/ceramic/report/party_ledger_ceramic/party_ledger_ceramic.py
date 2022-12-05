@@ -1070,10 +1070,7 @@ def send_media_whatsapp(mobile_number, content, path_url, filters):
 
 		try:
 			WebDriverWait(driver, 120).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two')))
-			# driver.quit()
-			# remove_qr_code(user,qr_hash)
-			frappe.db.set_value("System Settings","System Settings","default_login",1)
-			# return [driver,user,qr_hash]
+			login = frappe.db.set_value("System Settings","System Settings","default_login",1)
 		except:
 			ss_name_fourth =  'whatsapp error ' + frappe.session.user + 'fourth' + frappe.generate_hash(length=5) + '.png'
 			# f_fourth = save_file(ss_name_fourth, '', '','')
