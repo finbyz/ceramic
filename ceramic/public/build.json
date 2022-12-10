@@ -6,6 +6,7 @@
 		"public/js/restrict_access.js",
 		"public/js/ceramic/ui/toolbar/navbar.html",
 		"public/js/control.js",
-		"public/js/ceramic/ui/page.js"
+		"public/js/ceramic/ui/page.js",
+		"public/js/controllers/taxes_and_totals.js"
 	]
 }
