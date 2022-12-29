@@ -851,6 +851,7 @@ def whatsapp_login_check():
 		except:
 			pass
 
+		element = driver.find_element_by_css_selector('canvas')
 		png = driver.get_screenshot_as_png()
 		qr = Image.open(BytesIO(png))
 		qr = qr.crop((element.location['x'], element.location['y'], element.location['x'] + element.size['width'], element.location['y'] + element.size['height']))
@@ -991,7 +992,7 @@ def send_media_whatsapp(mobile_number, content, path_url, filters):
 	loggedin = False
 
 	try:
-		WebDriverWait(driver, 120).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two' + ',' + 'canvas')))
+		WebDriverWait(driver, 180).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two' + ',' + 'canvas')))
 	except:
 		ss_name_first =  'whatsapp error ' + frappe.session.user + 'first' +  frappe.generate_hash(length=5) +'.png'
 		# f_first = save_file(ss_name_first, '', '','')
@@ -1058,18 +1059,28 @@ def send_media_whatsapp(mobile_number, content, path_url, filters):
 			driver.find_element_by_css_selector("div[data-ref] > span > div").click()
 		except:
 			pass
+		
+		# try:
+		# 	WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.XPATH, '//canvas[@aria-label="Scan me!"]')))
+		# except:
+		# 	frappe.log_error("Error in whatsapp")
 
 		png = driver.get_screenshot_as_png()
 		qr = Image.open(BytesIO(png))
 		qr = qr.crop((element.location['x'], element.location['y'], element.location['x'] + element.size['width'], element.location['y'] + element.size['height']))
 		qr.save(path_private_files)
 		msg = "<img src='/files/{}.png' alt='No Image' data-pagespeed-no-transform>".format(user + qr_hash)
+		frappe.log_error(f"Publish realtime qr code whatsapp {path_private_files}")
 		event = str('Party Ledger Ceramic' + frappe.session.user)
 		frappe.publish_realtime(event=event, message=msg,user=frappe.session.user)
+		frappe.log_error(f"publish_realtime {msg}")
 
 
 		try:
-			WebDriverWait(driver, 120).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two')))
+			try:
+				WebDriverWait(driver, 120).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two')))
+			except:
+				WebDriverWait(driver, 20).until(EC.visibility_of_element_located((By.XPATH, '//canvas[@aria-label="Scan me!"]')))
 			login = frappe.db.set_value("System Settings","System Settings","default_login",1)
 		except:
 			ss_name_fourth =  'whatsapp error ' + frappe.session.user + 'fourth' + frappe.generate_hash(length=5) + '.png'
@@ -1126,6 +1137,7 @@ def send_media_whatsapp(mobile_number, content, path_url, filters):
 			f_first.flags.ignore_permissions = True
 			f_first.insert()
 			frappe.db.commit()
+			driver.refresh()
 			driver.quit()
 			return [error_log_sixth_1.name, f_first.file_url]
 		# try:
