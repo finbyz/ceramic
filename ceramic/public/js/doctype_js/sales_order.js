@@ -970,7 +970,8 @@ frappe.ui.form.on('Sales Order', {
 			args: {
 				'tax_paid': frm.doc.tax_paid,
 				'tax_category': frm.doc.tax_category,
-				'company': frm.doc.company
+				'company': frm.doc.company,
+				'is_opening': frm.doc.is_opening
 			},
 			callback: function (r) {
 				if (r.message) {

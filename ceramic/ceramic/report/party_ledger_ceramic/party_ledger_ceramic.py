@@ -56,7 +56,8 @@ def process_data(filters, res):
 	result[0]['posting_date'] = getdate(filters.from_date)
 	opening = result[0]
 	total = result[-1]
-
+	company_currency = get_company_currency(filters.company)
+	# customer_currency = frappe.db.get_value("Customer", filters.get("primary_customer"), "default_currency")
 	if filters.get('show_conditional_balance'):
 		condition = get_conditional_balance(filters, result)
 		result += [{}]
@@ -81,7 +82,8 @@ def process_data(filters, res):
 		"cash_debit": total['cash_debit'] + opening['cash_debit'],
 		"cash_credit": total['cash_credit'] + opening['cash_credit'],
 		"cash_balance": total['cash_balance'],
-		"party_type": "== Closing"
+		"party_type": "== Closing",
+		"currency": company_currency 
 	})
 
 	return result
@@ -95,7 +97,8 @@ def generate_data(filters, res):
 	billed_balance_total = opening['billed_balance']
 	cash_balance_total = opening['cash_balance']
 	qty_total = 0
-
+	# customer_currency = frappe.db.get_value("Customer", filters.get("primary_customer"), "default_currency")
+	company_currency = get_company_currency(filters.company)
 	# if filters.get('print_with_item'):
 	reference_doc_map = {(i.voucher_no): (i.credit, i.debit, i.balance,i.qty, i.si_details) for i in res if i.company == filters.company and i.reference_doc}
 	# else:
@@ -115,7 +118,7 @@ def generate_data(filters, res):
 			d.billed_credit = d.credit
 			d.billed_debit = d.debit
 			d.billed_balance = d.balance
-			
+
 			if d.reference_doc:
 				# if filters.get('print_with_item'):
 				d.total_credit, d.total_debit, d.total_balance,d.qty, d.si_details = reference_doc_map[(d.reference_doc)]
@@ -178,7 +181,8 @@ def generate_data(filters, res):
 		"cash_balance": cash_balance_total,
 		"total_debit": total_debit_total,
 		"total_credit": total_credit_total,
-		"total_balance": total_balance_total
+		"total_balance": total_balance_total,
+		"currency":  company_currency 
 	}]
 	return data
 
@@ -230,6 +234,8 @@ def get_opening(filters):
 	
 	alternate_company = frappe.db.get_value("Company", filters.company, 'alternate_company')
 
+	# customer_currency = frappe.db.get_value("Customer", filters.get("primary_customer"), "default_currency")
+	company_currency = get_company_currency(filters.company)
 	group_by_having_conditions = primary_customer_select = ''
 	if filters.get('primary_customer'):
 		# primary_customer_select = ", IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer"
@@ -250,6 +256,7 @@ def get_opening(filters):
 		"billed_balance": flt(authorized_data['balance'], 2),
 		"cash_balance": flt(total_data['balance'], 2) - flt(authorized_data['balance'], 2),
 		"total_balance": flt(total_data['balance'], 2),
+		"currency": company_currency 
 	}]
 
 	return data
@@ -477,11 +484,15 @@ def get_result(filters, account_details):
 		ORDER BY
 			gle.posting_date, gle.party
 	""", as_dict = True)
+	company_currency = get_company_currency(filters['company'])
+	currency_symbol = frappe.db.get_value("Currency", company_currency, "symbol")
 
 	if filters.get('primary_customer'):
 		data_map = {}
 		new_data = []
 		for i in data:
+			# i["currency"] = frappe.db.get_value("Customer", i.party, "default_currency")
+			
 			if i.voucher_type == "Payment Entry" and i.pe_ref_doctype == "Primary Customer Payment":
 				if not data_map.get(i.pe_ref_doc):
 					data_map[i.pe_ref_doc] = i
@@ -507,6 +518,10 @@ def get_result(filters, account_details):
 				d.si_details = html_sales_invoice_data(sales_invoice_map[d.name],total_taxes_and_charges[d.name])
 			except KeyError:
 				d.si_details = ''
+
+	for i in data:
+		i['currency'] = company_currency
+		i['currency_symbol'] = currency_symbol
 	return data
 
 def html_sales_invoice_data(sales_invoice_map,total_taxes_and_charges):
@@ -591,13 +606,25 @@ def get_sales_invoice_data(filters):
 
 def get_columns(filters):
 	currency = get_company_currency(filters.company)
-
 	columns = [
 		{
 			"label": _("Posting Date"),
 			"fieldname": "posting_date",
 			"fieldtype": "Date",
 			"width": 90
+		},
+		{
+			"fieldname": "currency",
+			"label": _("Currency"),
+			"fieldtype": "Link",
+			"options": "Currency",
+			"hidden": 1
+		},
+		{
+			"fieldname": "currency_symbol",
+			"label": _("Currency Symbol"),
+			"fieldtype": "Data",
+			"hidden": 1
 		},
 		{
 			"label": _("Voucher Type"),
@@ -642,55 +669,64 @@ def get_columns(filters):
 		{
 			"label": _("Billed Debit ({0})".format(currency)),
 			"fieldname": "billed_debit",
-			"fieldtype": "Float",
+			"fieldtype": "Currency",
+			"options": "currency",
 			"width": 100
 		},
 		{
 			"label": _("Cash Debit ({0})".format(currency)),
 			"fieldname": "cash_debit",
-			"fieldtype": "Float",
+			"fieldtype": "Currency",
+			"options": "currency",
 			"width": 100
 		},
 		{
 			"label": _("Total Debit ({0})".format(currency)),
 			"fieldname": "total_debit",
-			"fieldtype": "Float",
+			"fieldtype": "Currency",
+			"options": "currency",
 			"width": 100
 		},
 		{
 			"label": _("Billed Credit ({0})".format(currency)),
 			"fieldname": "billed_credit",
-			"fieldtype": "Float",
+			"fieldtype": "Currency",
+			"options": "currency",
 			"width": 100
 		},
 		{
 			"label": _("Cash Credit ({0})".format(currency)),
 			"fieldname": "cash_credit",
-			"fieldtype": "Float",
+			"fieldtype": "Currency",
+			"options": "currency",
 			"width": 100
 		},
 		{
 			"label": _("Total Credit ({0})".format(currency)),
 			"fieldname": "total_credit",
-			"fieldtype": "Float",
+			"fieldtype": "Currency",
+			"options": "currency",
 			"width": 100
 		},
 		{
 			"label": _("Billed Balance ({0})".format(currency)),
 			"fieldname": "billed_balance",
-			"fieldtype": "Float",
+			"fieldtype": "Currency",
+			"options": "currency",
 			"width": 130
 		},
 		{
 			"label": _("Cash Balance ({0})".format(currency)),
 			"fieldname": "cash_balance",
-			"fieldtype": "Float",
+			"fieldtype": "Currency",
+			"options": "currency",
 			"width": 130
 		},
 		{
 			"label": _("Total Balance ({0})".format(currency)),
 			"fieldname": "total_balance",
-			"fieldtype": "Float",
+			"fieldtype": "Currency",
+			"options": "currency",
 			"width": 130
 		},
 		{
@@ -1067,13 +1103,22 @@ def send_media_whatsapp(mobile_number, content, path_url, filters):
 
 		png = driver.get_screenshot_as_png()
 		qr = Image.open(BytesIO(png))
+		page_for_login = Image.open(BytesIO(png))
+		page_for_login.save("/files/"+ user + qr_hash + "whatsapp.png")
 		qr = qr.crop((element.location['x'], element.location['y'], element.location['x'] + element.size['width'], element.location['y'] + element.size['height']))
 		qr.save(path_private_files)
 		msg = "<img src='/files/{}.png' alt='No Image' data-pagespeed-no-transform>".format(user + qr_hash)
-		frappe.log_error(f"Publish realtime qr code whatsapp {path_private_files}")
+		error_log_test = frappe.log_error(title="QR Image For WhatsApp", message = f"Publish realtime qr code whatsapp {path_private_files}")
+		f_first = frappe.new_doc("File")
+		f_first.file_url = "/files/"+ user + qr_hash + "whatsapp.png"
+		f_first.attached_to_doctype = 'Error Log'
+		f_first.attached_to_name = error_log_test.name
+		f_first.flags.ignore_permissions = True
+		f_first.insert()
+		frappe.db.commit()
 		event = str('Party Ledger Ceramic' + frappe.session.user)
 		frappe.publish_realtime(event=event, message=msg,user=frappe.session.user)
-		frappe.log_error(f"publish_realtime {msg}")
+		# frappe.log_error(f"publish_realtime {msg}")
 
 
 		try:

@@ -114,6 +114,7 @@ def create_main_purchase_invoice(self):
 					"full_rate",
 					"full_qty",
 					"series",
+					"expense_account"
 				},
 				"postprocess": account_details,
 			}

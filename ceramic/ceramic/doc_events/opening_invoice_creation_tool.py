@@ -80,6 +80,7 @@ def make_invoices(self):
 			row.posting_date = nowdate()
 		if not row.due_date:
 			row.due_date = nowdate()
+		row.dont_replicate = 0
 
 		if authority == "Unauthorized":
 			for d in ("Party", "Outstanding Amount", "Temporary Opening Account"):
@@ -92,26 +93,37 @@ def make_invoices(self):
 			continue
 		if row.outstanding_amount > 0.0:
 			if row.outstanding_amount <= row.full_amount:
-				doc = frappe.get_doc(args).insert()
+				doc = frappe.get_doc(args)
 				doc.primary_customer = row.primary_customer
+				doc.is_opening = "Yes"
+				doc.flags.ignore_mandatory = True
+				doc.save()
 			else:
 				difference = row.outstanding_amount - row.full_amount
 				# frappe.throw(str(difference))
 				args['items'][0]['full_rate'] = args['items'][0]['rate']
-				doc = frappe.get_doc(args).insert()
+				doc = frappe.get_doc(args)
 				doc.primary_customer = row.primary_customer
+				doc.is_opening = "Yes"
+				doc.flags.ignore_mandatory = True
+				doc.save()
 				
 				doc2 = frappe.new_doc("Journal Entry")
-				doc2.primary_customer = row.primary_customer
+				# doc2.primary_customer = row.primary_customer
 				doc2.voucher_type = "Credit Note" if self.invoice_type == 'Sales' else "Debit Note"
 				doc2.posting_date = row.posting_date
 				doc2.sales_partner = row.sales_partner if self.invoice_type == 'Sales' else None
 				doc2.company = alternate_company
 				doc2.is_opening = 'Yes'
 				doc2.authority = frappe.get_value("Company", doc2.company, "authority")
+				if row.account != frappe.get_value("Company", doc2.company, 'default_receivable_account'):
+					doc2.multi_currency = 1
+					if row.exchange_rate == 1:
+						frappe.throw("Exchange Rate can not be 1 in Multi Currency Transaction")
+
 				if self.invoice_type == 'Sales':
 					doc2.append('accounts', {
-						'account': frappe.get_value("Company", doc2.company, 'default_receivable_account'),
+						'account': row.account.replace(source_abbr, target_abbr) or frappe.get_value("Company", doc2.company, 'default_receivable_account'),
 						'party_type': 'Customer',
 						'party': row.party,
 						'debit_in_account_currency': 0,
@@ -119,6 +131,11 @@ def make_invoices(self):
 						'is_advance': 'Yes',
 						'cost_center': row.cost_center.replace(source_abbr, target_abbr),
 					})
+
+					if row.exchange_rate > 1:
+						for account in doc2.accounts:
+							account.exchange_rate = row.exchange_rate
+						difference = row.exchange_rate * difference
 
 					doc2.append('accounts', {
 						'account': row.temporary_opening_account.replace(source_abbr, target_abbr),
@@ -150,16 +167,17 @@ def make_invoices(self):
 					})
 				
 				doc2.save()
+				frappe.msgprint(str(doc2.name))
 				doc2.submit()
 		
 			doc.submit()
 			names.append(doc.name)
 
 		elif flt(row.outstanding_amount) <= 0.0 and row.full_amount > 0.0:
+			args['company'] = frappe.db.get_value("Company", self.company, 'alternate_company')
 			for item in args['items']:
 				item['rate'] = flt(row.full_amount) / flt(item['qty'])
-			args['company'] = frappe.db.get_value("Company", self.company, 'alternate_company')
-			doc = frappe.get_doc(args).insert()
+			doc = frappe.get_doc(args)
 			doc.primary_customer = row.primary_customer
 			doc.authority = frappe.get_value("Company", doc.company, "authority")
 			if row.cost_center:
@@ -177,6 +195,8 @@ def make_invoices(self):
 			elif doc.doctype == 'Purchase Invoice':
 				# doc.credit_to = doc.credit_to.replace(source_abbr, target_abbr)
 				pass
+			doc.flags.ignore_mandatory = True
+			doc.save()
 			
 			doc.submit()
 			names.append(doc.name)
@@ -189,10 +209,14 @@ def make_invoices(self):
 			doc.sales_partner = row.sales_partner if self.invoice_type == 'Sales' else None
 			doc.company = self.company
 			doc.is_opening = 'Yes'
+			if row.account != frappe.get_value("Company", doc.company, 'default_receivable_account'):
+				doc.multi_currency = 1
+				if row.exchange_rate == 1:
+					frappe.throw("Exchange Rate can not be 1 in Multi Currency Transaction")
 			doc.authority = frappe.get_value("Company", doc.company, "authority")
 			if self.invoice_type == 'Sales':
 				doc.append('accounts', {
-					'account': frappe.get_value("Company", doc.company, 'default_receivable_account'),
+					'account': row.account or frappe.get_value("Company", doc.company, 'default_receivable_account'),
 					'party_type': 'Customer',
 					'party': row.party,
 					'debit_in_account_currency': 0,
@@ -200,7 +224,10 @@ def make_invoices(self):
 					'is_advance': 'Yes',
 					'cost_center': row.cost_center
 				})
-
+				if row.exchange_rate > 1:
+					for account in doc.accounts:
+						account.exchange_rate = row.exchange_rate
+					row.outstanding_amount = row.exchange_rate * row.outstanding_amount
 				doc.append('accounts', {
 					'account': row.temporary_opening_account,
 					'party_type': None,
@@ -212,7 +239,7 @@ def make_invoices(self):
 			
 			elif self.invoice_type == 'Purchase':
 				doc.append('accounts', {
-					'account': frappe.get_value("Company", doc.company, 'default_payable_account'),
+					'account': row.account or frappe.get_value("Company", doc.company, 'default_payable_account'),
 					'party_type': 'Supplier',
 					'party': row.party,
 					'debit_in_account_currency': abs(row.outstanding_amount),
@@ -220,6 +247,10 @@ def make_invoices(self):
 					'is_advance': 'Yes',
 					'cost_center': row.cost_center
 				})
+				if row.exchange_rate > 1:
+					for account in doc.accounts:
+						account.exchange_rate = row.exchange_rate
+					row.outstanding_amount = row.exchange_rate * row.outstanding_amount
 
 				doc.append('accounts', {
 					'account': row.temporary_opening_account,
@@ -232,26 +263,35 @@ def make_invoices(self):
 			
 			doc.save()
 			doc.submit()
-		
+			names.append(doc.name)
+
 		if row.outstanding_amount <= 0.0 and row.full_amount < 0.0:
 			doc = frappe.new_doc("Journal Entry")
 			doc.voucher_type = "Credit Note" if self.invoice_type == 'Sales' else "Debit Note"
 			doc.posting_date = row.posting_date
 			doc.sales_partner = row.sales_partner if self.invoice_type == 'Sales' else None
-			doc.primary_customer = row.primary_customer
+			# doc.primary_customer = row.primary_customer
 			doc.company = alternate_company
 			doc.is_opening = 'Yes'
 			doc.authority = frappe.get_value("Company", doc.company, "authority")
+			if row.account != frappe.get_value("Company", doc.company, 'default_receivable_account'):
+				doc.multi_currency = 1
+				if row.exchange_rate == 1:
+					frappe.throw("Exchange Rate can not be 1 in Multi Currency Transaction")
 			if self.invoice_type == 'Sales':
 				doc.append('accounts', {
-					'account': frappe.get_value("Company", doc.company, 'default_receivable_account'),
+					'account': row.account.replace(source_abbr, target_abbr) or frappe.get_value("Company", doc.company, 'default_receivable_account'),
 					'party_type': 'Customer',
-					'party': row.party,
+					'party': row.primary_customer or row.party,
 					'debit_in_account_currency': 0,
 					'credit_in_account_currency': abs(row.full_amount),
 					'is_advance': 'Yes',
 					'cost_center': row.cost_center.replace(source_abbr, target_abbr)
 				})
+				if row.exchange_rate > 1:
+					for account in doc.accounts:
+						account.exchange_rate = row.exchange_rate
+					row.full_amount = row.exchange_rate * row.full_amount
 
 				doc.append('accounts', {
 					'account': row.temporary_opening_account.replace(source_abbr, target_abbr),
@@ -264,7 +304,7 @@ def make_invoices(self):
 			
 			elif self.invoice_type == 'Purchase':
 				doc.append('accounts', {
-					'account': frappe.get_value("Company", doc.company, 'default_payable_account'),
+					'account': row.account.replace(source_abbr, target_abbr) or frappe.get_value("Company", doc.company, 'default_payable_account'),
 					'party_type': 'Supplier',
 					'party': row.party,
 					'debit_in_account_currency': abs(row.full_amount),
@@ -272,6 +312,10 @@ def make_invoices(self):
 					'is_advance': 'Yes',
 					'cost_center': row.cost_center.replace(source_abbr, target_abbr)
 				})
+				if row.exchange_rate > 1:
+					for account in doc.accounts:
+						account.exchange_rate = row.exchange_rate
+					row.full_amount = row.exchange_rate * row.full_amount
 
 				doc.append('accounts', {
 					'account': row.temporary_opening_account.replace(source_abbr, target_abbr),
@@ -284,6 +328,7 @@ def make_invoices(self):
 			
 			doc.save()
 			doc.submit()
+			names.append(doc.name)
 
 		if len(self.invoices) > 5:
 			frappe.publish_realtime(
@@ -343,9 +388,12 @@ def get_invoice_dict(self, row=None):
 		"posting_date": row.posting_date,
 		frappe.scrub(party_type): row.party,
 		"doctype": "Sales Invoice" if self.invoice_type == "Sales" else "Purchase Invoice",
-		"currency": frappe.get_cached_value('Company',  self.company,  "default_currency"),
+		"currency": row.currency or frappe.get_cached_value('Company',  self.company,  "default_currency"),
 		"cost_center":row.cost_center
 	})
+
+	if row.currency != frappe.get_cached_value('Company',  self.company,  "default_currency") and row.exchange_rate != 1:
+		args["conversion_rate"] = flt(row.exchange_rate)
 
 	if self.invoice_type == "Sales":
 		args["is_pos"] = 0

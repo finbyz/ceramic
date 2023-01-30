@@ -18,8 +18,10 @@ def before_validate(self, method):
 			if item.delivery_docname:
 				item.delivery_docname = None
 				item.delivery_childname = None
-			
-	self.dont_replicate = 1
+	if self.is_opening == "No":	
+		self.dont_replicate = 1
+	else:
+		self.dont_replicate = 0
 	if self.si_ref:
 		invoice_company, invoice_net_total, total_qty = frappe.db.get_value("Sales Invoice",self.si_ref,["company","net_total","total_qty"])
 
@@ -75,7 +77,7 @@ def on_submit(self, test):
 			self.db_set("pay_amount_left", self.real_difference_amount)
 		elif self.real_difference_amount < 0:
 			self.db_set("pay_amount_left", 0)
-			
+
 	create_main_sales_invoice(self)
 	if self.si_ref:
 		si_ref = frappe.db.get_value("Sales Invoice",self.si_ref,"si_ref")
@@ -139,7 +141,7 @@ def update_sales_team(self):
 
 def update_tax_paid_check_in_taxes(self):
 	tax_dict = {}
-	get_tax_template_details = get_tax_template(self.tax_category, self.company, self.tax_paid)
+	get_tax_template_details = get_tax_template(self.tax_category, self.company, self.tax_paid, self.is_opening)
 	if get_tax_template_details:
 		self.taxes_and_charges = get_tax_template_details
 		data = frappe.get_all("Sales Taxes and Charges",{"parent":get_tax_template_details},["charge_type","account_head","included_in_print_rate","tax_exclusive"])
@@ -183,6 +185,10 @@ def create_main_sales_invoice(self):
 				target.is_return = source.is_return
 				target.return_against = frappe.db.get_value("Sales Invoice", source.return_against, 'si_ref')
 
+			if source.customer and source.primary_customer and source.is_opening == "Yes":
+				target.customer = source.primary_customer
+			else:
+				target.customer = source.customer
 
 			if source.debit_to:
 				target.debit_to = source.debit_to.replace(source_company_abbr, target_company_abbr)
@@ -228,11 +234,13 @@ def create_main_sales_invoice(self):
 				"doctype": "Sales Invoice",
 				"field_map": {
 					"si_ref": "name",
-					"is_opening": "is_opening"
+					"is_opening": "is_opening",
+					"currency" : "currency"
 				},
 				"field_no_map":{
 					"authority",
-					"update_stock"
+					"update_stock",
+					"customer"
 				}
 			},
 			"Sales Invoice Item": {
@@ -391,6 +399,7 @@ def create_main_sales_invoice(self):
 		si.posting_time = self.posting_time
 		if self.amended_from:
 			si.amended_from = frappe.db.get_value("Sales Invoice", {"si_ref": self.amended_from}, "name")
+		si.flags.ignore_mandatory=True
 		si.save(ignore_permissions = True)
 		for tax in si.taxes:
 			if tax.tax_exclusive and tax.charge_type != "Actual":
@@ -423,7 +432,7 @@ def validate_dn_tax(self):
 			frappe.throw("Total Tax Amount doesn't match with tax amount of Delivery Note.")
 
 def validate_payment_terms_template(self):
-	if self._action == "submit" and self.authority == "Unauthorized" and not self.payment_terms_template:
+	if self._action == "submit" and self.is_opening == "No" and self.authority == "Unauthorized" and not self.payment_terms_template:
 		frappe.throw("Please Enter Payment Terms")
 
 def update_discounted_net_total(self):

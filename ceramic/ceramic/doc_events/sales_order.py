@@ -719,8 +719,8 @@ def change_customer(customer, doc):
 	return "Customer Changed Successfully."
 
 @frappe.whitelist()
-def get_tax_template(tax_category, company, tax_paid=0):
-	if not tax_category:
+def get_tax_template(tax_category, company, tax_paid=0, is_opening="No"):
+	if not tax_category and is_opening == "No":
 		frappe.throw("Please Select Tax Category")
 	if frappe.db.exists("Sales Taxes and Charges Template",{'tax_paid':tax_paid,'tax_category':tax_category,'company':company}):
 		return frappe.db.get_value("Sales Taxes and Charges Template",{'tax_paid':tax_paid,'tax_category':tax_category,'company':company},'name')

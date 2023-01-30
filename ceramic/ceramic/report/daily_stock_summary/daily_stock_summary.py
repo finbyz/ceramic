@@ -200,13 +200,12 @@ def get_outward_data(filters,date_list):
 			LEFT JOIN `tabSales Invoice Item` as sii on sii.name = sle.voucher_detail_no
 		where 
 			sle.is_cancelled = 0 and sle.actual_qty < 0 and (si.gst_category not in ('Deemed Export','Overseas')
-			or (si.gst_category in ('Deemed Export','Overseas') and si.export_type = 'Without Payment of Tax')
 			or (si.gst_category is null or si.gst_category = '')) and
 			sle.company = '{company}' and sle.posting_date between '{from_date}' and '{to_date}' {conditions}
 		group by sle.posting_date{groupby_cond}
 	""".format(company = filters.get('company'),from_date=filters.get('from_date'),to_date=filters.get('to_date'),
 			conditions=conditions,groupby_cond=groupby_cond),as_dict=1)
-
+	# or (si.gst_category in ('Deemed Export','Overseas') and si.export_type = 'Without Payment of Tax') (2nd line in where cluase)Removed Based on their requirements (Pradip Patel)
 	outward_sell_export_query = frappe.db.sql("""
 		select 
 			sum(ABS(sle.actual_qty)) as actual_qty, sle.posting_date, sum(sii.net_amount) as taxable_value
@@ -216,11 +215,12 @@ def get_outward_data(filters,date_list):
 			LEFT JOIN `tabSales Invoice` as si on si.name = sle.voucher_no
 			LEFT JOIN `tabSales Invoice Item` as sii on sii.name = sle.voucher_detail_no
 		where 
-			sle.is_cancelled = 0 and sle.actual_qty < 0 and si.gst_category in ('Deemed Export','Overseas') and si.export_type = 'With Payment of Tax' and
+			sle.is_cancelled = 0 and sle.actual_qty < 0 and si.gst_category in ('Deemed Export','Overseas') and
 			sle.company = '{company}' and sle.posting_date between '{from_date}' and '{to_date}' {conditions}
 		group by sle.posting_date{groupby_cond}
 	""".format(company = filters.get('company'),from_date=filters.get('from_date'),to_date=filters.get('to_date'),
 			conditions=conditions,groupby_cond=groupby_cond),as_dict=1)
+	# and si.export_type = 'Without Payment of Tax' removed this on their requrements (1st Line after Where cluase at last) Removed Based on their requirements (Pradip Patel)
 
 	outward_se_map, outward_sell_map, outward_sell_export_map,taxable_value_map= {},{},{},{}
 	for sle in outward_se_query:
@@ -362,19 +362,22 @@ def get_columns(filters):
 		"fieldname": "taxable_value",
 		"label": ("Taxable Value"),
 		"fieldtype": "Float",
-		"width": 120
+		"width": 120,
+		"hidden": 1
 	},
 	{
 		"fieldname": "gst_percent",
 		"label": ("GST%"),
 		"fieldtype": "Float",
-		"width": 80
+		"width": 80,
+		"hidden": 1
 	},
 	{
 		"fieldname": "gst_amount",
 		"label": ("GSR Rs."),
 		"fieldtype": "Float",
-		"width": 120
+		"width": 120,
+		"hidden": 1
 	},
 	]
 	return columns

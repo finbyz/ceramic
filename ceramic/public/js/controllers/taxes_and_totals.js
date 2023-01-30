@@ -1,3 +1,4 @@
+frappe.provide("erpnext.taxes_and_totals")
 erpnext.taxes_and_totals = erpnext.taxes_and_totals.extend({
     calculate_taxes: function() {
 		var me = this;
