@@ -228,17 +228,30 @@ def before_submit(self, method):
 def validate_taxes_sales_invoice(self):
 	tax_map={}
 	source_company_abbr = frappe.db.get_value("Company", self.company, "abbr")
+	dn_tax=0
+	si_tax_total=0
 
 	if self.si_ref:
 		for tax in self.taxes:
 			tax_map.setdefault(tax.account_head,tax.tax_amount)
-
+			if ('IGST' in tax.account_head or 'CGST' in tax.account_head or 'SGST' in tax.account_head):
+				dn_tax+=tax.tax_amount
 		si_ref_doc = frappe.get_doc("Sales Invoice",self.si_ref)
 		target_company_abbr = frappe.db.get_value("Company", si_ref_doc.company, "abbr")
 
 		for si_tax in si_ref_doc.taxes:
+			if ('IGST' in si_tax.account_head or 'CGST' in si_tax.account_head or 'SGST' in si_tax.account_head):
+				si_tax_total += si_tax.tax_amount
 			if math.floor(flt(si_tax.tax_amount)) != math.floor(flt(tax_map.get(si_tax.account_head.replace(target_company_abbr,source_company_abbr)))):
+				value = flt(si_tax.tax_amount) - flt(tax_map.get(si_tax.account_head.replace(target_company_abbr,source_company_abbr)))
+				if -0.02 <= value <= 0.02:
+					continue
 				frappe.throw("Tax Amount is Different in Row: {}".format(si_tax.idx))
+
+		if (round(si_tax_total) != round(dn_tax)):
+			total_val = si_tax_total - dn_tax
+			if not (-0.02 <= total_val <= 0.02):
+				frappe.throw('Tax Amount is Different')
 
 def update_status_pick_list(self):
 	pick_list = list(set([item.against_pick_list for item in self.items if item.against_pick_list]))
@@ -805,7 +818,8 @@ def update_tax_paid_check_in_taxes(self):
 	tax_dict = {}
 	get_tax_template_details = get_tax_template(self.tax_category, self.company, self.tax_paid)
 	if get_tax_template_details:
-		self.taxes_and_charges = get_tax_template_details
+		if self.taxes_and_charges != get_tax_template_details:
+			self.taxes_and_charges = get_tax_template_details
 		data = frappe.get_all("Sales Taxes and Charges",{"parent":get_tax_template_details},["charge_type","account_head","included_in_print_rate","tax_exclusive"])
 		if data:
 			for row in data:
@@ -834,10 +848,11 @@ def validate_customer_sales_person(self):
 			frappe.throw('Mention a Sales Person in Customer {}'.format(self.customer))
 
 def validate_customer_link_contact(self):
+	if not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
 	# doc = frappe.get_doc("Dynamic Link")
-	link = frappe.db.exists("Dynamic Link", {
-				"link_name": self.customer,
-				"parenttype":'Contact'
-			})
-	if not link:
-		frappe.throw("Mention a Contact in customer {}".format(self.customer))
+		link = frappe.db.exists("Dynamic Link", {
+					"link_name": self.customer,
+					"parenttype":'Contact'
+				})
+		if not link:
+			frappe.throw("Mention a Contact in customer {}".format(self.customer))
