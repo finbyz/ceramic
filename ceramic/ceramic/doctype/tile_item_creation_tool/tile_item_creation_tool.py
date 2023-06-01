@@ -17,12 +17,13 @@ class TileItemCreationTool(Document):
 		self.delete_item()
 	
 	def validate(self):
+		pass
 		# Item.validate_website_image(self)
-		if self.is_item_series:
-			self.item_series = None
-		else:
-			if not self.item_series:
-				frappe.throw("Please select item series")
+		# if self.is_item_series:
+		# 	self.item_series = None
+		# else:
+		# 	if not self.item_series:
+		# 		frappe.throw("Please select item series")
 
 	def on_update_after_submit(self):
 		for tile in self.tile_quality:
