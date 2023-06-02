@@ -16,6 +16,7 @@ class TileItemCreationTool(Document):
 	def on_cancel(self):
 		self.delete_item()
 	
+	# This validation removed by Mr Deep patel on 1st June 2023.
 	def validate(self):
 		pass
 		# Item.validate_website_image(self)
