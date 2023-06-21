@@ -500,3 +500,22 @@ def actual_amt_check(self):
 		if batch_bal_after_transaction_without_warehouse - picked_qty < 0:
 			frappe.throw(_("Stock balance after Picked Qty in Batch {0} will become negative {1} for Item {2}")
 				.format(self.batch_no, (batch_bal_after_transaction - picked_qty), self.item_code))
+
+from erpnext.stock.doctype.stock_entry.stock_entry import StockEntry
+class CustomStockEntry(StockEntry):
+	def update_stock_ledger(self):
+		sl_entries = []
+		finished_item_row = self.get_finished_item_row()
+
+		# make sl entries for source warehouse first
+		self.get_sle_for_source_warehouse(sl_entries, finished_item_row)
+
+		# SLE for target warehouse
+		self.get_sle_for_target_warehouse(sl_entries, finished_item_row)
+
+		# reverse sl entries if cancel
+		if self.docstatus == 2:
+			sl_entries.reverse()
+		allow_negative_stock = False # Finbyz Changes
+		allow_negative_stock = frappe.db.get_value("Company", self.company, "allow_negative_stock") # Finbyz Changes
+		self.make_sl_entries(sl_entries, allow_negative_stock)

@@ -535,7 +535,6 @@ frappe.ui.form.on("Sales Invoice Item", {
         var doc=locals[cdt][cdn]
         if (doc.uom != doc.stock_uom){
         if (doc.stock_qty && doc.qty){
-        console.log(doc.stock_qty/doc.qty)
         frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
         frm.refresh();
         }

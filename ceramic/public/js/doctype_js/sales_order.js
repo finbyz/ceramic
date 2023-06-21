@@ -647,7 +647,7 @@ frappe.ui.form.on('Sales Order', {
 						fieldtype: 'Currency',
 						fieldname: "sqf_rate",
 						default: 0,
-						read_only: 1,
+						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 						in_list_view: 1,
 						// columns: 1,
 						label: __('SQF Rate'),
@@ -669,7 +669,7 @@ frappe.ui.form.on('Sales Order', {
 						fieldtype: 'Currency',
 						fieldname: "rate",
 						default: 0,
-						read_only: 1,
+						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 						in_list_view: 1,
 						// columns: 1,
 						label: __('Rate')
@@ -678,7 +678,7 @@ frappe.ui.form.on('Sales Order', {
 						fieldtype: 'Currency',
 						fieldname: "discount_rate",
 						default: 0,
-						read_only: 1,
+						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 						in_list_view: 1,
 						// columns: 1,
 						label: __('Discount Rate')
@@ -1015,9 +1015,10 @@ frappe.ui.form.on('Sales Order', {
 				}
 			})
 
-			if (!frm.doc.payment_terms_template){
-				frappe.throw("Please Enter Payment Terms Template")
-			}
+			// ISS-07735
+			// if (!frm.doc.payment_terms_template){
+			// 	frappe.throw("Please Enter Payment Terms Template")
+			// }
 		}
 	},
 	correct_picked_qty: function (frm) {

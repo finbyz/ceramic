@@ -201,28 +201,32 @@ def reverse_restrict_access():
 	permission_list = frappe.get_all("Backup User Permission")
 	for item in permission_list:
 		print(item['name'])
-		doc = get_mapped_doc("Backup User Permission", item['name'], {
-			"Backup User Permission": {
-				"doctype": "User Permission",
-			}
-		})
+		try:
+			doc = get_mapped_doc("Backup User Permission", item['name'], {
+				"Backup User Permission": {
+					"doctype": "User Permission",
+				}
+			})
 
-		doc.save(ignore_permissions = True)
-		
-		frappe.delete_doc("Backup User Permission", item['name'], ignore_permissions = True)
+			doc.save(ignore_permissions = True)
+			frappe.delete_doc("Backup User Permission", item['name'], ignore_permissions = True)
+		except:
+			frappe.log_error(f"User Permission Already Exists for User Backup User Permission {item['name']}")
 
 	report_permission_list = frappe.get_all("Backup Custom Role")
 	for row in report_permission_list:
-		doc = get_mapped_doc("Backup Custom Role", row['name'], {
-			"Backup Custom Role": {
-				"doctype": "Custom Role",
-			}
-		})
+		try:
+			doc = get_mapped_doc("Backup Custom Role", row['name'], {
+				"Backup Custom Role": {
+					"doctype": "Custom Role",
+				}
+			})
 
-		doc.save(ignore_permissions = True)
-		
-		frappe.delete_doc("Backup Custom Role", row['name'], ignore_permissions = True)
-
+			doc.save(ignore_permissions = True)
+			
+			frappe.delete_doc("Backup Custom Role", row['name'], ignore_permissions = True)
+		except:
+			frappe.log_error(f"User Permission Already Exists for User Backup Custom Role {item['name']}")
 	
 	user_permission_list = frappe.get_all("User Permission", filters = {'system_genrated': 1})
 
@@ -865,7 +869,8 @@ def get_payment_remark_details(filters):
 	
 @frappe.whitelist()
 def remove_authentication(user):
-	frappe.db.set_default(user + '_otplogin',None)
+	from frappe.twofactor import set_default
+	set_default(user + '_otplogin', None)
 	frappe.msgprint("Authentication Removed")
 	frappe.db.commit()
 

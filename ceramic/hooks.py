@@ -1,3 +1,5 @@
+hooks
+
 # -*- coding: utf-8 -*-
 from __future__ import unicode_literals
 from . import __version__ as app_version
@@ -34,20 +36,21 @@ DeliveryNote.validate = delivery_validate
 
 # naming series overrides
 # from erpnext.setup.doctype.naming_series.naming_series import NamingSeries
-from finbyzerp.finbyzerp.doc_events import opening_invoice_creation_tool
-# from erpnext.accounts.doctype.opening_invoice_creation_tool.opening_invoice_creation_tool import OpeningInvoiceCreationTool
+# from finbyzerp.finbyzerp.doc_events import opening_invoice_creation_tool
+from erpnext.accounts.doctype.opening_invoice_creation_tool.opening_invoice_creation_tool import OpeningInvoiceCreationTool
 from ceramic.ceramic.doc_events.opening_invoice_creation_tool import get_invoice_dict, make_invoices, get_opening_invoice_summary
 # from ceramic.override_default_class_method import get_transactions
 from erpnext.controllers.accounts_controller import AccountsController
 from ceramic.ceramic.override.controller.accounts_controller import set_missing_item_details as accounts_controllers_set_missing_item_details
 AccountsController.set_missing_item_details = accounts_controllers_set_missing_item_details
 # NamingSeries.get_transactions = get_transactions
-opening_invoice_creation_tool.get_invoice_dict = get_invoice_dict
-opening_invoice_creation_tool.get_opening_invoice_summary = get_opening_invoice_summary
-opening_invoice_creation_tool.make_invoices = make_invoices
+OpeningInvoiceCreationTool.get_invoice_dict = get_invoice_dict
+OpeningInvoiceCreationTool.get_opening_invoice_summary = get_opening_invoice_summary
+OpeningInvoiceCreationTool.make_invoices = make_invoices
 
 # # override default class method
 update_entries_after.raise_exceptions = raise_exceptions
+
 StockEntry.set_actual_qty = set_actual_qty
 PickList.set_item_locations = set_item_locations
 PickList.before_submit = pick_list_before_submit
@@ -78,6 +81,14 @@ sales_taxes_and_charges_template.validate_for_tax_category = validate_for_tax_ca
 from ceramic.ceramic.doc_events.sales_invoice import tcs_deduction
 from finbyzerp.finbyzerp.doc_events import sales_invoice 
 sales_invoice.tcs_deduction = tcs_deduction
+
+from frappe.model import rename_doc as frappe_rename_doc
+from ceramic.ceramic.doc_events.rename_doc import rename_doc as ceramic_rename_doc
+frappe_rename_doc.rename_doc = ceramic_rename_doc
+
+from erpnext.stock.doctype.stock_ledger_entry.stock_ledger_entry import StockLedgerEntry
+from ceramic.ceramic.doc_events.stock_ledger_entry import validate_item
+StockLedgerEntry.validate_item = validate_item
 
 
 app_name = "ceramic"
@@ -194,6 +205,10 @@ scheduler_events = {
 	}
 }
 
+override_doctype_class = {
+	"Stock Entry": "ceramic.override_default_class_method.CustomStockEntry"
+}
+
 # Testing
 # -------
 
@@ -225,12 +240,24 @@ import erpnext
 from ceramic.e_invoice_ceramic import validate_einvoice_fields,validate_document_name,make_einvoice,get_item_list
 # erpnext.regional.india.e_invoice.utils.validate_einvoice_fields = validate_einvoice_fields
 from finbyzerp import e_invoice_override
-e_invoice_override.validate_document_name = validate_document_name
-e_invoice_override.make_einvoice = make_einvoice 
-e_invoice_override.get_item_list = get_item_list
+# e_invoice_override.validate_document_name = validate_document_name
+erpnext.regional.india.e_invoice.utils.make_einvoice = make_einvoice
+erpnext.regional.india.e_invoice.utils.get_item_list = get_item_list
+
+from erpnext.regional.india import utils
+utils.validate_document_name = validate_document_name
+
+
+from erpnext.stock.doctype.stock_ledger_entry.stock_ledger_entry import StockLedgerEntry
+from ceramic.ceramic.doc_events.stock_ledger_entry import validate_item
+StockLedgerEntry.validate_item = validate_item
 
 # erpnext.regional.india.e_invoice.utils.make_einvoice = make_einvoice
 # erpnext.regional.india.e_invoice.utils.get_item_list = get_item_list
+
+override_doctype_class = {
+	"Stock Entry": "ceramic.override_default_class_method.CustomStockEntry"
+}
 
 override_doctype_dashboards = {
 	"Sales Order": "ceramic.ceramic.dashboard.sales_order.get_data",
@@ -262,7 +289,8 @@ doctype_js = {
 	"Customer": "public/js/doctype_js/customer.js",
 	"User":"public/js/doctype_js/user.js",
 	"Bank Statement Transaction Entry": "public/js/doctype_js/bank_statement_transaction_entry.js",
-	"Contact":"public/js/doctype_js/contact.js"
+	"Contact":"public/js/doctype_js/contact.js",
+	
 }
 
 doc_events = {
@@ -346,6 +374,7 @@ doc_events = {
 		"on_cancel": "ceramic.ceramic.doc_events.sales_invoice.on_cancel",
 		"on_trash": "ceramic.ceramic.doc_events.sales_invoice.on_trash",
 		"before_submit": "ceramic.ceramic.doc_events.sales_invoice.before_submit",
+		"on_update_after_submit": "ceramic.ceramic.doc_events.sales_invoice.on_update_after_submit"
 	},
 	"Purchase Order": {
 		#"before_naming": "ceramic.api.before_naming",
@@ -394,6 +423,7 @@ doc_events = {
 		'before_cancel': "ceramic.ceramic.doc_events.work_order.before_cancel",
 	},
 	"Payment Entry": {
+		'before_naming':"ceramic.ceramic.doc_events.payment_entry.before_namming",
 		#"before_naming": "ceramic.api.before_naming",
 		"before_validate": "ceramic.api.naming_series_validate",
 		"validate": "ceramic.ceramic.doc_events.payment_entry.validate",
@@ -430,6 +460,12 @@ doc_events = {
 	},
 	"Journal Entry":{
 		"on_submit":"ceramic.ceramic.doc_events.journal_entry.on_submit"
+	},
+    "Quotation":{
+		"before_validate": "ceramic.ceramic.doc_events.quotation.validate"
+	},
+	"GL Entry": {
+		"validate": "ceramic.ceramic.doc_events.gl_entry.validate"
 	}
 }
 

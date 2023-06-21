@@ -1,0 +1,30 @@
+{
+ "add_total_row": 1,
+ "columns": [],
+ "creation": "2023-03-13 16:37:23.390293",
+ "disable_prepared_report": 1,
+ "disabled": 0,
+ "docstatus": 0,
+ "doctype": "Report",
+ "filters": [],
+ "idx": 0,
+ "is_standard": "Yes",
+ "letter_head": "Millennium",
+ "modified": "2023-04-05 12:33:48.600524",
+ "modified_by": "Administrator",
+ "module": "Ceramic",
+ "name": "New Party Ledger Ceramic",
+ "owner": "Administrator",
+ "prepared_report": 1,
+ "ref_doctype": "Sales Invoice",
+ "report_name": "New Party Ledger Ceramic",
+ "report_type": "Script Report",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Local Admin"
+  }
+ ]
+}

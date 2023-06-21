@@ -39,6 +39,9 @@ frappe.ui.form.on('Purchase Invoice', {
             })
         }
 	},
+	// onload: function(frm){
+	// 	frm.set_value("cost_center", "")
+	// },
 	naming_series: function(frm) {
 		if (frm.doc.company && !frm.doc.amended_from){
 			frappe.call({

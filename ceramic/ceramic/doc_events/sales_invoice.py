@@ -8,6 +8,18 @@ from frappe.contacts.doctype.address.address import get_company_address
 from ceramic.ceramic.doc_events.sales_order import calculate_rate, get_tax_template
 from ceramic.api import company_authorization
 
+def on_update_after_submit(self, method):
+	update_gl_entry(self)
+
+def update_gl_entry(self):
+	gl_pc = frappe.db.get_value("GL Entry", {'voucher_no' : self.name, "primary_customer" : ['is', 'NOT NULL']}, 'primary_customer')
+	if gl_pc != self.primary_customer:
+		frappe.db.sql(f"""
+			UPDATE `tabGL Entry`
+			SET primary_customer = '{self.primary_customer}'
+			WHERE primary_customer != '' and primary_customer is NOT NULL and voucher_no = '{self.name}' and is_cancelled = 0
+		""")
+
 def before_submit(self, method):
 	validate_taxes_and_charges(self)
 
@@ -143,7 +155,8 @@ def update_tax_paid_check_in_taxes(self):
 	tax_dict = {}
 	get_tax_template_details = get_tax_template(self.tax_category, self.company, self.tax_paid, self.is_opening)
 	if get_tax_template_details:
-		self.taxes_and_charges = get_tax_template_details
+		if self.taxes_and_charges != get_tax_template_details:
+			self.taxes_and_charges = get_tax_template_details
 		data = frappe.get_all("Sales Taxes and Charges",{"parent":get_tax_template_details},["charge_type","account_head","included_in_print_rate","tax_exclusive"])
 		if data:
 			for row in data:
@@ -417,9 +430,10 @@ def create_main_sales_invoice(self):
 
 def validate(self, method):
 	calculate_rate(self)
+	self.calculate_taxes_and_totals()
 	update_discounted_net_total(self)
 	calculate_gst_taxable_value(self)
-	validate_payment_terms_template(self)
+	# validate_payment_terms_template(self) # ISS-07735
 	if self._action == "submit":
 		validate_dn_tax(self)
 	# if self._action == "submit":

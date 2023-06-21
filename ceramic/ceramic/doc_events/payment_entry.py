@@ -9,6 +9,8 @@ from erpnext.accounts.utils import update_reference_in_payment_entry
 from erpnext.accounts.utils import reconcile_against_document,get_account_currency, get_held_invoices # ,get_outstanding_invoices
 from erpnext.controllers.accounts_controller import AccountsController, get_supplier_block_status
 from six import string_types, iteritems
+from ceramic.api import naming_series_name, get_fiscal
+import datetime
 
 
 def validate(self,method):
@@ -27,6 +29,31 @@ def validate(self,method):
     if not self.primary_customer and self.party_type == "Customer":
         self.primary_customer = self.party
     set_status(self)
+
+def before_namming(self , method):
+    authority = frappe.db.get_value("Company", self.company, "authority")
+
+    if authority == "Authorized":
+        name = self.naming_series
+        date = self.posting_date
+        company_series = self.company_series
+
+        if not date:
+            date = datetime.date.today()
+	
+        fiscal = get_fiscal(date)
+        
+        name = naming_series_name(name, fiscal, company_series)
+        
+        check = frappe.db.get_value('Series', name, 'current', order_by="name")
+        
+        if check == 0:
+            self.series_value = 1
+        elif check == None:
+            frappe.db.sql(f"insert into tabSeries (name, current) values ('{name}', 0)")
+            self.series_value = 1
+        else:
+            self.series_value = int(frappe.db.get_value('Series', name, 'current', order_by="name")) + 1
 
 def on_update_after_submit(self, method):
     # if self.pe_ref:

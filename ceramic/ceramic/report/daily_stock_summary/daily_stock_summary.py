@@ -428,22 +428,23 @@ def create_stock_entry(date,company,item_code,warehouse,se_qty,rate):
 				doc.delete()	
 
 	# Create New Production Entry on given date
-	se = frappe.new_doc('Stock Entry')
-	se.stock_entry_type = 'Production'
-	se.company = company
-	expense_account, cost_center = frappe.db.get_value("Company",company,["stock_adjustment_account","cost_center"])
-	se.posting_date = date
-	se.set_posting_time = 1
-	se.append('items',{
-		"t_warehouse":warehouse,
-		"item_code":item_code,
-		"qty":se_qty,
-		"basic_rate":rate,
-		"expense_account":expense_account,
-		"cost_center":cost_center
-	})
-	se.save(ignore_permissions=True)
-	se.submit()
+	if se_qty and flt(se_qty) != 0:
+		se = frappe.new_doc('Stock Entry')
+		se.stock_entry_type = 'Production'
+		se.company = company
+		expense_account, cost_center = frappe.db.get_value("Company",company,["stock_adjustment_account","cost_center"])
+		se.posting_date = date
+		se.set_posting_time = 1
+		se.append('items',{
+			"t_warehouse":warehouse,
+			"item_code":item_code,
+			"qty":se_qty,
+			"basic_rate":rate,
+			"expense_account":expense_account,
+			"cost_center":cost_center
+		})
+		se.save(ignore_permissions=True)
+		se.submit()
 
 def remove_repost_item_valuation_entries(se_doc):
 	if frappe.db.exists("Repost Item Valuation",{"voucher_type":se_doc.doctype,"voucher_no":se_doc.name}):

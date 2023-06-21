@@ -33,10 +33,29 @@ frappe.ui.form.on('Quotation', {
     },
 });
 frappe.ui.form.on('Quotation Item', {
+    discount:function(frm,cdt,cdn){
+        let doc =locals[cdt][cdn];
+            if (doc.custom_rate){
+                let rate = doc.custom_rate*doc.discount/100
+                frappe.model.set_value(cdt, cdn, 'rate', (doc.custom_rate-rate))
+            }
+       
+    },   
     tile_size: function (frm, cdt, cdn) {
         frm.events.filed_calulations(frm)
     },
     tile_per_box: function (frm, cdt, cdn) {
         frm.events.filed_calulations(frm)
+    },
+    custom_rate:function(frm,cdt,cdn){
+        var row = locals[cdt][cdn];
+    
+            if (row.discount){
+                let rate = row.custom_rate*row.discount/100
+                frappe.model.set_value(cdt, cdn, 'rate', (row.custom_rate-rate))
+            }
+            else
+                frappe.model.set_value(cdt, cdn, 'rate', (row.custom_rate))
+        
     },
 }); 
