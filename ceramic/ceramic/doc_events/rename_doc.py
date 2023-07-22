@@ -11,7 +11,7 @@ from frappe.utils.password import rename_password
 from data_sync.data_sync.doctype.doctype_rename_logs.doctype_rename_logs import DoctypeRenameLogs
 from frappe.model.rename_doc import (validate_rename, rename_parent_and_child, get_link_fields, update_link_field_values, 
 rename_dynamic_links, update_user_settings, rename_doctype, update_customizations, update_attachments, rename_versions,
-rename_eps_records)
+rename_eps_records, update_assignments)
 
 def rename_doc(
 	doctype,
@@ -45,7 +45,7 @@ def rename_doc(
 	new = (out.get("new") or new) if isinstance(out, dict) else (out or new)
 	new = validate_rename(doctype, new, meta, merge, force, ignore_permissions)
 	
-	DoctypeRenameLogs.create_rename_log(doctype, old, new, merge)
+	
 	if not merge:
 		rename_parent_and_child(doctype, old, new, meta)
 	else:
@@ -109,6 +109,6 @@ def rename_doc(
 			indicator="green",
 		)
 		
-	
+	DoctypeRenameLogs.create_rename_log(doctype, old, new, merge)
 
 	return new
