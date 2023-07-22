@@ -165,7 +165,234 @@ def update_child_price(parent_doctype, trans_items, parent_doctype_name, child_d
 	parent.update_billing_percentage()
 	parent.set_status()
 
+@frappe.whitelist()
+def update_child_price_sales_invoice(parent_doctype, trans_items, parent_doctype_name, child_docname="items"):
+	data = json.loads(trans_items)
+	parent = frappe.get_doc(parent_doctype, parent_doctype_name)
+	price_dict={}
+	discount_dict={}
+	sqf_dict={}
+	item_group_list=[]
+	for item in data:
+		if item.get("item_group") not in price_dict.keys():
+			price_dict[item.get("item_group")]=item.get("rate")
+			item_group_list.append(item.get("item_group"))
+	for item in data:
+		if item.get("item_group") not in sqf_dict.keys():
+			sqf_dict[item.get("item_group")]=item.get("sqf_rate")
+	for item in data:
+		if item.get("item_group") not in discount_dict.keys():
+			discount_dict[item.get("item_group")]=item.get("discount_rate")
 
+	comment = ''
+	parent_table= frappe.db.get_all("Sales Invoice Item",{'parent':parent_doctype_name})
+	for child_item in parent_table:
+		child_doc=frappe.get_doc("Sales Invoice Item", child_item)
+		if child_doc.item_group in item_group_list:
+			if item.get('rate') != child_doc.rate:
+				comment += f"Rate Changed in Item Group: {item.get('item_group')} , "
+			if item.get('sqf_rate') != child_doc.sqf_rate :
+				comment += f"SQF Rate Changed for Item Goups: {item.get('item_group')} , "
+			if item.get('discount_rate') != child_doc.discounted_rate :
+				comment += f"Discounted Rate Changed for Item Goups: {item.get('item_group')} , "
+			# if item.get('item_group') != child_doc.item_code:
+			# 	comment += f""" Item Change From {frappe.bold(child_doc.item_code)} to {item.get('item_group')}. """
+				# href='{get_url_to_form("Item Group", child_doc.item_group)}'
+				# href='{frappe.bold(get_url_to_form("Item Group", item.get("item_group")))}'
+
+			if item.get("item_group") not in item_group_list:
+				item_group_list.append(child_doc.item_group)
+
+			if not flt(price_dict[child_doc.item_group]):
+					price_dict[child_doc.item_group] = child_doc.rate
+			precision = child_doc.precision("rate") or 2
+
+			# if flt(child_doc.billed_amt, precision) > flt(flt(price_dict[child_doc.item_group]) * flt(child_doc.get("qty")), precision):
+			# 	frappe.throw(_("Row #{0}: Cannot set Rate if amount is greater than billed amount for Item {1}.")
+			# 				.format(child_doc.idx, child_doc.item_code))
+			# else:
+			child_doc.sqf_rate = flt(sqf_dict[child_doc.item_group])
+			if child_doc.sqf_rate:
+				sqf_calculation=frappe.db.get_value("Item Group",child_doc.item_group,'sqf_calculation')
+				child_doc.rate = flt(sqf_dict[child_doc.item_group] * (sqf_calculation or 15.5))
+			else:
+				child_doc.rate = flt(price_dict[child_doc.item_group])
+			child_doc.discounted_rate = flt(discount_dict[child_doc.item_group])
+
+			if price_dict[child_doc.item_group]:
+				child_doc.rate = flt(price_dict[child_doc.item_group])
+			if discount_dict[child_doc.item_group]:
+				child_doc.discount_amount=flt(discount_dict[child_doc.item_group])
+			
+			child_doc.discounted_amount = child_doc.real_qty * child_doc.discounted_rate
+			child_doc.discounted_net_amount = child_doc.discounted_amount
+
+			if flt(child_doc.price_list_rate):
+				if flt(child_doc.rate) > flt(child_doc.price_list_rate):
+					#  if rate is greater than price_list_rate, set margin
+					#  or set discount
+					child_doc.discount_percentage = 0
+
+					child_doc.margin_type = "Amount"
+					child_doc.margin_rate_or_amount = flt(child_doc.rate - child_doc.price_list_rate,
+						child_doc.precision("margin_rate_or_amount"))
+					child_doc.rate_with_margin = child_doc.rate
+				else:
+					child_doc.discount_percentage = flt((1 - flt(child_doc.rate) / flt(child_doc.price_list_rate)) * 100.0,
+						child_doc.precision("discount_percentage"))
+					child_doc.discount_amount = flt(child_doc.price_list_rate) - flt(child_doc.rate)
+
+					child_doc.margin_type = ""
+					child_doc.margin_rate_or_amount = 0
+					child_doc.rate_with_margin = 0
+
+
+			child_doc.flags.ignore_validate_update_after_submit = True
+			child_doc.save()
+		else:
+			frappe.throw("Not Permitted to change Item Group")
+	if comment :
+		comment_doc = frappe.new_doc("Comment")
+		comment_doc.comment_type = "Info"
+		comment_doc.comment_email = frappe.session.user
+		comment_doc.reference_doctype = "Sales Invoice"
+		comment_doc.reference_name = parent_doctype_name
+
+		comment_doc.content =  ":" +comment
+
+		comment_doc.save()
+	parent.calculate_taxes_and_totals()
+
+
+
+	parent_doctype= "Sales Invoice"
+	parent.reload()
+	parent.flags.ignore_validate_update_after_submit = True
+	parent.flags.ignore_permissions = True
+	parent.set_qty_as_per_stock_uom()
+	parent.calculate_taxes_and_totals()
+	if parent_doctype == "Sales Invoice":
+		parent.set_gross_profit()
+	parent.calculate_taxes_and_totals()
+	parent.save()
+	# parent.update_blanket_order()
+	# parent.update_billing_percentage()
+	# parent.set_status()
+
+
+@frappe.whitelist()
+def update_child_price_delivery_note(parent_doctype, trans_items, parent_doctype_name, child_docname="items"):
+	data = json.loads(trans_items)
+	parent = frappe.get_doc(parent_doctype, parent_doctype_name)
+	price_dict={}
+	discount_dict={}
+	sqf_dict={}
+	item_group_list=[]
+	for item in data:
+		if item.get("item_group") not in price_dict.keys():
+			price_dict[item.get("item_group")]=item.get("rate")
+			item_group_list.append(item.get("item_group"))
+	for item in data:
+		if item.get("item_group") not in sqf_dict.keys():
+			sqf_dict[item.get("item_group")]=item.get("sqf_rate")
+	for item in data:
+		if item.get("item_group") not in discount_dict.keys():
+			discount_dict[item.get("item_group")]=item.get("discount_rate")
+
+	comment = ''
+	parent_table= frappe.db.get_all("Delivery Note Item",{'parent':parent_doctype_name})
+	for child_item in parent_table:
+		child_doc=frappe.get_doc("Delivery Note Item", child_item)
+		if child_doc.item_group in item_group_list:
+			if item.get('rate') != child_doc.rate:
+				comment += f"Rate Changed in Item Group: {item.get('item_group')} , "
+			if item.get('sqf_rate') != child_doc.sqf_rate :
+				comment += f"SQF Rate Changed for Item Goups: {item.get('item_group')} , "
+			if item.get('discount_rate') != child_doc.discounted_rate :
+				comment += f"Discounted Rate Changed for Item Goups: {item.get('item_group')} , "
+			# if item.get('item_group') != child_doc.item_code:
+			# 	comment += f""" Item Change From {frappe.bold(child_doc.item_code)} to {item.get('item_group')}. """
+				# href='{get_url_to_form("Item Group", child_doc.item_group)}'
+				# href='{frappe.bold(get_url_to_form("Item Group", item.get("item_group")))}'
+
+			if item.get("item_group") not in item_group_list:
+				item_group_list.append(child_doc.item_group)
+
+			if not flt(price_dict[child_doc.item_group]):
+					price_dict[child_doc.item_group] = child_doc.rate
+			precision = child_doc.precision("rate") or 2
+
+			# if flt(child_doc.billed_amt, precision) > flt(flt(price_dict[child_doc.item_group]) * flt(child_doc.get("qty")), precision):
+			# 	frappe.throw(_("Row #{0}: Cannot set Rate if amount is greater than billed amount for Item {1}.")
+			# 				.format(child_doc.idx, child_doc.item_code))
+			# else:
+			child_doc.sqf_rate = flt(sqf_dict[child_doc.item_group])
+			if child_doc.sqf_rate:
+				sqf_calculation=frappe.db.get_value("Item Group",child_doc.item_group,'sqf_calculation')
+				child_doc.rate = flt(sqf_dict[child_doc.item_group] * (sqf_calculation or 15.5))
+			else:
+				child_doc.rate = flt(price_dict[child_doc.item_group])
+			child_doc.discounted_rate = flt(discount_dict[child_doc.item_group])
+
+			if price_dict[child_doc.item_group]:
+				child_doc.rate = flt(price_dict[child_doc.item_group])
+			if discount_dict[child_doc.item_group]:
+				child_doc.discount_amount=flt(discount_dict[child_doc.item_group])
+			
+			child_doc.discounted_amount = child_doc.real_qty * child_doc.discounted_rate
+			child_doc.discounted_net_amount = child_doc.discounted_amount
+
+			if flt(child_doc.price_list_rate):
+				if flt(child_doc.rate) > flt(child_doc.price_list_rate):
+					#  if rate is greater than price_list_rate, set margin
+					#  or set discount
+					child_doc.discount_percentage = 0
+
+					child_doc.margin_type = "Amount"
+					child_doc.margin_rate_or_amount = flt(child_doc.rate - child_doc.price_list_rate,
+						child_doc.precision("margin_rate_or_amount"))
+					child_doc.rate_with_margin = child_doc.rate
+				else:
+					child_doc.discount_percentage = flt((1 - flt(child_doc.rate) / flt(child_doc.price_list_rate)) * 100.0,
+						child_doc.precision("discount_percentage"))
+					child_doc.discount_amount = flt(child_doc.price_list_rate) - flt(child_doc.rate)
+
+					child_doc.margin_type = ""
+					child_doc.margin_rate_or_amount = 0
+					child_doc.rate_with_margin = 0
+
+
+			child_doc.flags.ignore_validate_update_after_submit = True
+			child_doc.save()
+		else:
+			frappe.throw("Not Permitted to change Item Group")
+	if comment :
+		comment_doc = frappe.new_doc("Comment")
+		comment_doc.comment_type = "Info"
+		comment_doc.comment_email = frappe.session.user
+		comment_doc.reference_doctype = "Delivery Note"
+		comment_doc.reference_name = parent_doctype_name
+
+		comment_doc.content =  ":" +comment
+
+		comment_doc.save()
+	parent.calculate_taxes_and_totals()
+
+
+
+	parent_doctype= "Delivery Note"
+	parent.reload()
+	parent.flags.ignore_validate_update_after_submit = True
+	parent.flags.ignore_permissions = True
+	parent.set_qty_as_per_stock_uom()
+	parent.calculate_taxes_and_totals()
+	if parent_doctype == "Delivery Note":
+		parent.set_gross_profit()
+	parent.calculate_taxes_and_totals()
+	parent.save()
+	# parent.update_blanket_order()
+	# parent.update_billing_percentage()
+	# parent.set_status()
 
 
 @frappe.whitelist()
