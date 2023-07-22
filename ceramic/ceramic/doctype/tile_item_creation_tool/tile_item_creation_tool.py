@@ -102,7 +102,7 @@ class TileItemCreationTool(Document):
 				item.item_series = self.item_series
 				item.item_creation_tool = self.name
 				item.item_group = self.item_group
-				item.is_stock_item = 1
+				item.is_stock_item = self.maintain_stock
 				item.stock_uom = self.uom
 
 				item.is_tile = 1
