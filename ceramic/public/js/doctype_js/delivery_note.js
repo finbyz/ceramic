@@ -497,6 +497,9 @@ frappe.ui.form.on('Delivery Note', {
 				frappe.model.set_value(doc.doctype,doc.name,"conversion_factor",doc.stock_qty/doc.qty)
 				}
 			}
+			if(!doc.rate){
+				doc.rate = 1
+			}
 		});
 	},
 	get_taxes: function (frm) {

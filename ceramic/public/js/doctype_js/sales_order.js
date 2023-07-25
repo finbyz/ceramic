@@ -1011,7 +1011,8 @@ frappe.ui.form.on('Sales Order', {
 
 			frm.doc.items.forEach(function (d) {
 				if (!d.rate) {
-					frappe.throw(__("Row:{0} Rate can not be zero", [d.idx]))
+					d.rate = 1
+					// frappe.throw(__("Row:{0} Rate can not be zero", [d.idx]))
 				}
 			})
 
