@@ -219,16 +219,16 @@ def create_payment_entry(self):
                     target_doc.allocated_amount = target_allocated_amount
 
             if source_parent.payment_type == 'Receive':
-                if source_doc.reference_doctype == 'Sales Invoice':
-                    target_doc.reference_name = frappe.db.get_value("Sales Invoice", reference_name, 'si_ref')
-                    target_doc.total_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'rounded_total') or frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'total')
-                    target_doc.outstanding_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'outstanding_amount')
-                    target_allocated_amount = min(target_doc.outstanding_amount - (frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'pay_amount_left')), source_doc.allocated_amount)
+                if frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled"):
+                    if source_doc.reference_doctype == 'Sales Invoice':
+                        target_doc.reference_name = frappe.db.get_value("Sales Invoice", reference_name, 'si_ref')
+                        target_doc.total_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'rounded_total') or frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'total')
+                        target_doc.outstanding_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'outstanding_amount')
+                        target_allocated_amount = min(target_doc.outstanding_amount - (frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'pay_amount_left')), source_doc.allocated_amount)
+                        if target_allocated_amount > target_doc.outstanding_amount:
+                            target_allocated_amount = target_doc.outstanding_amount
 
-                    if target_allocated_amount > target_doc.outstanding_amount:
-                        target_allocated_amount = target_doc.outstanding_amount
-
-                    target_doc.allocated_amount = target_allocated_amount
+                        target_doc.allocated_amount = target_allocated_amount
 
         fields = {
             "Payment Entry": {
@@ -276,6 +276,8 @@ def create_payment_entry(self):
     if authority == "Authorized":
         pe = get_payment_entry(self.name)
         pe.naming_series = 'A' + str(self.company_series) + pe.naming_series
+        frappe.throw(str(pe.naming_series))
+
         pe.series_value = self.series_value
         pe.save(ignore_permissions= True)
         self.db_set('pe_ref', pe.name)
