@@ -20,7 +20,7 @@ class DoctypeRenameLogs(Document):
 			doc.db_set("current_document_name"  , new_name)
 
 	def before_validate(self):
-		if not self.is_renamed and frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+		if not self.is_renamed:
 			try:
 				update_document_title(self.doctype_name, self.old_document_name, new_name = self.current_document_name, merge = self.merge)
 				self.is_renamed = 1

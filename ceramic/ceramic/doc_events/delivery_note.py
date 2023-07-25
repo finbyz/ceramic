@@ -42,7 +42,7 @@ def before_validate(self, method):
 	update_tax_paid_check_in_taxes(self)
 
 def get_address(self):
-	if self.si_ref and not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+	if self.si_ref:
 		doc=frappe.get_doc("Sales Invoice",self.si_ref)
 		self.customer_address=doc.customer_address
 		self.shipping_address_name=doc.shipping_address_name
@@ -62,7 +62,7 @@ def validate(self, method):
 	
 
 def validate_si_ref(self):
-	if self.si_ref and not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+	if self.si_ref:
 		si_ref, customer, primary_customer, docstatus, company = frappe.db.get_value("Sales Invoice",self.si_ref,["si_ref","customer","primary_customer","docstatus","company"])
 		if si_ref:
 			frappe.throw("Please select correct invoice, Sales Invoice already generated.")
@@ -83,7 +83,7 @@ def validate_si_ref(self):
 			frappe.throw("Please Select Correct Invoice, Wrong Company.")
 
 def calculate_items_discounted_fields(self):
-	if self.si_ref and not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+	if self.si_ref:
 		invoice_company, invoice_net_total, total_qty = frappe.db.get_value("Sales Invoice",self.si_ref,["company","net_total","total_qty"])
 
 		for item in self.items:
@@ -842,20 +842,18 @@ def validate_taxes_and_charges(self):
 
 
 def validate_customer_sales_person(self):
-	if not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
-		doc = frappe.get_doc("Customer", self.customer)
-		if not (len(doc.sales_team) > 0):
+	doc = frappe.get_doc("Customer", self.customer)
+	if not (len(doc.sales_team) > 0):
+		frappe.throw('Mention a Sales Person in Customer {}'.format(self.customer))
+	if len(doc.sales_team) > 0:
+		if not doc.sales_team[0].sales_person:
 			frappe.throw('Mention a Sales Person in Customer {}'.format(self.customer))
-		if len(doc.sales_team) > 0:
-			if not doc.sales_team[0].sales_person:
-				frappe.throw('Mention a Sales Person in Customer {}'.format(self.customer))
 
 def validate_customer_link_contact(self):
-	if not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
 	# doc = frappe.get_doc("Dynamic Link")
-		link = frappe.db.exists("Dynamic Link", {
-					"link_name": self.customer,
-					"parenttype":'Contact'
-				})
-		if not link:
-			frappe.throw("Mention a Contact in customer {}".format(self.customer))
+	link = frappe.db.exists("Dynamic Link", {
+				"link_name": self.customer,
+				"parenttype":'Contact'
+			})
+	if not link:
+		frappe.throw("Mention a Contact in customer {}".format(self.customer))
