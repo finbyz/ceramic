@@ -122,7 +122,7 @@ def update_payment_entries(self):
 
 def on_submit(self, method):
     """On Submit Custom Function for Payment Entry"""
-    if not self.dont_replicate:
+    if not self.dont_replicate and not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
         create_payment_entry(self)
     set_status(self)
     validation_for_pe(self,method)
@@ -219,7 +219,8 @@ def create_payment_entry(self):
                     target_doc.allocated_amount = target_allocated_amount
 
             if source_parent.payment_type == 'Receive':
-                if frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled"):
+                value = frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled")
+                if value == 1:
                     if source_doc.reference_doctype == 'Sales Invoice':
                         target_doc.reference_name = frappe.db.get_value("Sales Invoice", reference_name, 'si_ref')
                         target_doc.total_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'rounded_total') or frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'total')
@@ -276,8 +277,6 @@ def create_payment_entry(self):
     if authority == "Authorized":
         pe = get_payment_entry(self.name)
         pe.naming_series = 'A' + str(self.company_series) + pe.naming_series
-        frappe.throw(str(pe.naming_series))
-
         pe.series_value = self.series_value
         pe.save(ignore_permissions= True)
         self.db_set('pe_ref', pe.name)
