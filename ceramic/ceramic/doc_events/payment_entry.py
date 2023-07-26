@@ -122,7 +122,7 @@ def update_payment_entries(self):
 
 def on_submit(self, method):
     """On Submit Custom Function for Payment Entry"""
-    if not self.dont_replicate and not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+    if not self.dont_replicate and frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
         create_payment_entry(self)
     set_status(self)
     validation_for_pe(self,method)
