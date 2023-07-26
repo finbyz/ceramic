@@ -21,6 +21,18 @@ cur_frm.fields_dict.items.grid.get_field("item_code").get_query = function(doc,c
 // 		filters: { link_doctype: "Customer", link_name: cur_frm.doc.customer }
 // 	};
 // });
+// cur_frm.set_query("si_ref", function (doc) {
+// 	return {
+
+// 		filters: {
+// 			"primary_customer":doc.primary_customer,
+// 			"company":doc.company,
+// 			"docstatus":doc.docstatus==1,
+// 			"posting_date":doc.posting_date
+// 		}
+// 	};
+// });
+
 
 cur_frm.set_query("customer_address", function () {
 	return {
@@ -235,7 +247,6 @@ frappe.ui.form.on('Delivery Note', {
 					return {
 						filters: {
 							"primary_customer":frm.doc.customer,
-							"customer":frm.doc.billing_customer,
 							"company":r.alternate_company,
 							"si_ref":'',
 							"docstatus":1,
@@ -397,11 +408,24 @@ frappe.ui.form.on('Delivery Note', {
 							frm.reload_doc();
 							// c.refresh();
 						}
-				});
+					});
 				this.hide();
 				refresh_field("items");
 			},
-			primary_action_label: __('Update')
+			primary_action_label: __('Update'),
+			secondary_action: function(){
+				const trans_items = this.get_values()["trans_items"];
+				frappe.call({
+					method: "ceramic.update_item.update_child_rate",
+					args: {
+						'customer': frm.doc.customer,
+					},
+					callback: function(r){
+						console.log(trans_items)
+					}
+				})
+			},
+			secondary_action_label: __('Update Rate')
 		});
 						
 		const item_group=[];
