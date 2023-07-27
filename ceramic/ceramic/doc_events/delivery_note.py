@@ -863,3 +863,11 @@ def validate_customer_link_contact(self):
 				})
 		if not link:
 			frappe.throw("Mention a Contact in customer {}".format(self.customer))
+
+def change_rate_in_dn_and_so(self):
+	for row in self.items:
+		row.rate = 1
+		sales_order = row.against_sales_order
+		doc = frappe.get_doc("Sales Order", sales_order)
+		for so_row in doc.items:
+			so_row.db_set("rate", 1)
