@@ -286,6 +286,9 @@ def on_submit(self,method):
 			update_sales_order_total_values(frappe.get_doc("Sales Order", item.against_sales_order))
 	validate_customer_sales_person(self)
 	validate_customer_link_contact(self)
+	sync = frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled")
+	if sync == "0":
+		change_rate_in_dn_and_so(self)
 	
 def validate_addresses(self):
 	if not self.shipping_address_name:
@@ -857,3 +860,11 @@ def validate_customer_link_contact(self):
 			})
 	if not link:
 		frappe.throw("Mention a Contact in customer {}".format(self.customer))
+
+def change_rate_in_dn_and_so(self):
+	for row in self.items:
+		row.rate = 1
+		sales_order = row.against_sales_order
+		doc = frappe.get_doc("Sales Order", sales_order)
+		for so_row in doc.items:
+			so_row.db_set("rate", 1)
