@@ -14,7 +14,7 @@ from ceramic.api import company_authorization
 
 
 def before_validate(self, method):
-	get_address(self)
+	# get_address(self)
 	self.sales_team = []
 	self.flags.ignore_permissions = True
 
@@ -42,10 +42,12 @@ def before_validate(self, method):
 	update_tax_paid_check_in_taxes(self)
 
 def get_address(self):
-	if self.si_ref:
-		doc=frappe.get_doc("Sales Invoice",self.si_ref)
-		self.customer_address=doc.customer_address
-		self.shipping_address_name=doc.shipping_address_name
+	sync = frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled")
+	if sync == "0":
+		if self.si_ref:
+			doc=frappe.get_doc("Sales Invoice",self.si_ref)
+			self.customer_address=doc.customer_address
+			self.shipping_address_name=doc.shipping_address_name
 
 def validate(self, method):
 	calculate_rate(self)
@@ -853,18 +855,11 @@ def validate_customer_sales_person(self):
 			frappe.throw('Mention a Sales Person in Customer {}'.format(self.customer))
 
 def validate_customer_link_contact(self):
+	if not frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled"):
 	# doc = frappe.get_doc("Dynamic Link")
-	link = frappe.db.exists("Dynamic Link", {
-				"link_name": self.customer,
-				"parenttype":'Contact'
-			})
-	if not link:
-		frappe.throw("Mention a Contact in customer {}".format(self.customer))
-
-def change_rate_in_dn_and_so(self):
-	for row in self.items:
-		row.rate = 1
-		sales_order = row.against_sales_order
-		doc = frappe.get_doc("Sales Order", sales_order)
-		for so_row in doc.items:
-			so_row.db_set("rate", 1)
+		link = frappe.db.exists("Dynamic Link", {
+					"link_name": self.customer,
+					"parenttype":'Contact'
+				})
+		if not link:
+			frappe.throw("Mention a Contact in customer {}".format(self.customer))
