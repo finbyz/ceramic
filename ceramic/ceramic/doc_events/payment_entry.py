@@ -219,8 +219,7 @@ def create_payment_entry(self):
                     target_doc.allocated_amount = target_allocated_amount
 
             if source_parent.payment_type == 'Receive':
-                value = frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled")
-                if value == 1:
+                if frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled"):
                     if source_doc.reference_doctype == 'Sales Invoice':
                         target_doc.reference_name = frappe.db.get_value("Sales Invoice", reference_name, 'si_ref')
                         target_doc.total_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'rounded_total') or frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'total')
@@ -235,7 +234,6 @@ def create_payment_entry(self):
             "Payment Entry": {
                 "doctype": "Payment Entry",
                 "field_map": {
-                    'series_value': 'series_value',
                     'primary_customer':'party'
                 },
                 "field_no_map": {

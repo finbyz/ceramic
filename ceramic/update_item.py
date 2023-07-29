@@ -603,3 +603,36 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
 	parent.update_blanket_order()
 	parent.update_billing_percentage()
 	parent.set_status()
+
+
+@frappe.whitelist()
+def update_child_rate(customer, trans_items, parent_doctype, parent_doctype_name, child_docname = "items"):
+	data = json.loads(trans_items)
+	parent = frappe.get_doc(parent_doctype, parent_doctype_name)
+
+	price_dict={}
+	quo_price_dict={}
+	item_group_list=[]
+	quo_item_group_list = []
+	for item in data:
+		if item.get("item_group") not in price_dict.keys():
+			price_dict[item.get("item_group")]=item.get("custom_rate")
+			item_group_list.append(item.get("item_group"))
+
+	doctype = "Quotation"
+	latest_quotation = frappe.get_all(
+        doctype,
+        fields=["name", "creation"],
+        filters={"party_name": customer },  # Filter to get only submitted quotations
+        order_by="creation DESC",  # Sort by creation date in descending order (latest first)
+        limit_page_length=1,  # Get only the top 1 record (latest)
+    )
+	if latest_quotation:
+		latest_quotation_doc = frappe.get_doc("Quotation", latest_quotation[0].name)
+		for row in latest_quotation_doc.items:
+			if row.get("item_group") not in quo_price_dict.keys():
+				quo_price_dict[row.get("item_group")]=row.get("custom_rate")
+				quo_item_group_list.append(item.get("item_group"))
+		return quo_price_dict
+	else: 
+		frappe.throw("Quotation is not found.")

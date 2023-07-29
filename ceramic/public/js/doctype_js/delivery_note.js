@@ -414,14 +414,35 @@ frappe.ui.form.on('Delivery Note', {
 			},
 			primary_action_label: __('Update'),
 			secondary_action: function(){
-				const trans_items = this.get_values()["trans_items"];
+				const trans_items = dialog.get_values()["trans_items"]
 				frappe.call({
 					method: "ceramic.update_item.update_child_rate",
 					args: {
 						'customer': frm.doc.customer,
+						'trans_items': trans_items,
+						'items_table':frm.doc.items,
+						'parent_doctype': frm.doc.doctype,
+						'parent_doctype_name': frm.doc.name,
+						'child_docname': child_docname,
 					},
 					callback: function(r){
-						console.log(trans_items)
+						const myDict = {}
+						for (const key in r.message){
+							if (r.message.hasOwnProperty(key)){
+								const value = r.message[key];
+								myDict.key = key;
+								myDict.value = value;
+							}
+						for(var i = 0; i < trans_items.length; i++){
+							if (trans_items[i]. item_group == myDict.key){
+								console.log(trans_items[i].item_group)
+								dialog.fields_dict.trans_items.df.data[i].rate = myDict.value;
+								dialog.fields_dict.trans_items.grid.refresh();
+
+							}
+						}
+					 }
+						refresh_field("trans_items");
 					}
 				})
 			},
@@ -536,7 +557,9 @@ frappe.ui.form.on('Delivery Note', {
 					'company': frm.doc.company
 				},
 				callback: function (r) {
-					console.log(r.message)
+					(r.message).forEach(function(d){
+						console.log(d)
+					})
 					if (r.message) {
 						if(r.message != frm.doc.taxes_and_charges){
 							frm.set_value('taxes_and_charges', r.message)
