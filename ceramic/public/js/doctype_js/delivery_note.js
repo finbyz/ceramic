@@ -184,7 +184,7 @@ this.frm.cscript.onload = function (frm) {
 			filters: [
 
 				['is_sales_item', '=', 1],
-				['authority', 'in', ['', doc.authority]]
+				
 			]
 		}
 	});
