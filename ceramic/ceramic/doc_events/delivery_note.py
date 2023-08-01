@@ -867,7 +867,9 @@ def validate_customer_link_contact(self):
 def change_rate_in_dn_and_so(self):
 	for row in self.items:
 		row.db_set("rate", 1)
+		row.db_set("sqf_rate", 0)
 		sales_order = row.against_sales_order
 		doc = frappe.get_doc("Sales Order", sales_order)
 		for so_row in doc.items:
 			so_row.db_set("rate", 1)
+			so_row.db_set("sqf_rate", 0)
