@@ -155,44 +155,50 @@ class TileItemCreationTool(Document):
 				# item.item_defaults = self.item_defaults
 				item.save(ignore_permissions=True)
 		else:
-			item = frappe.new_doc("Item")
-			item.is_item_series = 1
-			item.item_code = self.item_design
-			item.item_name = self.item_design
-			item.item_creation_tool = self.name
-			item.item_group = self.item_group
-			item.stock_uom = self.uom
+			for tile in self.tile_quality:
+				category = '-' + tile.tile_quality
+				tile_grade = '-' + frappe.db.get_value("Tile Quality", tile.tile_quality, 'tile_grade')
+				item = frappe.new_doc("Item")
+				item.is_item_series = 1
+				item.item_code = self.item_design + tile_grade + item_group_code
+				item.item_name = self.item_design + item_group_name + category
+				item.item_creation_tool = self.name
+				item.item_group = self.item_group
+				item.stock_uom = self.uom
 
-			item.is_tile = 1
-			item.tile_body_composition = self.tile_body_composition
-			item.tile_use = self.tile_use
-			item.tile_size = self.tile_size
-			item.tile_type = self.tile_type
-			item.tile_surface = self.tile_surface
-			item.tile_texture = self.tile_texture
-			item.tile_technical = self.tile_technical
-			item.tile_color = self.tile_color
-			item.tile_shape = self.tile_shape
-			item.tile_price = self.tile_price
-			item.punch_no = self.punch_no
-			item.tile_thickness = self.tile_thickness
-			item.authority = "Authorized"
-			item.tile_anti_slip_properties = self.tile_anti_slip_properties
+				item.is_tile = 1
+				item.tile_body_composition = self.tile_body_composition
+				item.tile_use = self.tile_use
+				item.tile_size = self.tile_size
+				item.tile_type = self.tile_type
+				item.tile_surface = self.tile_surface
+				item.tile_texture = self.tile_texture
+				item.tile_technical = self.tile_technical
+				item.tile_color = self.tile_color
+				item.tile_shape = self.tile_shape
+				item.tile_price = self.tile_price
+				item.punch_no = self.punch_no
+				item.tile_thickness = self.tile_thickness
+				item.authority = "Authorized"
+				item.tile_anti_slip_properties = self.tile_anti_slip_properties
+
+				tile.db_set('item_code', item.item_code)
+				tile.db_set('item_name', item.item_name)
 			# item.tile_quality = tile.tile_quality
 
-			if self.item_defaults:
-				for i in self.item_defaults:
-					item.append('item_defaults', {
-						'company': i.company,
-						'default_warehouse': i.default_warehouse,
-						'default_price_list': i.default_price_list,
-						'buying_cost_center': i.buying_cost_center,
-						'default_supplier': i.default_supplier,
-						'expense_account': i.expense_account,
-						'selling_cost_center': i.selling_cost_center,
-						'income_account': i.income_account,
-					})
-			item.save(ignore_permissions = True)
+				if self.item_defaults:
+					for i in self.item_defaults:
+						item.append('item_defaults', {
+							'company': i.company,
+							'default_warehouse': i.default_warehouse,
+							'default_price_list': i.default_price_list,
+							'buying_cost_center': i.buying_cost_center,
+							'default_supplier': i.default_supplier,
+							'expense_account': i.expense_account,
+							'selling_cost_center': i.selling_cost_center,
+							'income_account': i.income_account,
+						})
+				item.save(ignore_permissions = True)
 
 	def delete_item(self):
 		if self.tile_quality:
