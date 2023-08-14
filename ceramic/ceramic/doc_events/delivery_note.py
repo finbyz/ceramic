@@ -855,7 +855,7 @@ def validate_customer_sales_person(self):
 			frappe.throw('Mention a Sales Person in Customer {}'.format(self.customer))
 
 def validate_customer_link_contact(self):
-	if not frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled"):
+	if not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
 	# doc = frappe.get_doc("Dynamic Link")
 		link = frappe.db.exists("Dynamic Link", {
 					"link_name": self.customer,
