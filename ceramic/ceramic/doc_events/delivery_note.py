@@ -606,6 +606,7 @@ def create_invoice_test(source_name, target_doc=None):
 				"posting_time":"posting_time",
 				"set_posting_time":"set_posting_time",
 				"si_ref":"si_ref",
+				"payment_terms_template": "payment_terms_template",
 			},
 			"validation": {
 				"docstatus": ["=", 1]
