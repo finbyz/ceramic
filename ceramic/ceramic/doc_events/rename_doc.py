@@ -108,7 +108,7 @@ def rename_doc(
 			alert=True,
 			indicator="green",
 		)
-	if not frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled"):
+	if not frappe.db.get_single_value("Data Sync Setting","sync_enabled"):
 		DoctypeRenameLogs.create_rename_log(doctype, old, new, merge)
 
 	return new
