@@ -281,6 +281,7 @@ def update_status_pick_list(self):
 
 def on_submit(self,method):
 	# validate_addresses(self)
+	check_payment_terms(self)
 	company_authorization(self)
 	wastage_stock_entry(self)
 	for item in self.items:
@@ -874,3 +875,8 @@ def change_rate_in_dn_and_so(self):
 		for so_row in doc.items:
 			so_row.db_set("rate", 1)
 			so_row.db_set("sqf_rate", 0)
+
+def check_payment_terms(self):
+	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+		if not self.payment_terms_template:
+			frappe.throw("Payment Terms Template is Mandatory.")
