@@ -901,3 +901,6 @@ def company_authorization(self):
 
 def remove_unnecessary_dd():
 	frappe.db.sql("delete from `tabDeleted Document`")
+
+def remove_prepared_report():
+	frappe.db.sql("delete from `tabPrepared Report`")

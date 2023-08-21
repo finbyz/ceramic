@@ -195,7 +195,8 @@ scheduler_events = {
 		# "ceramic.payment_reconcillation.execute"
 	],
 	"daily_long":[
-		"ceramic.api.remove_unnecessary_dd"
+		"ceramic.api.remove_unnecessary_dd",
+		"ceramic.api.remove_prepared_report"
 	],
 	"cron":{
 		"0  5 * * *":[
