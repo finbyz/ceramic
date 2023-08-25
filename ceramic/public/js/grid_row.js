@@ -265,17 +265,17 @@ export default class GridRow {
 								},
 								() => {
 									setTimeout(function () {
-										me.enableScrolling();
-										window.focus();
-										window.scrollTo(0, y);
-									},700);
-									
-								}
-							])
-							// window.addEventListener('scroll', me.noScroll);
-							return false;
-						}
-					);
+											me.enableScrolling();
+											window.focus();
+											window.scrollTo(0, y);
+										},700);
+										
+									}
+								])
+								// window.addEventListener('scroll', me.noScroll);
+								return false;
+							}
+						);
 				if(this.is_too_small()) {
 					// narrow
 					this.open_form_button.css({'margin-right': '-2px'});
@@ -286,8 +286,7 @@ export default class GridRow {
 
 	setup_columns() {
 		this.focus_set = false;
-		this.grid.setup_visible_columns();
-
+this.grid.setup_visible_columns();
 		this.grid.visible_columns.forEach((col, ci) => {
 			// to get update df for the row
 			let df = this.docfields.find(field => field.fieldname === col[0].fieldname);
@@ -602,7 +601,7 @@ export default class GridRow {
 		// this.wrapper.find('.grid-delete-row')
 		// 	.toggle(!(this.grid.df && this.grid.df.cannot_delete_rows));
 
-		frappe.dom.freeze("", "dark");
+		frappe.dom.freeze("", "dark grid-form");
 		if (cur_frm) cur_frm.cur_grid = this;
 		this.wrapper.addClass("grid-row-open");
 		if (!frappe.dom.is_element_in_viewport(this.wrapper)

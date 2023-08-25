@@ -1,4 +1,4 @@
-frappe.provide("ceramic")
+frappe.provide("ceramic");
 ceramic.restrict_access = {
     restrict_access: function(){
         frappe.call({
