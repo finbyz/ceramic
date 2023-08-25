@@ -381,19 +381,99 @@ frappe.ui.form.on('Delivery Note', {
 						label: __('Rate')
 					},
 					{
-						fieldtype: 'Currency',
-						fieldname: "discount_rate",
-						default: 0,
+						fieldtype: 'Date',
+						fieldname: "date",
 						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 						in_list_view: 1,
 						// columns: 1,
-						label: __('Discount Rate')
+						label: __('Date')
 					},
+					
 					]
 				},
+				{
+					fieldtype: 'Button',
+					fieldname: "si_rate",
+					in_list_view: 1,
+					label: __('SI Rate'),
+					click: function(){
+						const trans_items = dialog.get_values()["trans_items"];
+
+						frappe.call({
+							method: 'ceramic.update_item.update_rate_from_si',
+							args: {
+								'parent_doctype': c.doc.doctype,
+								'trans_items': trans_items,
+								'parent_doctype_name': c.doc.name,
+								'child_docname': child_docname,
+								'items_table':c.doc.items,
+								'customer': frm.doc.customer,
+								
+							},
+							callback: function(r){
+								const myDict = {}
+								const dateDict = {}
+								for (const key in r.message.si_price_dict){
+									if (r.message.si_price_dict.hasOwnProperty(key)){
+										const value = r.message.si_price_dict[key];
+										myDict.key = key;
+										myDict.value = value;
+									}
+									for(var i = 0; i < trans_items.length; i++){
+										if (trans_items[i].item_group == myDict.key){
+											dialog.fields_dict.trans_items.df.data[i].rate = myDict.value;
+											// dialog.fields_dict.trans_items.df.data[i].date = r.message.date;
+											dialog.fields_dict.trans_items.grid.refresh();
+			
+										}
+								if (r.message.tax_paid_from_si){
+									dialog.set_value("tax_paid_from_si", r.message.tax_paid_from_si)
+								}
+								}
+							  }
+							  	for(const key in r.message.si_date_dict){
+									if(r.message.si_date_dict.hasOwnProperty(key)){
+										const date_value = r.message.si_date_dict[key];
+										dateDict.key = key;
+										dateDict.value = date_value;
+									}
+									for(var i = 0; i < trans_items.length; i++){
+										if(trans_items[i].item_group == dateDict.key){
+											dialog.fields_dict.trans_items.df.data[i].date = dateDict.value;
+											dialog.fields_dict.trans_items.grid.refresh();
+
+										}
+									}
+								}
+								console.log(r.message.si_date_dict);
+							}
+						});
+						refresh_field("items");
+
+					}
+				},
+				{
+					fieldtype: 'Check',
+					fieldname: "tax_paid",
+					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+					in_list_view: 1,
+					// columns: 1,
+					label: __('Tax Paid From Quotation')
+				},
+				{
+					fieldtype: 'Check',
+					fieldname: "tax_paid_from_si",
+					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+					in_list_view: 1,
+					// columns: 1,
+					label: __('Tax Paid From Sales Invoice')
+				},
+				
 			],
 				primary_action: function () {
 					const trans_items = this.get_values()["trans_items"];
+					const tax_paid = dialog.get_value('tax_paid')
+					const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
 					frappe.call({
 						method: 'ceramic.update_item.update_child_price_delivery_note',
 						freeze: true,
@@ -403,8 +483,14 @@ frappe.ui.form.on('Delivery Note', {
 							'parent_doctype_name': c.doc.name,
 							'child_docname': child_docname,
 							'items_table':c.doc.items,
+							'tax_paid': tax_paid,
+							'tax_paid_from_si': tax_paid_from_si,
 						},
 						callback: function () {
+							const tax = dialog.get_value('tax_paid');
+							const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
+							frm.set_value('tax_paid', tax_paid_from_si)
+							frm.set_value("tax_paid", tax)
 							frm.reload_doc();
 							// c.refresh();
 						}
@@ -415,6 +501,7 @@ frappe.ui.form.on('Delivery Note', {
 			primary_action_label: __('Update'),
 			secondary_action: function(){
 				const trans_items = dialog.get_values()["trans_items"]
+				
 				frappe.call({
 					method: "ceramic.update_item.update_child_rate",
 					args: {
@@ -427,26 +514,30 @@ frappe.ui.form.on('Delivery Note', {
 					},
 					callback: function(r){
 						const myDict = {}
-						for (const key in r.message){
-							if (r.message.hasOwnProperty(key)){
-								const value = r.message[key];
+						for (const key in r.message.quo_price_dict){
+							if (r.message.quo_price_dict.hasOwnProperty(key)){
+								const value = r.message.quo_price_dict[key];
 								myDict.key = key;
 								myDict.value = value;
 							}
 						for(var i = 0; i < trans_items.length; i++){
 							if (trans_items[i]. item_group == myDict.key){
-								console.log(trans_items[i].item_group)
 								dialog.fields_dict.trans_items.df.data[i].rate = myDict.value;
+								dialog.fields_dict.trans_items.df.data[i].date = r.message.date
 								dialog.fields_dict.trans_items.grid.refresh();
 
 							}
 						}
+						if(r.message.tax_paid){
+							dialog.set_value("tax_paid", r.message.tax_paid)
+						}
+						
 					 }
 						refresh_field("trans_items");
 					}
 				})
 			},
-			secondary_action_label: __('Update Rate')
+			secondary_action_label: __('Quotation Rate'),
 		});
 						
 		const item_group=[];
@@ -556,10 +647,7 @@ frappe.ui.form.on('Delivery Note', {
 					'tax_category': frm.doc.tax_category,
 					'company': frm.doc.company
 				},
-				callback: function (r) {
-					(r.message).forEach(function(d){
-						console.log(d)
-					})
+				callback: function (r) {		
 					if (r.message) {
 						if(r.message != frm.doc.taxes_and_charges){
 							frm.set_value('taxes_and_charges', r.message)

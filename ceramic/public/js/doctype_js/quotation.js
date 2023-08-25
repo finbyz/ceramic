@@ -2,6 +2,15 @@ frappe.ui.form.on('Quotation', {
     validate: function (frm) {
         frm.trigger('filed_calulations')
     },
+    onload: function(frm) {
+		frm.set_query('parent_item_group', function(doc) {
+			return {
+				filters: {
+					"is_group": 1,
+				}
+			};
+		});
+	},
     filed_calulations: function (frm) {
         frm.doc.items.forEach(function (d) {
             frappe.db.get_value("Tile Size", d.tile_size, ['width', 'length'], function (r) {
@@ -12,7 +21,9 @@ frappe.ui.form.on('Quotation', {
     get_items: function (frm) {
         frappe.call({
             method: "ceramic.ceramic.doc_events.quotation.get_items_from_item_group",
-
+            args: {
+                'parent_item_group': frm.doc.parent_item_group,
+            },
             callback: function (r) {
                 if (r.message) {
                     frm.doc.items = []

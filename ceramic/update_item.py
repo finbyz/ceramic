@@ -281,7 +281,7 @@ def update_child_price_sales_invoice(parent_doctype, trans_items, parent_doctype
 
 
 @frappe.whitelist()
-def update_child_price_delivery_note(parent_doctype, trans_items, parent_doctype_name, child_docname="items"):
+def update_child_price_delivery_note(tax_paid, tax_paid_from_si, parent_doctype, trans_items, parent_doctype_name, child_docname="items"):
 	data = json.loads(trans_items)
 	parent = frappe.get_doc(parent_doctype, parent_doctype_name)
 	price_dict={}
@@ -366,6 +366,9 @@ def update_child_price_delivery_note(parent_doctype, trans_items, parent_doctype
 			child_doc.save()
 		else:
 			frappe.throw("Not Permitted to change Item Group")
+	parent.db_set('tax_paid', tax_paid)
+	frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid)
+	frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid_from_si)
 	if comment :
 		comment_doc = frappe.new_doc("Comment")
 		comment_doc.comment_type = "Info"
@@ -614,7 +617,7 @@ def update_child_rate(customer, trans_items, parent_doctype, parent_doctype_name
 	quo_price_dict={}
 	item_group_list=[]
 	quo_item_group_list = []
-	for item in data:
+	for item in data:	
 		if item.get("item_group") not in price_dict.keys():
 			price_dict[item.get("item_group")]=item.get("custom_rate")
 			item_group_list.append(item.get("item_group"))
@@ -629,10 +632,74 @@ def update_child_rate(customer, trans_items, parent_doctype, parent_doctype_name
     )
 	if latest_quotation:
 		latest_quotation_doc = frappe.get_doc("Quotation", latest_quotation[0].name)
+		tax_paid = latest_quotation_doc.tax_paid
+		date = latest_quotation_doc.transaction_date
+
 		for row in latest_quotation_doc.items:
 			if row.get("item_group") not in quo_price_dict.keys():
 				quo_price_dict[row.get("item_group")]=row.get("custom_rate")
 				quo_item_group_list.append(item.get("item_group"))
-		return quo_price_dict
+
+		return {'quo_price_dict': quo_price_dict, 'tax_paid': tax_paid, 'date': date}
 	else: 
 		frappe.throw("Quotation is not found.")
+
+@frappe.whitelist()
+def update_rate_from_si(customer, trans_items, parent_doctype, parent_doctype_name, child_docname = "items"):
+	data = json.loads(trans_items)
+
+	price_dict={}
+	si_price_dict={}
+	si_dict = {}
+	item_group_list=[]
+	si_item_group_list = []
+	si_list = []
+	date_list = []
+	si_date_dict = {}
+
+	for item in data:
+		if item.get("item_group") not in price_dict.keys():
+			price_dict[item.get("item_group")]=item.get("custom_rate")
+			item_group_list.append(item.get("item_group"))
+
+	# doctype = "Sales Invoice"
+	# latest_si = frappe.get_all(
+    #     doctype,
+    #     fields=["name", "creation"],
+    #     filters={"customer": customer },  # Filter to get only submitted quotations
+    #     order_by="creation DESC",  # Sort by creation date in descending order (latest first)
+    #     limit_page_length=1,  # Get only the top 1 record (latest)
+    # )
+		si_data = frappe.db.sql(f""" 
+			SELECT 
+				si.name, si.posting_date, sii.item_group, sii.rate
+			FROM
+				`tabSales Invoice` as si
+			LEFT JOIN
+				`tabSales Invoice Item` as sii ON sii.parent = si.name
+			WHERE
+				si.status != "Cancelled" AND
+				si.customer = '{customer}' AND
+				sii.item_group = '{item.get("item_group")}'
+			ORDER BY
+				si.posting_date DESC
+		""", as_dict = 1)
+		if si_data:
+			si_list.append(si_data[0])
+	
+	if si_list:
+		for si in si_list:
+			latest_si_doc = frappe.get_doc("Sales Invoice", si.name)	
+			
+			tax_paid_from_si = latest_si_doc.tax_paid
+			# date_list.append(latest_si_doc.posting_date)
+
+			for row in latest_si_doc.items:
+				if row.get("item_group") not in si_price_dict.keys():
+					si_price_dict[row.get("item_group")]=row.get("rate")
+					si_date_dict[row.get('item_group')] = latest_si_doc.posting_date
+					si_item_group_list.append(item.get("item_group"))
+		return {'si_price_dict': si_price_dict, 'tax_paid_from_si': tax_paid_from_si, 'si_date_dict': si_date_dict}
+
+	else:
+		frappe.throw("SI Rate not found.")
