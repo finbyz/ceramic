@@ -8,6 +8,8 @@ from erpnext.accounts.utils import get_fiscal_year
 from frappe.desk.notifications import get_filters_for
 from frappe.utils import  get_absolute_url
 import json
+from frappe.utils import now_datetime, add_days
+
 
 check_sub_string = lambda string, sub_string: not string.find(sub_string) == -1
 
@@ -904,3 +906,17 @@ def remove_unnecessary_dd():
 
 def remove_prepared_report():
 	frappe.db.sql("delete from `tabPrepared Report`")
+
+
+def delete_old_data_sync_logs():
+	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+		thirty_days_ago = add_days(now_datetime(), -30).date()
+
+		old_data_sync_logs = frappe.get_all(
+				"Data Sync logs",
+				filters={"creation": ("<=", thirty_days_ago)},
+				fields=["name"]
+			)
+
+		for sync_log in old_data_sync_logs:
+			frappe.delete_doc("Data Sync logs", sync_log.name, ignore_permissions=True)

@@ -201,6 +201,9 @@ scheduler_events = {
 	"cron":{
 		"0  5 * * *":[
 			"ceramic.api.delete_email_queue"
+		],
+		"0 0 1 * *": [
+			"ceramic.api.delete_old_data_sync_logs"
 		]
 	}
 }
