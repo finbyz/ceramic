@@ -289,6 +289,8 @@ def on_submit(self,method):
 			update_sales_order_total_values(frappe.get_doc("Sales Order", item.against_sales_order))
 	validate_customer_sales_person(self)
 	validate_customer_link_contact(self)
+	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):	
+		si_ref_validation(self)
 	sync = frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled")
 	if sync == "0":
 		change_rate_in_dn_and_so(self)
@@ -880,3 +882,13 @@ def check_payment_terms(self):
 	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
 		if not self.payment_terms_template:
 			frappe.throw("Payment Terms Template is Mandatory.")
+
+def si_ref_validation(self):
+	si_date = frappe.db.get_value("Sales Invoice", self.si_ref, "posting_date")
+	posting_date = self.posting_date
+
+	if posting_date == si_date:
+		pass		
+	else:
+		frappe.throw('Sales Invoice Date and Delivery Note Date must be a same.')
+	
