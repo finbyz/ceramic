@@ -886,9 +886,9 @@ def check_payment_terms(self):
 def si_ref_validation(self):
 	si_date = frappe.db.get_value("Sales Invoice", self.si_ref, "posting_date")
 	posting_date = self.posting_date
-
-	if posting_date == si_date:
-		pass		
-	else:
-		frappe.throw('Sales Invoice Date and Delivery Note Date must be a same.')
+	if self.si_ref:
+		if posting_date == si_date:
+			pass		
+		else:
+			frappe.throw('Sales Invoice Date and Delivery Note Date must be a same.')
 	
