@@ -61,6 +61,7 @@ def validate(self, method):
 		validate_tax_template(self)
 	update_discounted_net_total(self)
 	calculate_totals(self)
+	remove_file_url(self)
 	
 
 def validate_si_ref(self):
@@ -892,3 +893,7 @@ def si_ref_validation(self):
 		else:
 			frappe.throw('Sales Invoice Date and Delivery Note Date must be a same.')
 	
+def remove_file_url(self):
+	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+		for row in self.items:
+			row.image = None
