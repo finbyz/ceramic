@@ -282,6 +282,7 @@ def update_status_pick_list(self):
 
 def on_submit(self,method):
 	# validate_addresses(self)
+	link_dn_to_si_ref(self)
 	check_payment_terms(self)
 	company_authorization(self)
 	wastage_stock_entry(self)
@@ -897,3 +898,7 @@ def remove_file_url(self):
 	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
 		for row in self.items:
 			row.image = None
+
+def link_dn_to_si_ref(self):
+	if self.si_ref:
+		frappe.db.set_value("Sales Invoice", self.si_ref, "delivery_note", self.name)
