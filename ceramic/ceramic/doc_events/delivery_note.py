@@ -320,8 +320,9 @@ def check_rate_qty(self):
 
 def on_cancel(self, method):
 	if self.si_ref:
+		doc = frappe.get_doc("Sales Invoice", self.si_ref)
+		doc.db_set("delivery_note", None)
 		self.db_set('si_ref',None)
-
 	# # below changes because of wastage qty issue
 	# new_items=[]
 	# for i in self.items:
