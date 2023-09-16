@@ -89,6 +89,10 @@ from erpnext.stock.doctype.stock_ledger_entry.stock_ledger_entry import StockLed
 from ceramic.ceramic.doc_events.stock_ledger_entry import validate_item
 StockLedgerEntry.validate_item = validate_item
 
+from erpnext.stock import stock_ledger
+from ceramic.stock_ledger_override import validate_negative_qty_in_future_sle
+stock_ledger.validate_negative_qty_in_future_sle = validate_negative_qty_in_future_sle
+
 
 app_name = "ceramic"
 app_title = "Ceramic"
