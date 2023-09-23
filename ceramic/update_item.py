@@ -23,7 +23,7 @@ def update_delivered_percent(self):
 			self.db_set('per_delivered', 0)
 
 @frappe.whitelist()
-def update_child_price(parent_doctype, trans_items, parent_doctype_name, child_docname="items"):
+def update_child_price(tax_paid, tax_paid_from_si, parent_doctype, trans_items, parent_doctype_name, payment_terms_template_si, child_docname="items"):
 	data = json.loads(trans_items)
 	parent = frappe.get_doc(parent_doctype, parent_doctype_name)
 	price_dict={}
@@ -111,6 +111,13 @@ def update_child_price(parent_doctype, trans_items, parent_doctype_name, child_d
 			child_doc.save()
 		else:
 			frappe.throw("Not Permitted to change Item Group")
+
+	parent.db_set("payment_terms_template", payment_terms_template_si)
+	parent.db_set('tax_paid', tax_paid)
+	parent.db_set("tax_paid", tax_paid_from_si)
+	frappe.db.set_value("Sales Order", parent_doctype_name, "tax_paid", tax_paid)
+	frappe.db.set_value("Sales Order", parent_doctype_name, "tax_paid", tax_paid_from_si)
+	
 	if comment :
 		comment_doc = frappe.new_doc("Comment")
 		comment_doc.comment_type = "Info"
@@ -166,7 +173,7 @@ def update_child_price(parent_doctype, trans_items, parent_doctype_name, child_d
 	parent.set_status()
 
 @frappe.whitelist()
-def update_child_price_sales_invoice(parent_doctype, trans_items, parent_doctype_name, child_docname="items"):
+def update_child_price_sales_invoice(tax_paid, tax_paid_from_si, parent_doctype, trans_items, parent_doctype_name, payment_terms_template_si, child_docname="items"):
 	data = json.loads(trans_items)
 	parent = frappe.get_doc(parent_doctype, parent_doctype_name)
 	price_dict={}
@@ -251,6 +258,11 @@ def update_child_price_sales_invoice(parent_doctype, trans_items, parent_doctype
 			child_doc.save()
 		else:
 			frappe.throw("Not Permitted to change Item Group")
+	parent.db_set("payment_terms_template", payment_terms_template_si)
+	parent.db_set('tax_paid', tax_paid)
+	parent.db_set("tax_paid", tax_paid_from_si)
+	frappe.db.set_value("Sales Invoice", parent_doctype_name, "tax_paid", tax_paid)
+	frappe.db.set_value("Sales Invoice", parent_doctype_name, "tax_paid", tax_paid_from_si)
 	if comment :
 		comment_doc = frappe.new_doc("Comment")
 		comment_doc.comment_type = "Info"
