@@ -3,9 +3,13 @@ from frappe import _
 from frappe.utils import cint, cstr, flt, get_datetime, get_link_to_form, getdate, now, nowdate
 from erpnext.stock.stock_ledger import (get_future_sle_with_negative_qty, is_negative_with_precision, get_future_sle_with_negative_batch_qty)
 
+
+class NegativeStockError(frappe.ValidationError):
+	pass
+
 def validate_negative_qty_in_future_sle(args, allow_negative_stock=False):
-	allow_negative_stock = cint(allow_negative_stock) or cint(
-		frappe.db.get_single_value("Company", "allow_negative_stock")
+	allow_negative_stock = cint(
+		frappe.db.get_value("Company", args.company, "allow_negative_stock")
 	)
 
 	if allow_negative_stock:
