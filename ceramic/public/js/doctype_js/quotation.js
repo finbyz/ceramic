@@ -70,3 +70,12 @@ frappe.ui.form.on('Quotation Item', {
         
     },
 }); 
+
+frappe.ui.form.on("Quotation Item", {
+    sqf_rate: (frm, cdt, cdn) => {
+		let d = locals[cdt][cdn];
+		if(d.sqf_rate){
+            frappe.model.set_value(cdt, cdn, 'custom_rate', flt(d.sqf_rate * d.area_cover_per_box))
+		}
+	},
+})

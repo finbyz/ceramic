@@ -336,7 +336,7 @@ frappe.ui.form.on('Delivery Note', {
 						read_only: 1,
 						in_list_view: 1,
 						reqd: 1,
-						columns: 3,
+						columns: 2,
 						label: __('Item group'),
 						// before_change:function(){
 						// 	var val=this.get_value();
@@ -355,7 +355,7 @@ frappe.ui.form.on('Delivery Note', {
 						default: 0,
 						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 						in_list_view: 1,
-						// columns: 1,
+						columns: 2,
 						label: __('SQF Rate'),
 						change:function(){
 							let sqf_rate = this.get_value();
@@ -377,7 +377,7 @@ frappe.ui.form.on('Delivery Note', {
 						default: 0,
 						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 						in_list_view: 1,
-						// columns: 1,
+						columns: 2,
 						label: __('Rate')
 					},
 					{
@@ -385,11 +385,20 @@ frappe.ui.form.on('Delivery Note', {
 						fieldname: "date",
 						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 						in_list_view: 1,
-						// columns: 1,
+						columns: 2,
 						label: __('Date')
 					},
 					
+					
 					]
+				},
+				{
+					fieldtype: 'Link',
+					fieldname: "payment_terms_si",
+					options: "Payment Terms Template",
+					in_list_view: 1,
+					columns: 2,
+					label: __('Payment Terms')
 				},
 				{
 					fieldtype: 'Button',
@@ -413,6 +422,7 @@ frappe.ui.form.on('Delivery Note', {
 							callback: function(r){
 								const myDict = {}
 								const dateDict = {}
+								const sqfDict = {}
 								for (const key in r.message.si_price_dict){
 									if (r.message.si_price_dict.hasOwnProperty(key)){
 										const value = r.message.si_price_dict[key];
@@ -428,6 +438,9 @@ frappe.ui.form.on('Delivery Note', {
 										}
 								if (r.message.tax_paid_from_si){
 									dialog.set_value("tax_paid_from_si", r.message.tax_paid_from_si)
+								}
+								if (r.message.payment_terms_template){
+									dialog.set_value("payment_terms_si", r.message.payment_terms_template)
 								}
 								}
 							  }
@@ -445,7 +458,21 @@ frappe.ui.form.on('Delivery Note', {
 										}
 									}
 								}
-								console.log(r.message.si_date_dict);
+								for(const key in r.message.si_sqf_dict){
+									if(r.message.si_sqf_dict.hasOwnProperty(key)){
+										const sqf_rate = r.message.si_sqf_dict[key];
+										sqfDict.key = key;
+										sqfDict.value = sqf_rate;
+									}
+									for(var i = 0; i < trans_items.length; i++){
+										if(trans_items[i].item_group == sqfDict.key){
+											dialog.fields_dict.trans_items.df.data[i].sqf_rate = sqfDict.value;
+											dialog.fields_dict.trans_items.grid.refresh();
+
+										}
+									}
+								}
+							
 							}
 						});
 						refresh_field("items");
@@ -474,6 +501,7 @@ frappe.ui.form.on('Delivery Note', {
 					const trans_items = this.get_values()["trans_items"];
 					const tax_paid = dialog.get_value('tax_paid')
 					const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
+					const payment_terms_template_si = dialog.get_value('payment_terms_si')
 					frappe.call({
 						method: 'ceramic.update_item.update_child_price_delivery_note',
 						freeze: true,
@@ -485,12 +513,15 @@ frappe.ui.form.on('Delivery Note', {
 							'items_table':c.doc.items,
 							'tax_paid': tax_paid,
 							'tax_paid_from_si': tax_paid_from_si,
+							'payment_terms_template_si': payment_terms_template_si
 						},
 						callback: function () {
 							const tax = dialog.get_value('tax_paid');
 							const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
+							const payment_terms_template_si = dialog.get_value("payment_terms_si")
 							frm.set_value('tax_paid', tax_paid_from_si)
 							frm.set_value("tax_paid", tax)
+							frm.set_value("payment_terms_template", payment_terms_template_si)
 							frm.reload_doc();
 							// c.refresh();
 						}
@@ -514,23 +545,57 @@ frappe.ui.form.on('Delivery Note', {
 					},
 					callback: function(r){
 						const myDict = {}
+						const dateDict = {}
+						const sqfDict = {}
 						for (const key in r.message.quo_price_dict){
 							if (r.message.quo_price_dict.hasOwnProperty(key)){
 								const value = r.message.quo_price_dict[key];
 								myDict.key = key;
 								myDict.value = value;
 							}
-						for(var i = 0; i < trans_items.length; i++){
-							if (trans_items[i]. item_group == myDict.key){
-								dialog.fields_dict.trans_items.df.data[i].rate = myDict.value;
-								dialog.fields_dict.trans_items.df.data[i].date = r.message.date
-								dialog.fields_dict.trans_items.grid.refresh();
+							for(var i = 0; i < trans_items.length; i++){
+								if (trans_items[i]. item_group == myDict.key){
+									dialog.fields_dict.trans_items.df.data[i].rate = myDict.value;
+									// dialog.fields_dict.trans_items.df.data[i].date = r.message.date
+									dialog.fields_dict.trans_items.grid.refresh();
 
+								}
+							}
+						if(r.message.tax_paid_from_qo){
+							dialog.set_value("tax_paid", r.message.tax_paid_from_qo)
+						}
+						if(r.message.payment_terms_template_qo){
+							dialog.set_value("payment_terms_si", r.message.payment_terms_template_qo)
+						}
+						for(const key in r.message.qo_date_dict){
+							if(r.message.qo_date_dict.hasOwnProperty(key)){
+								const date_value = r.message.qo_date_dict[key];
+								dateDict.key = key;
+								dateDict.value = date_value;
+							}
+							for(var i = 0; i < trans_items.length; i++){
+								if(trans_items[i].item_group == dateDict.key){
+									dialog.fields_dict.trans_items.df.data[i].date = dateDict.value;
+									dialog.fields_dict.trans_items.grid.refresh();
+
+								}
 							}
 						}
-						if(r.message.tax_paid){
-							dialog.set_value("tax_paid", r.message.tax_paid)
+						for(const key in r.message.qo_sqf_dict){
+							if(r.message.qo_sqf_dict.hasOwnProperty(key)){
+								const sqf_rate = r.message.qo_sqf_dict[key];
+								sqfDict.key = key;
+								sqfDict.value = sqf_rate;
+							}
+							for(var i = 0; i < trans_items.length; i++){
+								if(trans_items[i].item_group == sqfDict.key){
+									dialog.fields_dict.trans_items.df.data[i].sqf_rate = sqfDict.value;
+									dialog.fields_dict.trans_items.grid.refresh();
+
+								}
+							}
 						}
+						
 						
 					 }
 						refresh_field("trans_items");

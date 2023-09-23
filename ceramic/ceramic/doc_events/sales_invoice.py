@@ -81,7 +81,34 @@ def before_naming(self, method):
 
 def on_submit(self, test):
 	company_authorization(self)
-	"""On Submit Custom Function for Sales Invoice"""
+	# cond=""
+	# ig_dict = {}
+	# for i in self.items:
+	# 	rate = i.sqf_rate if i.sqf_rate else i.rate
+	# 	if ((i.item_group, rate) not in ig_dict.keys()) :
+	# 		ig_dict.update({(i.item_group, rate) : {'qty' : i.qty, 'sqf_rate': i.sqf_rate}})
+	# 	else:
+	# 		ig_dict.update({(i.item_group, rate) : {'qty' : ig_dict[(i.item_group, rate)]['qty'] + i.qty, 'sqf_rate': i.sqf_rate}})
+	# for row in ig_dict:
+	# 	sqf_calculation = frappe.db.get_value("Item Group", row[0], "sqf_calculation")
+	# 	# cond+=f"<p>item Name:{i.item_name}</p><p>{i.qty} * {i.rate} = {i.amount}<p>"
+	# 	cond+=f"<p>{row[0]}</p>"
+	# 	if ig_dict[row]['sqf_rate'] == 0:
+	# 		cond+=f"<p>{ig_dict[row]['qty']} * {row[1]} = {ig_dict[row]['qty'] * row[1]}</p>"
+	# 	else:
+	# 		if sqf_calculation:
+	# 			cond+=f" <p>{ ig_dict[row]['qty'] } * { (row[1]) } *{sqf_calculation} = { ig_dict[row]['qty'] * row[1] * sqf_calculation}</p>"
+	# 		else:
+	# 			 cond+=f"<p>{ ig_dict[row]['qty'] } * { (row[1]) } ={ ig_dict[row]['qty'] * row[1]}</p>"
+	# if self.authority == "Unauthorized":
+	# 	remarks=f"""<p>Customer: {self.billing_customer if self.billing_customer else self.customer}</p>
+	# 	<p>{cond}</p>
+	# 	<p>Taxes & Charges: {self.total_taxes_and_charges}</p>
+	# 	<p>Bill : {self.discounted_rounded_total}</p>
+	# 	<p>Other: {self.real_difference_amount}</p>
+	# 	<p> Total Quantity: {self.total_qty}</p>
+	# 	"""
+	# 	self.db_set("remarks", remarks)
 
 	
 	if self.authority == "Unauthorized":
