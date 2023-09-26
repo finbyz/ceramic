@@ -87,7 +87,7 @@ def validate_si_ref(self):
 
 def calculate_items_discounted_fields(self):
 	if self.si_ref:
-		invoice_company, invoice_net_total, total_qty = frappe.db.get_value("Sales Invoice",self.si_ref,["company","net_total","total_qty"])
+		invoice_company, invoice_net_total, total_qty, payment_terms_template = frappe.db.get_value("Sales Invoice",self.si_ref,["company","net_total","total_qty", "payment_terms_template"])
 
 		for item in self.items:
 			if self.net_total:
@@ -95,6 +95,7 @@ def calculate_items_discounted_fields(self):
 				item.discounted_net_amount = flt(item.discounted_amount)
 
 		self.total_si_qty = flt(total_qty)
+		self.payment_terms_template = payment_terms_template
 		
 def update_lock_qty(self):
 	if self.is_new():	
