@@ -2,8 +2,7 @@ import Grid from './grid';
 
 frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control {
 	make() {
-		this._super();
-
+		super.make();
 		// add title if prev field is not column / section heading or html
 		this.grid = new Grid({
 			frm: this.frm,

@@ -1,5 +1,5 @@
-erpnext.buying.PurchaseOrderController = erpnext.buying.PurchaseOrderController.extend({
-	calculate_taxes: function() {
+erpnext.buying.PurchaseOrderController = class PurchaseOrderController extends erpnext.buying.BuyingController {
+	calculate_taxes() {
 		var me = this;
 		this.frm.doc.rounding_adjustment = 0;
 		var actual_tax_dict = {};
@@ -75,8 +75,8 @@ erpnext.buying.PurchaseOrderController = erpnext.buying.PurchaseOrderController.
 				}
 			});
 		});
-	},
-	get_current_tax_amount: function(item, tax, item_tax_map) {
+	}
+	get_current_tax_amount(item, tax, item_tax_map) {
 		var tax_rate = this._get_tax_rate(tax, item_tax_map);
 		var current_tax_amount = 0.0;
 
@@ -100,8 +100,8 @@ erpnext.buying.PurchaseOrderController = erpnext.buying.PurchaseOrderController.
 		this.set_item_wise_tax(item, tax, tax_rate, current_tax_amount);
 
 		return current_tax_amount;
-	},
-});
+	}
+};
 
 $.extend(cur_frm.cscript, new erpnext.buying.PurchaseOrderController({frm: cur_frm}));
 

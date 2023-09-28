@@ -40,8 +40,8 @@ cur_frm.set_query("customer_address", function () {
 		filters: { link_doctype: "Customer", link_name: cur_frm.doc.customer }
 	};
 });
-erpnext.stock.DeliveryNoteController = erpnext.stock.DeliveryNoteController.extend({
-	refresh: function(doc, dt, dn) {
+erpnext.stock.DeliveryNoteController = class DeliveryNoteController extends erpnext.selling.SellingController {
+	refresh(doc, dt, dn) {
 		var me = this;
 		// this._super();
 		if ((!doc.is_return) && (doc.status!="Closed" || this.frm.is_new())) {
@@ -138,21 +138,21 @@ erpnext.stock.DeliveryNoteController = erpnext.stock.DeliveryNoteController.exte
 				erpnext.utils.make_subscription(doc.doctype, doc.name)
 			}, __('Create'))
 		}
-	},
-    make_sales_invoice: function() {
+	}
+    make_sales_invoice() {
 		frappe.model.open_mapped_doc({
 			method: "ceramic.ceramic.doc_events.delivery_note.create_invoice",
 			frm: this.frm
 		});
-	},
+	}
 	// Finbyz Changes to override for Make Sales Invoice Test
-	make_sales_invoice_test: function() {
+	make_sales_invoice_test() {
 		frappe.model.open_mapped_doc({
 			method: "ceramic.ceramic.doc_events.delivery_note.create_invoice_test",
 			frm: this.frm
 		});
 	}
-});
+};
 
 $.extend(cur_frm.cscript, new erpnext.stock.DeliveryNoteController({frm: cur_frm}));
 

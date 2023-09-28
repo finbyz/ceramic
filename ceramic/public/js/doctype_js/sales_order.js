@@ -161,8 +161,8 @@ erpnext.utils.update_child_items = function (opts) {
 }
 
 
-erpnext.selling.SalesOrderController = erpnext.selling.SalesOrderController.extend({
-	refresh: function (doc, dt, dn) {
+erpnext.selling.SalesOrderController = class SalesOrderController extends erpnext.selling.SellingController {
+	refresh(doc, dt, dn) {
 		var me = this;
 		// FinByz Changes Start
 		// this._super();
@@ -308,9 +308,9 @@ erpnext.selling.SalesOrderController = erpnext.selling.SalesOrderController.exte
 		}
 
 		this.order_type(doc);
-	},
+	}
 
-	unpick_all: function (doc, dt, dn) {
+	unpick_all(doc, dt, dn) {
 		frappe.call({
 			method: "ceramic.ceramic.doc_events.pick_list.unpick_item",
 			args: {
@@ -320,9 +320,9 @@ erpnext.selling.SalesOrderController = erpnext.selling.SalesOrderController.exte
 				frappe.msgprint(r.message);
 			}
 		})
-	},
+	}
 
-	price_list_rate: function (doc, cdt, cdn) {
+	price_list_rate(doc, cdt, cdn) {
 		let d = locals[cdt][cdn];
 		frappe.call({
 			method: "ceramic.ceramic.doc_events.sales_order.get_rate_discounted_rate",
@@ -341,11 +341,11 @@ erpnext.selling.SalesOrderController = erpnext.selling.SalesOrderController.exte
 		});
 
 		this.calculate_taxes_and_totals();
-	},
-	discounted_rate: function (frm, cdt, cdn) {
+	}
+	discounted_rate(frm, cdt, cdn) {
 		this.calculate_taxes_and_totals();
-	},
-	calculate_taxes: function () {
+	}
+	calculate_taxes() {
 		var me = this;
 		this.frm.doc.rounding_adjustment = 0;
 		var actual_tax_dict = {};
@@ -421,8 +421,8 @@ erpnext.selling.SalesOrderController = erpnext.selling.SalesOrderController.exte
 				}
 			});
 		});
-	},
-	get_current_tax_amount: function (item, tax, item_tax_map) {
+	}
+	get_current_tax_amount(item, tax, item_tax_map) {
 		var tax_rate = this._get_tax_rate(tax, item_tax_map);
 		var current_tax_amount = 0.0;
 
@@ -446,8 +446,8 @@ erpnext.selling.SalesOrderController = erpnext.selling.SalesOrderController.exte
 		this.set_item_wise_tax(item, tax, tax_rate, current_tax_amount);
 
 		return current_tax_amount;
-	},
-	close_sales_order: function () {
+	}
+	close_sales_order() {
 		this.frm.cscript.update_status("Close", "Closed")
 		frappe.call({
 			method: "ceramic.ceramic.doc_events.pick_list.unpick_item",
@@ -458,15 +458,15 @@ erpnext.selling.SalesOrderController = erpnext.selling.SalesOrderController.exte
 				frappe.msgprint(r.message);
 			}
 		})
-	},
+	}
 	// Finbyz Changes Start
 	create_pick_list() {
 		frappe.model.open_mapped_doc({
 			method: "ceramic.ceramic.doc_events.sales_order.make_pick_list",
 			frm: this.frm
 		})
-	},
-	make_delivery_note_based_on_delivery_date: function() {
+	}
+	make_delivery_note_based_on_delivery_date() {
 		var me = this;
 
 		var delivery_dates = [];
@@ -526,16 +526,15 @@ erpnext.selling.SalesOrderController = erpnext.selling.SalesOrderController.exte
 		} else {
 			this.make_delivery_note();
 		}
-	},
-
-	make_delivery_note: function() {
+	}
+	make_delivery_note() {
 		frappe.model.open_mapped_doc({
 			method: "ceramic.ceramic.doc_events.sales_order.make_delivery_note",
 			frm: me.frm
 		})
-	},
+	}
 	// Finbyz Changes End
-})
+}
 $.extend(cur_frm.cscript, new erpnext.selling.SalesOrderController({ frm: cur_frm }));
 this.frm.cscript.onload = function (frm) {
 	this.frm.set_query("item_code", "items", function (doc) {

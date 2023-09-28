@@ -107,7 +107,7 @@ app_logo_url = "/files/millennium-icon.png"
 # ------------------
 
 # include js, css files in header of desk.html
-# app_include_css = "/assets/css/ceramic.min.css"
+# app_include_css = ["ceramic.bundle.css"]
 app_include_js = ["ceramic.bundle.js"]
 
 # include js, css files in header of web template

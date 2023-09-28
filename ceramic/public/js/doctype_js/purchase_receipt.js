@@ -7,8 +7,8 @@ cur_frm.fields_dict.taxes_and_charges.get_query = function(doc) {
 	}
 };
 
-erpnext.stock.PurchaseReceiptController = erpnext.stock.PurchaseReceiptController.extend({
-	refresh: function(doc, dt, dn) {
+erpnext.stock.PurchaseReceiptController = class PurchaseReceiptController extends erpnext.buying.BuyingController {
+	refresh(doc, dt, dn) {
 		var me = this;
 		if(doc.docstatus===1) {
 			this.show_stock_ledger();
@@ -84,21 +84,21 @@ erpnext.stock.PurchaseReceiptController = erpnext.stock.PurchaseReceiptControlle
 		}
 
 		this.frm.toggle_reqd("supplier_warehouse", doc.is_subcontracted==="Yes");
-	},
-	make_purchase_invoice: function() {
+	}
+	make_purchase_invoice() {
 		frappe.model.open_mapped_doc({
 			method: "ceramic.ceramic.doc_events.purchase_receipt.make_purchase_invoice",
 			frm: cur_frm
 		})
-	},
+	}
 
-	make_purchase_invoice_test: function() {
+	make_purchase_invoice_test() {
 		frappe.model.open_mapped_doc({
 			method: "erpnext.stock.doctype.purchase_receipt.purchase_receipt.make_purchase_invoice",
 			frm: cur_frm
 		})
-	},
-})
+	}
+}
 
 $.extend(cur_frm.cscript, new erpnext.stock.PurchaseReceiptController({ frm: cur_frm }));
 
