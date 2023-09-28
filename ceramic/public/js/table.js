@@ -1,7 +1,7 @@
 import Grid from './grid';
 
-frappe.ui.form.ControlTable = frappe.ui.form.Control.extend({
-	make: function() {
+frappe.ui.form.ControlTable = class ControlTable extends frappe.ui.form.Control {
+	make() {
 		this._super();
 
 		// add title if prev field is not column / section heading or html
@@ -88,22 +88,22 @@ frappe.ui.form.ControlTable = frappe.ui.form.Control.extend({
 			frappe.hide_progress();
 			return false; // Prevent the default handler from running.
 		});
-	},
-	refresh_input: function() {
+	}
+	refresh_input() {
 		this.grid.refresh();
-	},
-	get_value: function() {
+	}
+	get_value() {
 		if(this.grid) {
 			return this.grid.get_data();
 		}
-	},
-	set_input: function( ) {
+	}
+	set_input() {
 		//
-	},
-	validate: function() {
+	}
+	validate() {
 		return this.get_value();
-	},
+	}
 	check_all_rows() {
 		this.$wrapper.find('.grid-row-check')[0].click();
 	}
-});
+};

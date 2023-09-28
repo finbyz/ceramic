@@ -107,8 +107,8 @@ app_logo_url = "/files/millennium-icon.png"
 # ------------------
 
 # include js, css files in header of desk.html
-app_include_css = "/assets/css/ceramic.min.css"
-app_include_js = "/assets/js/ceramic.min.js"
+# app_include_css = "/assets/css/ceramic.min.css"
+app_include_js = ["ceramic.bundle.js"]
 
 # include js, css files in header of web template
 # web_include_css = "/assets/ceramic/css/ceramic.css"
@@ -244,15 +244,15 @@ override_whitelisted_methods = {
 # e invoice ceramic
 
 import erpnext
-from ceramic.e_invoice_ceramic import validate_einvoice_fields,validate_document_name,make_einvoice,get_item_list
+# from ceramic.e_invoice_ceramic import validate_einvoice_fields,validate_document_name,make_einvoice,get_item_list
 # erpnext.regional.india.e_invoice.utils.validate_einvoice_fields = validate_einvoice_fields
-from finbyzerp import e_invoice_override
+# from finbyzerp import e_invoice_override
 # e_invoice_override.validate_document_name = validate_document_name
-erpnext.regional.india.e_invoice.utils.make_einvoice = make_einvoice
-erpnext.regional.india.e_invoice.utils.get_item_list = get_item_list
+# erpnext.regional.india.e_invoice.utils.make_einvoice = make_einvoice
+# erpnext.regional.india.e_invoice.utils.get_item_list = get_item_list
 
-from erpnext.regional.india import utils
-utils.validate_document_name = validate_document_name
+# from erpnext.regional.india import utils
+# utils.validate_document_name = validate_document_name
 
 
 from erpnext.stock.doctype.stock_ledger_entry.stock_ledger_entry import StockLedgerEntry
@@ -273,9 +273,9 @@ override_doctype_dashboards = {
 	"Sales Invoice": "ceramic.ceramic.dashboard.sales_invoice.get_data",
 }
 
-app_include_css = [
-	"/assets/css/ceramic.min.css",
-]
+# app_include_css = [
+# 	"/assets/css/ceramic.min.css",
+# ]
 
 doctype_js = {
 	"Delivery Note": "public/js/doctype_js/delivery_note.js",

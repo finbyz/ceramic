@@ -1,5 +1,5 @@
-erpnext.accounts.SalesInvoiceController = erpnext.accounts.SalesInvoiceController.extend({
-    refresh: function(doc, dt, dn) {
+erpnext.accounts.SalesInvoiceController = class SalesInvoiceController extends erpnext.selling.SellingController {
+    refresh(doc, dt, dn) {
         const me = this;
         // FinByz Changes Start
         // this._super();
@@ -102,7 +102,7 @@ erpnext.accounts.SalesInvoiceController = erpnext.accounts.SalesInvoiceControlle
             });
         }
     }
-});
+};
 
 $.extend(cur_frm.cscript, new erpnext.accounts.SalesInvoiceController({ frm: cur_frm }));
 this.frm.cscript.onload = function(frm) {
