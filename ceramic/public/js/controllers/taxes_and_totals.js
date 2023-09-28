@@ -1,6 +1,6 @@
 frappe.provide("erpnext.taxes_and_totals")
-erpnext.taxes_and_totals = erpnext.taxes_and_totals.extend({
-    calculate_taxes: function() {
+erpnext.taxes_and_totals = class TaxesAndTotals extends erpnext.payments {
+    calculate_taxes() {
 		var me = this;
 		this.frm.doc.rounding_adjustment = 0;
 		var actual_tax_dict = {};
@@ -89,8 +89,8 @@ erpnext.taxes_and_totals = erpnext.taxes_and_totals.extend({
 				}
 			});
 		});
-	},
-    get_current_tax_amount: function(item, tax, item_tax_map) {
+	}
+    get_current_tax_amount(item, tax, item_tax_map) {
 		var tax_rate = this._get_tax_rate(tax, item_tax_map);
 		var current_tax_amount = 0.0;
 
@@ -133,5 +133,5 @@ erpnext.taxes_and_totals = erpnext.taxes_and_totals.extend({
 		}
 
 		return current_tax_amount;
-	},
-})
+	}
+}
