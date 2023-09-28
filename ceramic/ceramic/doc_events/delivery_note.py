@@ -95,7 +95,7 @@ def calculate_items_discounted_fields(self):
 				item.discounted_net_amount = flt(item.discounted_amount)
 
 		self.total_si_qty = flt(total_qty)
-		if self.payment_terms_template:
+		if payment_terms_template:
 			self.payment_terms_template = payment_terms_template
 		
 def update_lock_qty(self):
