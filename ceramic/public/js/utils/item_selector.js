@@ -12,7 +12,7 @@ ItemSelector = Class.extend({
 	make_dialog: function(){
 		var me = this;
 		this.data = [];
-
+		frm = cur_frm
 		var fields = 
 		[
 			{
@@ -31,7 +31,7 @@ ItemSelector = Class.extend({
 				fieldname: 'customer',
 				read_only: 1,
 				reqd: 1,
-				default: me.customer,
+				default: frm.doc.customer,
 			},
 			{
 				label: __('Idx'),

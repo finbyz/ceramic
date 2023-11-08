@@ -113,10 +113,12 @@ def update_child_price(tax_paid, tax_paid_from_si, parent_doctype, trans_items, 
 			frappe.throw("Not Permitted to change Item Group")
 
 	parent.db_set("payment_terms_template", payment_terms_template_si)
-	parent.db_set('tax_paid', tax_paid)
-	parent.db_set("tax_paid", tax_paid_from_si)
-	frappe.db.set_value("Sales Order", parent_doctype_name, "tax_paid", tax_paid)
-	frappe.db.set_value("Sales Order", parent_doctype_name, "tax_paid", tax_paid_from_si)
+	if int(tax_paid):
+		parent.db_set('tax_paid', tax_paid)
+		frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid)
+	elif int(tax_paid_from_si):
+		parent.db_set("tax_paid", tax_paid_from_si)
+		frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid_from_si)
 	
 	if comment :
 		comment_doc = frappe.new_doc("Comment")
@@ -259,10 +261,12 @@ def update_child_price_sales_invoice(tax_paid, tax_paid_from_si, parent_doctype,
 		else:
 			frappe.throw("Not Permitted to change Item Group")
 	parent.db_set("payment_terms_template", payment_terms_template_si)
-	parent.db_set('tax_paid', tax_paid)
-	parent.db_set("tax_paid", tax_paid_from_si)
-	frappe.db.set_value("Sales Invoice", parent_doctype_name, "tax_paid", tax_paid)
-	frappe.db.set_value("Sales Invoice", parent_doctype_name, "tax_paid", tax_paid_from_si)
+	if int(tax_paid):
+		parent.db_set('tax_paid', tax_paid)
+		frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid)
+	elif int(tax_paid_from_si):
+		parent.db_set("tax_paid", tax_paid_from_si)
+		frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid_from_si)
 	if comment :
 		comment_doc = frappe.new_doc("Comment")
 		comment_doc.comment_type = "Info"
@@ -381,10 +385,12 @@ def update_child_price_delivery_note(tax_paid, tax_paid_from_si, parent_doctype,
 	for row in parent.items:
 		row.image = None
 	parent.db_set("payment_terms_template", payment_terms_template_si)
-	parent.db_set('tax_paid', tax_paid)
-	parent.db_set("tax_paid", tax_paid_from_si)
-	frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid)
-	frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid_from_si)
+	if int(tax_paid):
+		parent.db_set('tax_paid', tax_paid)
+		frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid)
+	elif int(tax_paid_from_si):
+		parent.db_set("tax_paid", tax_paid_from_si)
+		frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid_from_si)
 	if comment :
 		comment_doc = frappe.new_doc("Comment")
 		comment_doc.comment_type = "Info"
@@ -652,7 +658,7 @@ def update_child_rate(customer, trans_items, parent_doctype, parent_doctype_name
 			LEFT JOIN
 				`tabQuotation Item` as qoi ON qoi.parent = qo.name
 			WHERE
-				qo.status != "Cancelled" AND
+				qo.docstatus = 1 AND
 				qo.party_name = '{customer}' AND
 				qoi.item_group = '{item.get("item_group")}'
 			ORDER BY
@@ -739,7 +745,7 @@ def update_rate_from_si(customer, trans_items, parent_doctype, parent_doctype_na
 			LEFT JOIN
 				`tabSales Invoice Item` as sii ON sii.parent = si.name
 			WHERE
-				si.status != "Cancelled" AND
+				si.docstatus = 1 AND
 				si.customer = '{customer}' AND
 				sii.item_group = '{item.get("item_group")}'
 			ORDER BY

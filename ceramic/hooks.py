@@ -225,7 +225,7 @@ override_doctype_class = {
 # ------------------------------
 #
 override_whitelisted_methods = {
-	"frappe.desk.notifications.get_open_count": "ceramic.api.get_open_count",
+	# "frappe.desk.notifications.get_open_count": "ceramic.api.get_open_count",
 	# "erpnext.regional.india.utils.generate_ewb_json": "ceramic.ceramic.eway_update.generate_ewb_json",
 	# "erpnext.regional.india.utils.download_ewb_json": "ceramic.ceramic.eway_update.download_ewb_json",
 	"erpnext.stock.doctype.batch.batch.get_batch_no": "ceramic.ceramic.override.stock.batch.get_batch_no",
@@ -267,7 +267,7 @@ override_doctype_class = {
 }
 
 override_doctype_dashboards = {
-	"Sales Order": "ceramic.ceramic.dashboard.sales_order.get_data",
+	# "Sales Order": "ceramic.ceramic.dashboard.sales_order.get_data",
 	"Pick List": "ceramic.ceramic.dashboard.pick_list.get_data",
 	"Delivery Note": "ceramic.ceramic.dashboard.delivery_note.get_data",
 	"Sales Invoice": "ceramic.ceramic.dashboard.sales_invoice.get_data",

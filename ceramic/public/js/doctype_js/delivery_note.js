@@ -154,7 +154,7 @@ erpnext.stock.DeliveryNoteController = class DeliveryNoteController extends erpn
 	}
 };
 
-$.extend(cur_frm.cscript, new erpnext.stock.DeliveryNoteController({frm: cur_frm}));
+extend_cscript(cur_frm.cscript, new erpnext.stock.DeliveryNoteController({frm: cur_frm}));
 
 this.frm.cscript.onload = function (frm) {
 	this.frm.set_query("batch_no", "items", function (doc, cdt, cdn) {
@@ -516,11 +516,11 @@ frappe.ui.form.on('Delivery Note', {
 							'payment_terms_template_si': payment_terms_template_si
 						},
 						callback: function () {
-							const tax = dialog.get_value('tax_paid');
+							const tax_paid = dialog.get_value('tax_paid');
 							const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
 							const payment_terms_template_si = dialog.get_value("payment_terms_si")
 							frm.set_value('tax_paid', tax_paid_from_si)
-							frm.set_value("tax_paid", tax)
+							frm.set_value("tax_paid", tax_paid)
 							frm.set_value("payment_terms_template", payment_terms_template_si)
 							frm.reload_doc();
 							// c.refresh();

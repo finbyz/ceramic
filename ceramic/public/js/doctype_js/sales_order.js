@@ -212,7 +212,7 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends erpnex
 
 					// delivery note
 					if (flt(doc.per_delivered, 6) < 100 && ["Sales", "Shopping Cart"].indexOf(doc.order_type) !== -1 && allow_delivery && doc.workflow_state == "Approved") {
-						this.frm.add_custom_button(__('Delivery Note'), () => this.make_delivery_note_based_on_delivery_date(), __('Create'));
+						// this.frm.add_custom_button(__('Delivery Note'), () => this.make_delivery_note_based_on_delivery_date(), __('Create'));
 						this.frm.add_custom_button(__('Work Order'), () => this.make_work_order(), __('Create'));
 					}
 
@@ -308,6 +308,15 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends erpnex
 		}
 
 		this.order_type(doc);
+	}
+
+	order_type() {
+		this.toggle_delivery_date();
+	}
+
+	toggle_delivery_date() {
+		this.frm.fields_dict.items.grid.toggle_reqd("delivery_date",
+			(this.frm.doc.order_type == "Sales" && !this.frm.doc.skip_delivery_note));
 	}
 
 	unpick_all(doc, dt, dn) {
@@ -535,7 +544,7 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends erpnex
 	}
 	// Finbyz Changes End
 }
-$.extend(cur_frm.cscript, new erpnext.selling.SalesOrderController({ frm: cur_frm }));
+extend_cscript(cur_frm.cscript, new erpnext.selling.SalesOrderController({frm: cur_frm}));
 this.frm.cscript.onload = function (frm) {
 	this.frm.set_query("item_code", "items", function (doc) {
 		// if (doc.authority == "Unauthorized"){
@@ -674,6 +683,15 @@ update_item_group_rate:function(frm){
 						label: __('Rate')
 					},
 					{
+						fieldtype: 'Currency',
+						fieldname: "discount_rate",
+						default: 0,
+						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+						in_list_view: 1,
+						columns: 2,
+						label: __('Discounted Rate')
+					},
+					{
 						fieldtype: 'Date',
 						fieldname: "date",
 						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
@@ -691,6 +709,7 @@ update_item_group_rate:function(frm){
 					options: "Payment Terms Template",
 					in_list_view: 1,
 					columns: 2,
+					default: cur_frm.doc.payment_terms_template,
 					label: __('Payment Terms')
 				},
 				{
@@ -785,6 +804,7 @@ update_item_group_rate:function(frm){
 					fieldname: "tax_paid_from_si",
 					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 					in_list_view: 1,
+					default: cur_frm.doc.tax_paid,
 					// columns: 1,
 					label: __('Tax Paid From Sales Invoice')
 				},
@@ -928,8 +948,8 @@ update_item_group_rate:function(frm){
 	lotwise_balance: function(frm){
 		// window.open(window.location.href.split('app')[0] + "app/query-report/Lot-Wise Balance" + "/?" + "company="+ frm.doc.company + "&" + "sales_order=" + frm.doc.name,"_blank")
 		// window.open("app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}"");
-		// window.open(`/app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}`);
-		window.open(`/app/query-report/Lot-Wise Balance/%3Fcompany%3D${frm.doc.company}%26sales_order%3D${frm.doc.name}`);
+		window.open(`/app/query-report/Lot-Wise Balance/?company=${frm.doc.company}&sales_order=${frm.doc.name}`);
+		// window.open(`/app/query-report/Lot-Wise Balance/%3Fcompany%3D${frm.doc.company}%26sales_order%3D${frm.doc.name}`);
 	},
 	onload: function (frm) {
 		frm.trigger('set_filter_queries')
@@ -1349,3 +1369,94 @@ cur_frm.fields_dict.sales_team.grid.get_field("company_").get_query = function(d
         ]
     };
 };
+
+frappe.ui.form.on("Sales Order",{
+	unpick_all(frm) {
+		frappe.call({
+			method: "ceramic.ceramic.doc_events.pick_list.unpick_item",
+			args: {
+				'sales_order': frm.doc.name
+			},
+			callback: function (r) {
+				frappe.msgprint(r.message);
+			}
+		})
+	},
+	refresh: function(frm) {
+		setTimeout(() => {
+			frm.remove_custom_button('Delivery Note', 'Create');
+		}, 10);
+		if (frm.doc.docstatus == 1) {
+			if (frm.doc.status !== 'Closed' && frm.doc.status !== 'On Hold') {
+				frm.add_custom_button(__('Delivery Note '), () => make_delivery_note_based_on_delivery_date(frm), __('Create'));
+			}
+		}
+	}
+});
+
+function make_delivery_note_based_on_delivery_date(frm) {
+	var delivery_dates = [];
+	$.each(frm.doc.items || [], function(i, d) {
+		if (!delivery_dates.includes(d.delivery_date)) {
+			delivery_dates.push(d.delivery_date);
+		}
+	});
+
+	var item_grid = frm.fields_dict["items"].grid;
+	if (!item_grid.get_selected().length && delivery_dates.length > 1) {
+		var dialog = new frappe.ui.Dialog({
+			title: __("Select Items based on Delivery Date"),
+			fields: [{ fieldtype: "HTML", fieldname: "dates_html" }]
+		});
+
+		var html = $(`
+			<div style="border: 1px solid #d1d8dd">
+				<div class="list-item list-item--head">
+					<div class="list-item__content list-item__content--flex-2">
+						${__('Delivery Date')}
+					</div>
+				</div>
+				${delivery_dates.map(date => `
+					<div class="list-item">
+						<div class="list-item__content list-item__content--flex-2">
+							<label>
+								<input type="checkbox" data-date="${date}" checked="checked"/>
+								${frappe.datetime.str_to_user(date)}
+							</label>
+						</div>
+					</div>
+				`).join("")}
+			</div>
+		`);
+
+		var wrapper = dialog.fields_dict.dates_html.$wrapper;
+		wrapper.html(html);
+
+		dialog.set_primary_action(__("Select"), function() {
+			var dates = wrapper.find('input[type=checkbox]:checked')
+				.map((i, el) => $(el).attr('data-date')).toArray();
+
+			if (!dates) return;
+
+			$.each(dates, function(i, d) {
+				$.each(item_grid.grid_rows || [], function(j, row) {
+					if (row.doc.delivery_date == d) {
+						row.doc.__checked = 1;
+					}
+				});
+			});
+			make_delivery_note(frm);
+			dialog.hide();
+		});
+		dialog.show();
+	} else {
+		make_delivery_note(frm);
+	}
+}
+
+function make_delivery_note(frm) {
+	frappe.model.open_mapped_doc({
+		method: "ceramic.ceramic.doc_events.sales_order.make_delivery_note",
+		frm: frm
+	});
+}

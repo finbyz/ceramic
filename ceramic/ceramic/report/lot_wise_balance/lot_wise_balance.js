@@ -215,6 +215,7 @@ function get_picked_item_details(item_code, batch_no, company, from_date, to_dat
 				title: "Lot-Wise Balance Details : " + item_code,
 				wide: true
 			});
+			setTimeout(function () {$(".modal-content").css("width", "129%");}, 250)
 		}
 	})
 }

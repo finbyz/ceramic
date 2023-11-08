@@ -556,7 +556,7 @@ def update_item_series(self):
 
 #from ceramic.ceramic.doc_events.pick_list import unpick_qty_comment
 def delete_pick_list(self):
-	pick_list_list = frappe.get_list("Pick List Item", {'sales_order': self.name,'docstatus':1})
+	pick_list_list = frappe.get_all("Pick List Item", {'sales_order': self.name,'docstatus':1})
 	for item in pick_list_list:
 		pl = frappe.get_doc("Pick List Item", item.name)
 		if not frappe.db.exists("Sales Order Item", pl.sales_order_item):
@@ -865,34 +865,34 @@ def make_delivery_note(source_name, target_doc=None, skip_item_mapping=False):
 			target_item_dict[i.so_detail] += i.qty
 
 		
-		for i in source.items:
-			if target_item_dict.get(i.name):
-				if i.qty > target_item_dict.get(i.name):
-					target.append('items',{
-					'item_code': i.item_code,
-					'qty': i.qty - i.delivered_qty - target_item_dict[i.name],
-					'real_qty': i.qty - i.delivered_real_qty if i.qty != i.real_qty else i.qty - i.delivered_qty - target_item_dict[i.name],
-					'rate': i.rate,
-					'discounted_rate': i.discounted_rate,
-					'against_sales_order': source.name,
-					'so_detail': i.name,
-					'warehouse': i.warehouse,
-					'item_series': i.item_series,
-					'batch_no': ''
-				})
-			else:
-				target.append('items',{
-					'item_code': i.item_code,
-					'qty': i.qty - i.delivered_qty,
-					'real_qty': i.qty - i.delivered_real_qty,
-					'rate': i.rate,
-					'discounted_rate': i.discounted_rate,
-					'against_sales_order': source.name,
-					'so_detail': i.name,
-					'warehouse': i.warehouse,
-					'item_series': i.item_series,
-					'batch_no': ''
-				})
+		# for i in source.items:
+		# 	if target_item_dict.get(i.name):
+		# 		if i.qty > target_item_dict.get(i.name):
+		# 			target.append('items',{
+		# 			'item_code': i.item_code,
+		# 			'qty': i.qty - i.delivered_qty - target_item_dict[i.name],
+		# 			'real_qty': i.qty - i.delivered_real_qty if i.qty != i.real_qty else i.qty - i.delivered_qty - target_item_dict[i.name],
+		# 			'rate': i.rate,
+		# 			'discounted_rate': i.discounted_rate,
+		# 			'against_sales_order': source.name,
+		# 			'so_detail': i.name,
+		# 			'warehouse': i.warehouse,
+		# 			'item_series': i.item_series,
+		# 			'batch_no': ''
+		# 		})
+		# 	else:
+		# 		target.append('items',{
+		# 			'item_code': i.item_code,
+		# 			'qty': i.qty - i.delivered_qty,
+		# 			'real_qty': i.qty - i.delivered_real_qty,
+		# 			'rate': i.rate,
+		# 			'discounted_rate': i.discounted_rate,
+		# 			'against_sales_order': source.name,
+		# 			'so_detail': i.name,
+		# 			'warehouse': i.warehouse,
+		# 			'item_series': i.item_series,
+		# 			'batch_no': ''
+		# 		})
 	mapper = {
 		"Sales Order": {
 			"doctype": "Delivery Note",

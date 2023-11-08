@@ -91,7 +91,12 @@ def execute(filters=None):
 					# # frappe.throw(str(detail_button))
 					if qty_dict.opening_qty or qty_dict.in_qty or qty_dict.out_qty or qty_dict.bal_qty:
 						if filters.get('sales_order'):
-							so_picked_qty = frappe.db.get_value("Pick List Item", {'sales_order': filters.sales_order, 'item_code': item, 'batch_no': batch}, 'sum(qty - delivered_qty - wastage_qty)') or 0.0
+							# so_picked_qty = frappe.db.get_value("Pick List Item", {'sales_order': filters.sales_order, 'item_code': item, 'batch_no': batch}, 'sum(qty - delivered_qty - wastage_qty)') or 0.0
+							so_picked_qty = frappe.db.sql("""
+								SELECT SUM(qty - delivered_qty - wastage_qty) 
+								FROM `tabPick List Item` 
+								WHERE sales_order = %s AND item_code = %s AND batch_no = %s
+							""", (filters.sales_order, item, batch))[0][0] or 0.0
 						else:
 							so_picked_qty = 0.0
 						data.append({

@@ -182,11 +182,11 @@ frappe.ui.form.on('Sales Invoice', {
         frm.set_df_property("company", "read_only", (!frm.doc.__islocal || frm.doc.amended_from) ? 1 : 0);
 
         // user roles
-        if (frappe.user_roles.includes('Company Admin')) {
+        // if (frappe.user_roles.includes('Company Admin')) {
             cur_frm.set_df_property("primary_customer", "allow_on_submit", 1);
-        } else {
-            cur_frm.set_df_property("primary_customer", "allow_on_submit", 0);
-        }
+        // } else {
+        //     cur_frm.set_df_property("primary_customer", "allow_on_submit", 0);
+        // }
         if (!frm.doc.cost_center) {
             frappe.db.get_value("Company", frm.doc.company, 'cost_center', function(r) {
                 frm.set_value('cost_center', r.cost_center)
