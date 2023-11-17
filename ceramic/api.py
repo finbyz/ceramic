@@ -910,11 +910,11 @@ def remove_prepared_report():
 
 def delete_old_data_sync_logs():
 	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
-		thirty_days_ago = add_days(now_datetime(), -30).date()
+		seven_days_ago = add_days(now_datetime(), -7).date()
 
 		old_data_sync_logs = frappe.get_all(
 				"Data Sync logs",
-				filters={"creation": ("<=", thirty_days_ago)},
+				filters={"creation": ("<=", seven_days_ago)},
 				fields=["name"]
 			)
 
