@@ -291,6 +291,7 @@ def on_submit(self,method):
 	link_dn_to_si_ref(self)
 	check_payment_terms(self)
 	company_authorization(self)
+	validate_customer(self)
 	wastage_stock_entry(self)
 	validate_customer(self)
 	for item in self.items:
