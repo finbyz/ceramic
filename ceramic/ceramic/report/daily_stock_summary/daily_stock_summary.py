@@ -44,8 +44,8 @@ def get_data(filters):
 	for idx,row in enumerate(data):
 		if idx != 0:
 			row['opening'] = flt(str(data[idx-1].get('closing')))
-		row['total_inward'] = flt(str(row.get('opening'))) + flt(row.get('production')) + flt(row.get('purchase'))
-		row['closing'] = flt(str(row.get('total_inward'))) - flt(flt(str(row.get('outward'))) + flt(str(row.get('domestic'))) + flt(str(row.get('export'))))
+		row['total_inward'] = flt(str(row.get('opening'))) + flt(row.get('production')) + flt(row.get('inward'))
+		row['closing'] = flt(str(row.get('total_inward'))) - flt(flt(str(row.get('domestic'))) + flt(str(row.get('export'))))
 	
 		if filters.get('item_code'):
 			row['stock_entry'] = """<button style='margin-left:5px;border:none;color: #fff; background-color: #5e64ff; padding: 3px 5px;border-radius: 5px;'
