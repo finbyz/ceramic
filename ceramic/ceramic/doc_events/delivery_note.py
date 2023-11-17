@@ -76,14 +76,18 @@ def validate_si_ref(self):
 		if customer != self.billing_customer:
 			frappe.throw("Please Select Correct Invoice, Wrong Customer Selected as Per Billing Customer.")
 
-		if primary_customer != self.customer:
-			frappe.throw("Please Select Correct Invoice, Wrong Primary Customer Selected.")
-
 		if docstatus != 1:
 			frappe.throw("Please Select Correct Invoice, Selected Document is in Draft State.")
 
 		if company != frappe.db.get_value("Company", self.company, "alternate_company"):
 			frappe.throw("Please Select Correct Invoice, Wrong Company.")
+
+def validate_customer(self):
+	if self.si_ref:
+		si_ref, customer, primary_customer, docstatus, company = frappe.db.get_value("Sales Invoice",self.si_ref,["si_ref","customer","primary_customer","docstatus","company"])
+
+		if primary_customer != self.customer:
+			frappe.throw("Please Select Correct Invoice, Wrong Primary Customer Selected.")
 
 def calculate_items_discounted_fields(self):
 	if self.si_ref:
@@ -287,6 +291,7 @@ def on_submit(self,method):
 	link_dn_to_si_ref(self)
 	check_payment_terms(self)
 	company_authorization(self)
+	validate_customer(self)
 	wastage_stock_entry(self)
 	for item in self.items:
 		if item.against_sales_order:
