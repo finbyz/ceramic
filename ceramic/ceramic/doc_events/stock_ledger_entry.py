@@ -1,6 +1,7 @@
 #stock_ledger_entry
 
 import frappe
+from frappe import _
 
 def validate_item(self):
 	item_det = frappe.db.sql(
