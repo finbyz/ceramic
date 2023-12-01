@@ -86,6 +86,8 @@ frappe.ui.Page = Class.extend({
 					</div>\
 				</div>');
 		} else {
+			var id_name = this.wrapper[0].id;
+			if(id_name == 'page-Workspaces'){
 				this.add_view("main", `
 					<div class="row layout-main">
 						<div class="icon-side-section" ></div>
@@ -96,7 +98,18 @@ frappe.ui.Page = Class.extend({
 						</div>
 					</div>
 				`);
-		
+			}else{
+				this.add_view("main", `
+					<div class="row layout-main ">
+						<div class="icon-side-section d__none" ></div>
+						<div class="col-lg-2 layout-side-section"$ style="display:block ;"></div>
+						<div class="col layout-main-section-wrapper testing">
+							<div class="layout-main-section"></div>
+							<div class="layout-footer hide"></div>
+						</div>
+					</div>
+				`);
+			}
 		}
 
 		this.setup_page();
@@ -408,6 +421,9 @@ frappe.ui.Page = Class.extend({
 			parent.parent().removeClass("hide");
 		}
 
+		let $link = this.is_in_group_button_dropdown(parent, 'li > a.grey-link', label);
+		if ($link) return $link;
+
 		let $li;
 		let $icon = ``;
 
@@ -439,9 +455,8 @@ frappe.ui.Page = Class.extend({
 				</li>
 			`);
 		}
-		var $link = $li.find("a").on("click", click);
 
-		if (this.is_in_group_button_dropdown(parent, 'li > a.grey-link', label)) return;
+		$link = $li.find("a").on("click", click);
 
 		if (standard) {
 			$li.appendTo(parent);
@@ -507,7 +522,7 @@ frappe.ui.Page = Class.extend({
 				let item = $(this).html();
 				return $(item).attr('data-label') === label;
 			});
-		return result.length > 0;
+		return result.length > 0 && result;
 	},
 
 	clear_btn_group: function(parent) {
@@ -614,6 +629,23 @@ frappe.ui.Page = Class.extend({
 		}
 	},
 
+	change_inner_button_type: function(label, group, type) {
+		let btn;
+
+		if (group) {
+			var $group = this.get_inner_group_button(__(group));
+			if ($group.length) {
+				btn = $group.find(`.dropdown-item[data-label="${encodeURIComponent(label)}"]`);
+			}
+		} else {
+			btn = this.inner_toolbar.find(`button[data-label="${encodeURIComponent(label)}"]`);
+		}
+
+		if (btn) {
+			btn.removeClass().addClass(`btn btn-${type} ellipsis`);
+		}
+	},
+
 	add_inner_message: function(message) {
 		let $message = $(`<span class='inner-page-message text-muted small'>${message}</div>`);
 		this.inner_toolbar.find('.inner-page-message').remove();
@@ -693,6 +725,10 @@ frappe.ui.Page = Class.extend({
 				${opts.icon ? frappe.utils.icon(opts.icon): ''}
 				${label}
 		</button>`);
+		// Add actions as menu item in Mobile View (similar to "add_custom_button" in forms.js)
+		let menu_item = this.add_menu_item(label, click, false);
+		menu_item.parent().addClass("hidden-xl");
+
 		button.appendTo(this.custom_actions);
 		button.on('click', click);
 		this.custom_actions.removeClass('hide');
@@ -821,9 +857,10 @@ frappe.ui.Page = Class.extend({
 	},
 	get_form_values: function() {
 		var values = {};
-		this.page_form.fields_dict.forEach(function(field, key) {
-			values[key] = field.get_value();
-		});
+		for (let fieldname in this.fields_dict) {
+			let field = this.fields_dict[fieldname];
+			values[fieldname] = field.get_value();
+		}
 		return values;
 	},
 	add_view: function(name, html) {

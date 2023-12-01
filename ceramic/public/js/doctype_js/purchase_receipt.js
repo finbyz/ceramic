@@ -100,7 +100,7 @@ erpnext.stock.PurchaseReceiptController = class PurchaseReceiptController extend
 	}
 }
 
-$.extend(cur_frm.cscript, new erpnext.stock.PurchaseReceiptController({ frm: cur_frm }));
+extend_cscript(cur_frm.cscript, new erpnext.stock.PurchaseReceiptController({frm: cur_frm}));
 
 this.frm.cscript.onload = function (frm) {
 	this.frm.set_query("item_code", "items", function (doc) {

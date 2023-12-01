@@ -246,7 +246,8 @@ def create_payment_entry(self):
                     "bank_account_no",
                     "remarks",
                     "authority",
-                    "pe_ref"
+                    "pe_ref",
+                    "series_value"
                 },
             },
             "Payment Entry Reference": {
@@ -275,7 +276,7 @@ def create_payment_entry(self):
     if authority == "Authorized":
         pe = get_payment_entry(self.name)
         pe.naming_series = 'A' + str(self.company_series) + pe.naming_series
-        pe.series_value = self.series_value
+        # pe.series_value = self.series_value
         pe.save(ignore_permissions= True)
         self.db_set('pe_ref', pe.name)
         pe.submit()

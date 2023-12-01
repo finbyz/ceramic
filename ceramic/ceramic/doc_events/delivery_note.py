@@ -76,7 +76,7 @@ def validate_si_ref(self):
 		if customer != self.billing_customer:
 			frappe.throw("Please Select Correct Invoice, Wrong Customer Selected as Per Billing Customer.")
 
-		if primary_customer != self.customer:
+		if primary_customer != self.customer and not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
 			frappe.throw("Please Select Correct Invoice, Wrong Primary Customer Selected.")
 
 		if docstatus != 1:
@@ -285,7 +285,7 @@ def update_status_pick_list(self):
 def on_submit(self,method):
 	# validate_addresses(self)
 	link_dn_to_si_ref(self)
-	check_payment_terms(self)
+	# check_payment_terms(self)
 	company_authorization(self)
 	wastage_stock_entry(self)
 	for item in self.items:
