@@ -105,9 +105,6 @@ erpnext.stock.DeliveryNoteController = class DeliveryNoteController extends erpn
 					__("Status"))
 			}
 		}
-		close_delivery_note(doc){
-			this.update_status("Closed")
-		}
 
 		if(doc.docstatus==1 && !doc.is_return && doc.status!="Closed" && flt(doc.per_billed) < 100) {
 			// show Make Invoice button only if Delivery Note is not created from Sales Invoice
@@ -147,6 +144,9 @@ erpnext.stock.DeliveryNoteController = class DeliveryNoteController extends erpn
 			method: "ceramic.ceramic.doc_events.delivery_note.create_invoice",
 			frm: this.frm
 		});
+	}
+	close_delivery_note(doc){
+		this.update_status("Closed")
 	}
 	// Finbyz Changes to override for Make Sales Invoice Test
 	make_sales_invoice_test() {
