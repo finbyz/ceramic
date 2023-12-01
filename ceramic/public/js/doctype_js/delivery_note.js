@@ -148,6 +148,21 @@ erpnext.stock.DeliveryNoteController = class DeliveryNoteController extends erpn
 	close_delivery_note(doc){
 		this.update_status("Closed")
 	}
+	update_status(status) {
+		var me = this;
+		frappe.ui.form.is_saving = true;
+		frappe.call({
+			method:"erpnext.stock.doctype.delivery_note.delivery_note.update_delivery_note_status",
+			args: {docname: me.frm.doc.name, status: status},
+			callback: function(r){
+				if(!r.exc)
+					me.frm.reload_doc();
+			},
+			always: function(){
+				frappe.ui.form.is_saving = false;
+			}
+		})
+	}
 	// Finbyz Changes to override for Make Sales Invoice Test
 	make_sales_invoice_test() {
 		frappe.model.open_mapped_doc({
