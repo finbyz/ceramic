@@ -180,6 +180,9 @@ def update_sales_order(self, method):
 				picked_qty = so_picked_qty + item.qty + so_delivered_without_pick
 				
 				if picked_qty > so_qty:
+					if frappe.session.user == "Administrator":
+						frappe.throw(str(so_picked_qty) + " - " + " - " + str(so_delivered_without_pick) + str(item.qty) + " - " + str(so_qty) + " - " + str(picked_qty))
+						# frappe.throw(str(picked_qty) + " - " + str(so_qty) + " - " + str(t_qty))
 					frappe.throw("Can not pick item {} in row {} more than {}".format(item.item_code, item.idx, item.qty - item.picked_qty))
 
 				frappe.db.set_value("Sales Order Item", item.sales_order_item, 'picked_qty', picked_qty)
@@ -492,6 +495,7 @@ def unpick_item(sales_order, sales_order_item = None, pick_list = None, pick_lis
 	# 	frappe.throw(_("Unpick qty cannot be negative"))
 	user = frappe.get_doc("User",frappe.session.user)
 	role_list = [r.role for r in user.roles]
+	
 
 	if frappe.db.get_value("Sales Order",sales_order,'lock_picked_qty'):
 		dispatch_person_user = frappe.db.get_value("Sales Person",frappe.db.get_value("Sales Order",sales_order,'dispatch_person'),'user')
@@ -515,6 +519,7 @@ def unpick_item(sales_order, sales_order_item = None, pick_list = None, pick_lis
 			# frappe.db.set_value("Sales Order Item", doc.sales_order_item, 'picked_qty', (flt(picked_qty)- flt(diff_qty)))
 		
 			if not doc.delivered_qty and not doc.wastage_qty:
+				# doc.flags.ignore_permissions = True
 				doc.cancel()
 				doc.delete()
 			

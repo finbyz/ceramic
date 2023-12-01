@@ -234,6 +234,7 @@ cur_frm.fields_dict.items.grid.get_field("item_series").get_query = function (do
 }
 frappe.ui.form.on('Delivery Note', {
 	onload: function (frm) {
+		frm.ignore_doctypes_on_cancel_all = ["Sales Invoice"];
 		if (frm.doc__islocal) {
 			frappe.db.get_value("Company", frm.doc.company, 'alternate_company', function (r) {
 				frm.set_value('invoice_company', r.alternate_company)

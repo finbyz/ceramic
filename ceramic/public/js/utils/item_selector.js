@@ -31,7 +31,7 @@ ItemSelector = Class.extend({
 				fieldname: 'customer',
 				read_only: 1,
 				reqd: 1,
-				default: frm.doc.customer,
+				default: me.customer,
 			},
 			{
 				label: __('Idx'),
