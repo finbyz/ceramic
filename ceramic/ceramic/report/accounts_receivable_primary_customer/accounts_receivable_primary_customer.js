@@ -236,7 +236,7 @@ function view_receivable_report(primary_customer, company) {
 	// 	"company": company, "primary_customer": primary_customer
 	// });
 	// window.open(window.location.href.split('app')[0] + "app/query-report/Party Ledger Ceramic" + "/?" + "company="+company + "&" + "primary_customer=" + primary_customer,"_blank")
-	window.open(window.location.href.split('app')[0] + "app/query-report/Party Ledger Ceramic" + "/%3F" + "company%3D"+company + "%26" + "primary_customer%3D" + primary_customer,"_blank")
+	window.open(window.location.href.split('app')[0] + "app/query-report/Party Ledger Ceramic" + "/?" + "company="+company + "&" + "primary_customer=" + primary_customer,"_blank")
 	//console.log(url)
 	//window.open("#query-report/Party Ledger Ceramic","_blank");
 }

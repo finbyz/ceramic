@@ -69,16 +69,16 @@ class AccountsReceivablePrimaryCustomer(ReceivablePayableReport):
 			})
 
 			row.view_receivable = f"""<button style='margin-left:5px;border:none;color: #fff; background-color: #5e64ff; padding: 3px 5px;border-radius: 5px;'
-			target="_blank" primary-customer='{row.primary_customer}' company='{filter_company}' 
-			onClick=view_receivable_report(this.getAttribute('primary-customer'),this.getAttribute('company'))>View Receivable</button>"""
+			target="_blank" primary_customer='{row.primary_customer}' company='{filter_company}' 
+			onClick=view_receivable_report(this.getAttribute('primary_customer'),this.getAttribute('company'))>View Receivable</button>"""
 
 			row.add_remark = f"""<button style='margin-left:5px;border:none;color: #fff; background-color: #5e64ff; padding: 3px 5px;border-radius: 5px;'
-			type='button' primary-customer='{row.primary_customer}'
-			onClick=new_remark(this.getAttribute('primary-customer'))>Add Remark</button>"""
+			type='button' primary_customer='{row.primary_customer}'
+			onClick=new_remark(this.getAttribute('primary_customer'))>Add Remark</button>"""
 
 			row.view_remark = f"""<button style='margin-left:5px;border:none;color: #fff; background-color: #5e64ff; padding: 3px 5px;border-radius: 5px;'
-			type='button' primary-customer='{row.primary_customer}'
-			onClick=view_remark(this.getAttribute('primary-customer'))>View Remark</button>"""
+			type='button' primary_customer='{row.primary_customer}'
+			onClick=view_remark(this.getAttribute('primary_customer'))>View Remark</button>"""
 
 			row.view_details = f"""<button style='margin-left:5px;border:none;color: #fff; background-color: #5e64ff; padding: 3px 5px;border-radius: 5px;' 
 			type='button' filters='{filters}'
