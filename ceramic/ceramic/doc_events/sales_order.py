@@ -321,7 +321,6 @@ def create_main_sales_order(self):
 		
 		so = get_sales_order_entry(self.name)
 		so.naming_series = self.naming_series
-		# so.series_value = self.series_value
 		so.flags.ignore_permissions = True
 		so.so_ref = self.name
 		so.delivery_date = self.delivery_date

@@ -93,10 +93,12 @@ def execute(filters=None):
 						if filters.get('sales_order'):
 							# so_picked_qty = frappe.db.get_value("Pick List Item", {'sales_order': filters.sales_order, 'item_code': item, 'batch_no': batch}, 'sum(qty - delivered_qty - wastage_qty)') or 0.0
 							so_picked_qty = frappe.db.sql("""
-								SELECT SUM(qty - delivered_qty - wastage_qty) 
-								FROM `tabPick List Item` 
-								WHERE sales_order = %s AND item_code = %s AND batch_no = %s
-							""", (filters.sales_order, item, batch))[0][0] or 0.0
+								SELECT SUM(pli.qty - pli.delivered_qty - pli.wastage_qty) 
+								FROM `tabPick List Item` as pli
+								LEFT JOIN `tabPick List` as pl on pli.parent = pl.name
+								WHERE pli.sales_order = %s AND pli.item_code = %s AND pli.batch_no = %s AND pl.docstatus = 1
+							""", (filters.sales_order, item, batch))[0][0] or 0.0								
+
 						else:
 							so_picked_qty = 0.0
 						data.append({
@@ -119,7 +121,7 @@ def execute(filters=None):
 							'tile_quality': qty_dict.tile_quality,
 							'item_design': qty_dict.item_design,
 							'image': qty_dict.image,
-						    	'posting_date': qty_dict.posting_date,
+						    'posting_date': qty_dict.posting_date,
 							'so_picked_qty': so_picked_qty
 						})
 	
