@@ -314,7 +314,7 @@ ItemSelector = Class.extend({
 						'fieldname': 'available_qty',
 						'read_only': 1,
 						'in_list_view': 1,
-						'columns': 1,
+						'columns': 2,
 					},
 					{
 						'label': 'Actual Qty',
