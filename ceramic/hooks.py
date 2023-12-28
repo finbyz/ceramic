@@ -329,7 +329,7 @@ doc_events = {
 			#"ceramic.api.naming_series_validate"
 		],
 		"validate": [
-			"ceramic.controllers.item_validation.validate_item_authority", 
+			# "ceramic.controllers.item_validation.validate_item_authority", 
 			"ceramic.ceramic.doc_events.sales_order.validate"
 		],
 		"on_submit": "ceramic.ceramic.doc_events.sales_order.on_submit",
@@ -355,7 +355,7 @@ doc_events = {
 		"before_validate": [
 			"ceramic.ceramic.doc_events.delivery_note.before_validate", 
 			"ceramic.api.naming_series_validate",
-			"ceramic.controllers.item_validation.validate_item_authority"
+			# "ceramic.controllers.item_validation.validate_item_authority"
 		],
 		"validate": [
 			"ceramic.ceramic.doc_events.delivery_note.validate"
@@ -374,7 +374,7 @@ doc_events = {
 		],
 		"validate": [
 			"ceramic.ceramic.doc_events.sales_invoice.validate",
-			"ceramic.controllers.item_validation.validate_item_authority",
+			# "ceramic.controllers.item_validation.validate_item_authority",
 		],
 		"on_submit": "ceramic.ceramic.doc_events.sales_invoice.on_submit",
 		"before_update_after_submit": "ceramic.ceramic.doc_events.sales_invoice.before_update_after_submit",
@@ -448,7 +448,7 @@ doc_events = {
 		'before_save': "ceramic.ceramic.doc_events.stock_entry.before_save",
 		'validate': [
 			"ceramic.ceramic.doc_events.stock_entry.validate",
-			"ceramic.controllers.item_validation.validate_item_authority"
+			# "ceramic.controllers.item_validation.validate_item_authority"
 		],
 	},
 	"Fiscal Year": {
