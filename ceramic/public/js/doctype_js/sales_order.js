@@ -1401,7 +1401,7 @@ frappe.ui.form.on("Sales Order",{
 		setTimeout(() => {
 			frm.remove_custom_button('Delivery Note', 'Create');
 		}, 10);
-		if (frm.doc.docstatus == 1) {
+		if (frm.doc.workflow_state == "Approved") {
 			if (frm.doc.status !== 'Closed' && frm.doc.status !== 'On Hold') {
 				frm.add_custom_button(__('Delivery Note '), () => make_delivery_note_based_on_delivery_date(frm), __('Create'));
 			}

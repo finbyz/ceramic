@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 
+# this finction is commented in hooks as per talked with Mr Deep Patel.
 @frappe.whitelist()
 def validate_item_authority(self,method):
     throw_validation,ignore_flag_for_dn = False,False
