@@ -440,8 +440,10 @@ frappe.ui.form.on('Sales Invoice', {
 							const payment_terms_template_si = dialog.get_value("payment_terms_si")
 							frm.set_value('tax_paid', tax_paid_from_si)
 							frm.set_value("tax_paid", tax)
-							frm.set_value("payment_terms_template", payment_terms_template_si)
-							frm.reload_doc();
+                            if(payment_terms_template_si){
+							    frm.set_value("payment_terms_template", payment_terms_template_si)
+                            }
+                                frm.reload_doc();
 							// c.refresh();
 						}
 					});

@@ -112,7 +112,7 @@ def update_child_price(tax_paid, tax_paid_from_si, parent_doctype, trans_items, 
 		else:
 			frappe.throw("Not Permitted to change Item Group")
 
-	parent.db_set("payment_terms_template", payment_terms_template_si)
+	# parent.db_set("payment_terms_template", payment_terms_template_si)
 	if int(tax_paid):
 		parent.db_set('tax_paid', tax_paid)
 		frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid)
@@ -260,7 +260,7 @@ def update_child_price_sales_invoice(tax_paid, tax_paid_from_si, parent_doctype,
 			child_doc.save()
 		else:
 			frappe.throw("Not Permitted to change Item Group")
-	parent.db_set("payment_terms_template", payment_terms_template_si)
+	# parent.db_set("payment_terms_template", payment_terms_template_si)
 	if int(tax_paid):
 		parent.db_set('tax_paid', tax_paid)
 		frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid)
@@ -384,7 +384,7 @@ def update_child_price_delivery_note(tax_paid, tax_paid_from_si, parent_doctype,
 			frappe.throw("Not Permitted to change Item Group")
 	for row in parent.items:
 		row.image = None
-	parent.db_set("payment_terms_template", payment_terms_template_si)
+	# parent.db_set("payment_terms_template", payment_terms_template_si)
 	if int(tax_paid):
 		parent.db_set('tax_paid', tax_paid)
 		frappe.db.set_value("Delivery Note", parent_doctype_name, "tax_paid", tax_paid)

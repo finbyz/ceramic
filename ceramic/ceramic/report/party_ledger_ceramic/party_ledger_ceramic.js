@@ -3,12 +3,12 @@
 
 var d = new Date();
 var dt = new Date(d.getFullYear(),d.getMonth(),1);
-function getUrlParameter(name) {
-    name = name.replace(/[\[]/, '\\[').replace(/[\]]/, '\\]');
-    var regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
-    var results = regex.exec(location.search);
-    return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
-};
+// function getUrlParameter(name) {
+//     name = name.replace(/[\[]/, '\\[').replace(/[\]]/, '\\]');
+//     var regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
+//     var results = regex.exec(location.search);
+//     return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
+// };
 
 frappe.query_reports["Party Ledger Ceramic"] = {
 	"filters": [
@@ -121,20 +121,20 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 		},	
 	],
 	onload: function(report){
-		var party_type = getUrlParameter("party_type");
-		var primary_customer = getUrlParameter("primary_customer");
-		console.log(party_type)
-		if(party_type){
-			setTimeout(()=>{
-				frappe.query_report.set_filter_value('party_type', party_type);
-			},300)
-		}
-		if(primary_customer){
+		// var party_type = getUrlParameter("party_type");
+		// var primary_customer = getUrlParameter("primary_customer");
+		// console.log(party_type)
+		// if(party_type){
+		// 	setTimeout(()=>{
+		// 		frappe.query_report.set_filter_value('party_type', party_type);
+		// 	},300)
+		// }
+		// if(primary_customer){
 			
-			setTimeout(()=>{
-				frappe.query_report.set_filter_value('party', primary_customer);
-			},300)
-		}
+		// 	setTimeout(()=>{
+		// 		frappe.query_report.set_filter_value('party', primary_customer);
+		// 	},300)
+		// }
 		if (frappe.query_report.get_filter_value('party_type') == 'Customer'){
 			frappe.query_report.get_filter('primary_customer').toggle(true)
 			frappe.query_report.get_filter('party').toggle(false)
