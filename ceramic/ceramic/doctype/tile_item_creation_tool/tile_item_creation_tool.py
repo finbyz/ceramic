@@ -185,7 +185,12 @@ class TileItemCreationTool(Document):
 				tile.db_set('item_code', item.item_code)
 				tile.db_set('item_name', item.item_name)
 			# item.tile_quality = tile.tile_quality
-
+				if not self.is_item_series and self.maintain_stock == True:
+					if not item.has_batch_no:
+						item.has_batch_no = True
+						item.create_new_batch = True
+					item.batch_number_series = "BTH-.YY.MM.DD.-.###"
+				
 				if self.item_defaults:
 					for i in self.item_defaults:
 						item.append('item_defaults', {
