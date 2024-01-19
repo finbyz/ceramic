@@ -338,7 +338,8 @@ def get_conditional_balance(filters, res):
 	def add_data(i,bill_debit,total_debit,bill_credit,total_credit,is_customer):
 		if is_customer:
 			billed = max(0, i['billed_balance'] - bill_credit)
-			total =  max(0, billed, i['total_balance'] - total_credit)
+			total =  max(0, i['total_balance'] - total_credit)
+			#total =  max(0, billed, i['total_balance'] - total_credit)
 			cash = max(0, total-billed)
 		else : 
 			billed = min(0, i['billed_balance'] + bill_debit)
