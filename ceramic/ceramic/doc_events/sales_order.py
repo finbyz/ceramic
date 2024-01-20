@@ -16,6 +16,7 @@ def before_submit(self, method):
 	validate_taxes_and_charges(self)
 
 def before_validate(self, method):
+	set_dispatch_person_mobile(self)
 	ignore_permission(self)
 	setting_real_qty(self)
 	# update_transaction_status(self)
@@ -1125,3 +1126,8 @@ def validate_taxes_and_charges(self):
 	for row in self.taxes:
 		if "gst" in row.account_head.lower() and row.included_in_print_rate != self.tax_paid:
 			frappe.throw("Please Correct Sales Taxes and Charges Templete first.")
+
+def set_dispatch_person_mobile(self):
+	dispatch_person = frappe.db.get_value("Sales Person", self.dispatch_person, "user")
+	self.dispatch_person_mobile_no = frappe.db.get_value("User", dispatch_person, "mobile_no")
+	self.alternate_company = frappe.db.get_value("Company", self.company, "alternate_company")
