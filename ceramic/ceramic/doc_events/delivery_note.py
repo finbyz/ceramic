@@ -912,24 +912,24 @@ def link_dn_to_si_ref(self):
 	if self.si_ref:
 		frappe.db.set_value("Sales Invoice", self.si_ref, "delivery_note", self.name)
 
-def validate_mobile_numbers(self, method):
-	if self.contact_mobile and not self.verify_mobile_no:
-		frappe.throw("Whatsapp Mobile No is Mandatory to match with Mobile No")
+# def validate_mobile_numbers(self, method):
+# 	if self.contact_mobile and not self.verify_mobile_no:
+# 		frappe.throw("Whatsapp Mobile No is Mandatory to match with Mobile No")
 	
-	if not self.contact_mobile and not self.verify_mobile_no:
-		frappe.throw("Mobile No and Whatsapp Mobile No is Mandatory.")
-	# Check if both fields have values
-	if self.contact_mobile and self.verify_mobile_no:
-		# Normalize mobile numbers by removing non-numeric characters
-		normalized_mobile_no = ''.join(filter(str.isdigit, self.contact_mobile))
-		normalized_verify_mobile_no = ''.join(filter(str.isdigit, self.verify_mobile_no))
+# 	if not self.contact_mobile and not self.verify_mobile_no:
+# 		frappe.throw("Mobile No and Whatsapp Mobile No is Mandatory.")
+# 	# Check if both fields have values
+# 	if self.contact_mobile and self.verify_mobile_no:
+# 		# Normalize mobile numbers by removing non-numeric characters
+# 		normalized_mobile_no = ''.join(filter(str.isdigit, self.contact_mobile))
+# 		normalized_verify_mobile_no = ''.join(filter(str.isdigit, self.verify_mobile_no))
 
-		# Check if the normalized values match
-		if normalized_mobile_no != normalized_verify_mobile_no:
-			if not self.submit_dn_without_matching_mobile_no:
-				frappe.throw(_("Mobile numbers do not match. Please ensure they are the same."), title="Validation Error")
-			else:
-				frappe.msgprint(_("Mobile numbers do not match. You have Submitted this Document without Matching Mobile Nos."))
+# 		# Check if the normalized values match
+# 		if normalized_mobile_no != normalized_verify_mobile_no:
+# 			if not self.submit_dn_without_matching_mobile_no:
+# 				frappe.throw(_("Mobile numbers do not match. Please ensure they are the same."), title="Validation Error")
+# 			else:
+# 				frappe.msgprint(_("Mobile numbers do not match. You have Submitted this Document without Matching Mobile Nos."))
 		
 def validate_quantity(self, method):
 	if self.total_qty and self.total_si_qty:
@@ -940,23 +940,26 @@ def validate_quantity(self, method):
 				frappe.msgprint(_("Total Qty and Total SI Qty not matched. You have Submitted this Document without Matching Total Qty."))
 
 
-# def normalize_mobile_number(mobile):
-#     # Remove non-numeric characters and leading zeros
-#     return ''.join(filter(str.isdigit, mobile.lstrip('0')))
+def normalize_mobile_number(mobile):
+	# Remove non-numeric characters and leading zeros
+	return ''.join(filter(str.isdigit, mobile.lstrip('0')))
 
-# def validate_mobile_numbers(self, method):
-#     # Check if both fields have values
-#     if self.contact_mobile and self.verify_mobile_no:
-#         # Normalize mobile numbers
-#         normalized_mobile_no = normalize_mobile_number(self.contact_mobile)
-#         normalized_verify_mobile_no = normalize_mobile_number(self.verify_mobile_no)
+def validate_mobile_numbers(self, method):
+	# Check if both fields have values
+	if self.contact_mobile and self.verify_mobile_no:
+		# Normalize mobile numbers
+		normalized_mobile_no = normalize_mobile_number(self.contact_mobile)
+		normalized_verify_mobile_no = normalize_mobile_number(self.verify_mobile_no)
 
-#         # Check if the last 10 digits match
-#         last_10_digits_mobile_no = normalized_mobile_no[-10:]
-#         last_10_digits_verify_mobile_no = normalized_verify_mobile_no[-10:]
+		# Check if the last 10 digits match
+		last_10_digits_mobile_no = normalized_mobile_no[-10:]
+		last_10_digits_verify_mobile_no = normalized_verify_mobile_no[-10:]
 
-#         # Check if the last 10 digits match or if the numbers are exactly the same
-#         if last_10_digits_mobile_no != last_10_digits_verify_mobile_no and \
-#                 not (normalized_mobile_no.startswith('0') and
-#                      normalized_verify_mobile_no == normalized_mobile_no[1:]):
-#             frappe.throw(_("Last 10 digits of mobile numbers do not match. Please ensure they are the same."), title="Validation Error")
+		# Check if the last 10 digits match or if the numbers are exactly the same
+		if last_10_digits_mobile_no != last_10_digits_verify_mobile_no and \
+				not (normalized_mobile_no.startswith('0') and
+					 normalized_verify_mobile_no == normalized_mobile_no[1:]):
+			if not self.submit_dn_without_matching_mobile_no:
+				frappe.throw(_("Last 10 digits of mobile numbers do not match. Please ensure they are the same."), title="Validation Error")	
+			else:
+				frappe.msgprint(_("Mobile numbers do not match. You have Submitted this Document without Matching Mobile Nos."))
