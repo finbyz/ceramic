@@ -945,21 +945,22 @@ def normalize_mobile_number(mobile):
 	return ''.join(filter(str.isdigit, mobile.lstrip('0')))
 
 def validate_mobile_numbers(self, method):
+	if not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
 	# Check if both fields have values
-	if self.contact_mobile and self.verify_mobile_no:
-		# Normalize mobile numbers
-		normalized_mobile_no = normalize_mobile_number(self.contact_mobile)
-		normalized_verify_mobile_no = normalize_mobile_number(self.verify_mobile_no)
+		if self.contact_mobile and self.verify_mobile_no:
+			# Normalize mobile numbers
+			normalized_mobile_no = normalize_mobile_number(self.contact_mobile)
+			normalized_verify_mobile_no = normalize_mobile_number(self.verify_mobile_no)
 
-		# Check if the last 10 digits match
-		last_10_digits_mobile_no = normalized_mobile_no[-10:]
-		last_10_digits_verify_mobile_no = normalized_verify_mobile_no[-10:]
+			# Check if the last 10 digits match
+			last_10_digits_mobile_no = normalized_mobile_no[-10:]
+			last_10_digits_verify_mobile_no = normalized_verify_mobile_no[-10:]
 
-		# Check if the last 10 digits match or if the numbers are exactly the same
-		if last_10_digits_mobile_no != last_10_digits_verify_mobile_no and \
-				not (normalized_mobile_no.startswith('0') and
-					 normalized_verify_mobile_no == normalized_mobile_no[1:]):
-			if not self.submit_dn_without_matching_mobile_no:
-				frappe.throw(_("Last 10 digits of mobile numbers do not match. Please ensure they are the same."), title="Validation Error")	
-			else:
-				frappe.msgprint(_("Mobile numbers do not match. You have Submitted this Document without Matching Mobile Nos."))
+			# Check if the last 10 digits match or if the numbers are exactly the same
+			if last_10_digits_mobile_no != last_10_digits_verify_mobile_no and \
+					not (normalized_mobile_no.startswith('0') and
+						normalized_verify_mobile_no == normalized_mobile_no[1:]):
+				if not self.submit_dn_without_matching_mobile_no:
+					frappe.throw(_("Last 10 digits of mobile numbers do not match. Please ensure they are the same."), title="Validation Error")	
+				else:
+					frappe.msgprint(_("Mobile numbers do not match. You have Submitted this Document without Matching Mobile Nos."))
