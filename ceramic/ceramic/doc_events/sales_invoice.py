@@ -460,6 +460,7 @@ def validate(self, method):
 	self.calculate_taxes_and_totals()
 	update_discounted_net_total(self)
 	calculate_gst_taxable_value(self)
+	calculate_area(self)
 	# validate_payment_terms_template(self) # ISS-07735
 	if self._action == "submit":
 		validate_dn_tax(self)
@@ -617,3 +618,11 @@ def validate_taxes_and_charges(self):
 	for row in self.taxes:
 		if "gst" in row.account_head.lower() and row.included_in_print_rate != self.tax_paid:
 			frappe.throw("Please Correct Sales Taxes and Charges Templete first.")
+
+def calculate_area(self):
+	total_area = 0.0
+	for row in self.items:
+		sqf_calculation = frappe.db.get_value("Item Group", row.item_group, "sqf_calculation")
+		row.area = row.qty * sqf_calculation
+		total_area += row.area
+	self.total_area = total_area

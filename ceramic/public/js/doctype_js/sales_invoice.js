@@ -876,3 +876,15 @@ frappe.ui.form.on("Sales Invoice Item", {
     }
 }
 });
+
+frappe.ui.form.on("Sales Invoice Item", {
+    qty: function(frm, cdt,cdn){
+        console.log('test')
+        var d = locals[cdt][cdn];
+        if (d.qty){
+            frappe.db.get_value("Item Group", d.item_group, "sqf_calculation", function(r){
+                frappe.model.set_value(cdt, cdn, "area", d.qty * r.sqf_calculation);
+            })
+        }
+    }
+})
