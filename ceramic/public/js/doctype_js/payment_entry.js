@@ -82,6 +82,10 @@ frappe.ui.form.on('Payment Entry', {
 	},
 	before_save: function (frm) {
 		//frm.trigger('get_sales_partner');
+		if(frm.doc.mode_of_payment == "Cash"){
+			var remarks = "Other :" + " " + frm.doc.reference_no;
+			frm.set_value("remarks", remarks);
+		}
 	 },
 	party: function (frm) {
 		frm.trigger('get_primary_customer')
