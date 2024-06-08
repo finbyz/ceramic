@@ -121,7 +121,7 @@ def get_inward_data(filters,date_list):
 			`tabStock Ledger Entry` as sle
 			LEFT JOIN `tabItem` as i on i.name = sle.item_code
 		where 
-			sle.is_cancelled = 0 and sle.actual_qty > 0 and sle.voucher_type in ('Purchase Receipt','Purchase Invoice') and
+			sle.is_cancelled = 0 and sle.actual_qty > 0 and sle.voucher_type in ('Purchase Receipt','Purchase Invoice','Sales Invoice') and
 			sle.company = '{company}' and sle.posting_date between '{from_date}' and '{to_date}' {conditions}
 		group by sle.posting_date{groupby_cond}
 	""".format(company = filters.get('company'),from_date=filters.get('from_date'),to_date=filters.get('to_date'),
@@ -460,4 +460,5 @@ def remove_repost_item_valuation_entries(se_doc):
 				except Exception as e:
 					frappe.throw(_(str(e)))
 			else:
-				doc.delete()	
+				doc.delete()
+
