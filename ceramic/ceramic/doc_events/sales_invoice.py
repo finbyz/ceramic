@@ -467,7 +467,8 @@ def validate(self, method):
         validate_dn_tax(self)
     # if self._action == "submit":
     # 	validate_tax_template(self)
-    set_remarks(self)
+    if self.authority == "Unauthorized":
+        set_remarks(self)
 
 def get_formatted(value, obj, field_name):
     """
@@ -506,15 +507,15 @@ def set_remarks(self):
         total_qty += row.qty
 
     template = jinja2.Template("""
-            Customer: {{ customer }}<br>
+            
+            <br>Customer: {{ customer }}<br>
 
-            ==================================
+            =====================<br>
             {% for row in ig_dict %}
             {% if loop.index != 1 %}
-            -----------------------------------------------<br>
+            ----------------------<br>
             {% endif %}
-              ({{ row[0] }})<br>
-              <br>
+              <br>({{ row[0] }})<br>
             {% if ig_dict[row]['sqf_rate'] == 0 %}
                {{ ig_dict[row]['qty'] }} * ₹ {{ "%.2f"|format(row[1]) }} = ₹ {{ ig_dict[row]['qty'] * row[1]}}<br>
             {% else %}
@@ -526,18 +527,19 @@ def set_remarks(self):
             {% endif %}
             {% endfor %}
 
-            ==================================
+            ===================<br>
             {% if not tax_paid %}
             Taxes & Charges: ₹ {{ "%.2f"|format(total_taxes_and_charges) }}<br>
-            ==================================<br>
+            ===================<br>
             {% endif %}
 
-            Total Qty: {{ get_formatted(total_qty, self, 'total_qty') }}<br>
+            <br>Total Qty: {{ get_formatted(total_qty, self, 'total_qty') }}<br>
             Bill: {{ get_formatted(discounted_rounded_total, self, 'discounted_rounded_total')}}<br>
             Other: {{ get_formatted(real_difference_amount, self, 'real_difference_amount') }}<br>
 
-            ==================================
-            Payment Terms: {{ payment_terms_template }}
+            ===================<br>
+            Payment Term: {{ payment_terms_template }}<br>
+            Clossing Balance: 
             """)
 
     context = {
@@ -556,7 +558,6 @@ def set_remarks(self):
     }
 
     output = template.render(context)
-
     self.remarks = output
 
 def validate_dn_tax(self):

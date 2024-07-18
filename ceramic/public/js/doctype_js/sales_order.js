@@ -851,7 +851,7 @@ update_item_group_rate:function(frm){
 							frm.set_value("tax_paid", tax)
 							frm.set_value("payment_terms_template", payment_terms_template_si)
 							frm.reload_doc();
-							// c.refresh();
+							c.refresh();
 						}
 					});
 				this.hide();

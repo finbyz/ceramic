@@ -67,6 +67,9 @@ class AccountsReceivablePrimaryCustomer(ReceivablePayableReport):
 				'range3': self.filters.get('range3'),
 				'range4': self.filters.get('range4'),
 			})
+			row.quick_ledger = f"""<button style='margin-left:5px;border:none;color: #fff; background-color: #5e64ff; padding: 3px 5px;border-radius: 5px;'
+			target="_blank" primary_customer='{row.primary_customer}' company='{filter_company}' 
+			onClick=view_quick_ledger(this.getAttribute('primary_customer'),this.getAttribute('company'))>View Quick Ledger</button>"""
 
 			row.view_receivable = f"""<button style='margin-left:5px;border:none;color: #fff; background-color: #5e64ff; padding: 3px 5px;border-radius: 5px;'
 			target="_blank" primary_customer='{row.primary_customer}' company='{filter_company}' 
@@ -310,6 +313,7 @@ class AccountsReceivablePrimaryCustomer(ReceivablePayableReport):
 		self.add_column(label=_('Follow up By'), fieldname='follow_up_by', fieldtype='button', width=100)
 		self.add_column(label=_('Second Last Remark'), fieldname='second_last_remark', fieldtype='Small Text', width=100)
 		self.add_column(label=_('Second Last Remark Date'), fieldname='second_last_remark_date', fieldtype='Date', width=100)
+		self.add_column(label=_('Quick Ledger'), fieldname='quick_ledger', fieldtype='button', width=110)
 		self.add_column(label=_('View Receivable'), fieldname='view_receivable', fieldtype='button', width=110)
 		self.add_column(label=_('Add Remark'), fieldname='add_remark', fieldtype='button', width=100)
 		self.add_column(label=_('View Remark'), fieldname='view_remark', fieldtype='button', width=100)

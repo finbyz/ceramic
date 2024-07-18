@@ -476,3 +476,7 @@ doc_events = {
 	}
 }
 
+
+from ceramic.ceramic.override.sales_analytics_report import get_groups as group
+from erpnext.selling.report.sales_analytics.sales_analytics import Analytics
+Analytics.get_groups=group

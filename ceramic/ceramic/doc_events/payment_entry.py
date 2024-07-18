@@ -28,6 +28,12 @@ def validate(self,method):
     
     if not self.primary_customer and self.party_type == "Customer":
         self.primary_customer = self.party
+
+    authority = frappe.db.get_value("Company", self.company, "authority")
+    if authority == "Unauthorized":
+        if self.mode_of_payment=="Cash":
+            self.custom_remarks=1
+            self.remarks=self.reference_no
     set_status(self)
 
 def before_namming(self , method):
@@ -278,12 +284,13 @@ def create_payment_entry(self):
     # getting authority of company
     authority = frappe.db.get_value("Company", self.company, "authority")
 
+
     if authority == "Authorized":
         pe = get_payment_entry(self.name)
         pe.naming_series = 'A' + str(self.company_series) + pe.naming_series
         if self.mode_of_payment!="Cash":
            pe.custom_remarks=1
-           pe.remarks=self.party_name
+           pe.remarks="<br>" +self.party_name
         # pe.series_value = self.series_value
         pe.save(ignore_permissions= True)
         self.db_set('pe_ref', pe.name) 
@@ -296,6 +303,11 @@ def create_payment_entry(self):
         #     self.db_set('custom_remarks',1)
         #     self.db_set('remarks',get_authorized.party_name)
             # frappe.throw(str(self.remarks))
+        if self.mode_of_payment=="Cash":
+           self.custom_remarks=1
+           self.remarks=self.reference_no
+        #    self.save(ignore_permissions=True)
+
         if not self.pe_ref:
             for item in self.references:
                 if item.reference_doctype == "Sales Invoice":

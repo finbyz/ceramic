@@ -354,8 +354,8 @@ class ReceivablePayableReport(object):
 				if row.payment_terms:
 					# make separate rows for each payment term
 					for d in row.payment_terms:
-						# if d.outstanding > 0:
-						self.append_row(d)
+						if d.outstanding > 0:
+							self.append_row(d)
 
 					# if there is overpayment, add another row
 					self.allocate_extra_payments_or_credits(row)

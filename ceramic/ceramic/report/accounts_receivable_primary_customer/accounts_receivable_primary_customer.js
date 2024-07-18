@@ -228,6 +228,11 @@ function get_payment_remark_details(filters) {
 
 function view_receivable_report(primary_customer, company) {
 	
+	window.open(window.location.href.split('app')[0] + "app/query-report/Party Ledger Ceramic" + "?" + "company="+company + "&" + "primary_customer=" + primary_customer,"_blank")
+}
+
+function view_quick_ledger(primary_customer, company) {
+	
 	// frappe.set_finbyz_route("query-report", "Party Ledger Ceramic", {
 	// 	"company": company,
 	// 	"primary_customer": primary_customer,
@@ -235,8 +240,9 @@ function view_receivable_report(primary_customer, company) {
 	// frappe.set_finbyz_route("query-report", "Party Ledger Ceramic",{
 	// 	"company": company, "primary_customer": primary_customer
 	// });
-	window.open(window.location.href.split('app')[0] + "app/query-report/Party Ledger Ceramic" + "?" + "company="+company + "&" + "primary_customer=" + primary_customer,"_blank")
+	window.open(window.location.href.split('app')[0] + "app/query-report/Quick Party Ledger Ceramic" + "?" + "company="+company + "&" + "party=" + primary_customer,"_blank")
 }
+
 
 function new_remark(primary_customer){
 	frappe.new_doc("Payment Followup Remarks", {'customer': primary_customer, 'follow_up_by': frappe.session.user_fullname})

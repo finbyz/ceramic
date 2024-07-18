@@ -39,7 +39,7 @@ def validate(self):
 	self.validate_uom_is_integer("uom", "qty")
 	self.validate_with_previous_doc()
 
-	if self._action != 'submit' and not self.is_return and not self.get('ignore_batch_validate'):
+	if self._action != 'save' and self._action != 'submit' and not self.is_return and not self.get('ignore_batch_validate'):
 		set_batch_nos(self, 'warehouse', True)
 
 	from erpnext.stock.doctype.packed_item.packed_item import make_packing_list

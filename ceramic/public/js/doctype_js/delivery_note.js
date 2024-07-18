@@ -139,6 +139,12 @@ erpnext.stock.DeliveryNoteController = class DeliveryNoteController extends erpn
 			}, __('Create'))
 		}
 	}
+	make_sales_return() {
+		frappe.model.open_mapped_doc({
+			method: "erpnext.stock.doctype.delivery_note.delivery_note.make_sales_return",
+			frm: this.frm
+		})
+	}
     make_sales_invoice() {
 		frappe.model.open_mapped_doc({
 			method: "ceramic.ceramic.doc_events.delivery_note.create_invoice",

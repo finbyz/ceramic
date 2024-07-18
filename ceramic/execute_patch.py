@@ -154,3 +154,38 @@ data = frappe.db.sql("""
 """,as_dict=1)
 
 # Patch End
+
+import frappe
+from erpnext.accounts.utils import create_payment_ledger_entry
+from finbyzerp.finbyzerp.doc_events.payment_entry import update_outstanding_amt
+
+def unallocate_payment(parent_doc_name="A1PAY-232421-3199",reference_doctype="Sales Invoice",reference_name="ASI232421-2091",adv_adj=False, update_outstanding="Yes"):
+    if reference_doctype in ['Sales Invoice','Purchase Invoice']:
+        doc = frappe.get_doc("Payment Entry",parent_doc_name)
+        print(doc)
+        gl_map = doc.build_gl_map()
+        print(gl_map)
+        create_payment_ledger_entry(gl_map, cancel = 1, adv_adj = adv_adj)
+        doc = frappe.get_doc("Payment Entry",parent_doc_name)
+        print(doc)
+        doc.set_amounts()
+        doc.db_update()
+        gl_map = doc.build_gl_map()
+        print(gl_map)
+        create_payment_ledger_entry(gl_map, cancel = 0, adv_adj = adv_adj)
+
+        update_outstanding_amt(
+            doc.paid_from if doc.payment_type == "Receive" else doc.paid_to,
+            doc.party_type,
+            doc.party,
+            reference_doctype,
+            reference_name
+        )
+
+        ref_doc = frappe.get_doc(reference_doctype, reference_name)
+        ref_doc.delink_advance_entries(doc.name)
+
+
+        return "Payment Unallocated Successfully"
+    else:
+        return "Not able to Unallocate the Payment"
