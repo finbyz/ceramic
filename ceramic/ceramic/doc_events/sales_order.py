@@ -39,6 +39,8 @@ def on_submit(self, method):
 	update_sales_order_total_values(self)
 	#check_qty_rate(self)
 	update_order_rank(self)
+	check_verify_mobile_no(self)
+
 
 #start
 def on_trash(self, method):
@@ -1131,3 +1133,8 @@ def set_dispatch_person_mobile(self):
 	dispatch_person = frappe.db.get_value("Sales Person", self.dispatch_person, "user")
 	self.dispatch_person_mobile_no = frappe.db.get_value("User", dispatch_person, "mobile_no")
 	self.alternate_company = frappe.db.get_value("Company", self.company, "alternate_company")
+
+
+def check_verify_mobile_no(self):
+	if not self.verify_mobile_no:
+		frappe.throw("Verify Mobile No cannot be vaccant")

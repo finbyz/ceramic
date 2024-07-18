@@ -862,12 +862,12 @@ def validate_taxes_and_charges(self):
 
 
 def validate_customer_sales_person(self):
-	doc = frappe.get_doc("Customer", self.customer)
-	if not (len(doc.sales_team) > 0):
-		frappe.throw('Mention a Sales Person in Customer {}'.format(self.customer))
-	if len(doc.sales_team) > 0:
-		if not doc.sales_team[0].sales_person:
-			frappe.throw('Mention a Sales Person in Customer {}'.format(self.customer))
+    doc = frappe.get_doc("Customer", self.customer)
+    if not doc.sales_team or not doc.sales_team[0].sales_person:
+        frappe.throw(_('Mention a Sales Person in Customer {}').format(self.customer))
+    if not any(row.company == self.company for row in doc.sales_team):
+        frappe.throw(_('Mention a Sales Person in Customer {} for company {}').format(self.customer, self.company))
+
 
 def validate_customer_link_contact(self):
 	if not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
@@ -911,6 +911,7 @@ def remove_file_url(self):
 def link_dn_to_si_ref(self):
 	if self.si_ref:
 		frappe.db.set_value("Sales Invoice", self.si_ref, "delivery_note", self.name)
+		frappe.db.set_value("Sales Invoice", self.si_ref, "verify_mobile_no", self.verify_mobile_no)
 
 # def validate_mobile_numbers(self, method):
 # 	if self.contact_mobile and not self.verify_mobile_no:
