@@ -16,6 +16,7 @@ from erpnext.accounts.doctype.accounting_dimension.accounting_dimension import (
 from erpnext.accounts.report.financial_statements import get_cost_centers_with_children
 from erpnext.accounts.report.utils import convert_to_presentation_currency, get_currency
 from erpnext.accounts.utils import get_account_currency
+from frappe.utils import flt
 
 # to cache translations
 TRANSLATIONS = frappe._dict()
@@ -51,22 +52,27 @@ def execute(filters=None):
     update_translations()
 
     res = get_result(filters, account_details)
+    closing_balance=0.00
+    if res:
+        closing_balance=res[-1].get("balance")
     
     if len(res)>2:
-        res[-2]["party"]="Opening AND Closing Difference"
+        res[-2]["party"]="Difference BTW Opening AND Closing"
         res[-1]["party"]="Closing"
-        
-    res.append({})
+          
+    res.append({})#adding for seperate line
     
     if filters.get("show_party_wise_closing") and filters.get("party"):#getting balance of the customer
         customer_list=frappe.get_all("Sales Invoice",{"primary_customer":filters.get("party")},pluck="customer")
         customer_list.extend(frappe.get_all("Payment Entry",{"primary_customer":filters.get("party")},pluck="party"))
         res.extend(get_outstanding_amount_customer_wise(filters,customer_list,res))
-        
+        if res:
+            res[-1]["balance"]=flt(closing_balance)-flt(res[-1].get("balance",0.00))
     return columns, res
 
 def get_outstanding_amount_customer_wise(filters,customer_list,res):
     outstanding_amount_list=[]
+    total_out_standing_balance=0.00
     for customer in list(set(customer_list)):
         query = """
             SELECT SUM(gle.debit - gle.credit)
@@ -84,7 +90,12 @@ def get_outstanding_amount_customer_wise(filters,customer_list,res):
                 "party": customer,
                 "balance": formatted_amount
             }
+            total_out_standing_balance+=flt(formatted_amount)
             outstanding_amount_list.append(party_data_dict)
+    outstanding_amount_list.append({
+            "party": "Cash Balance",
+            "balance": total_out_standing_balance
+    })
     return outstanding_amount_list
 def update_translations():
     TRANSLATIONS.update(

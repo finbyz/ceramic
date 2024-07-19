@@ -48,6 +48,7 @@
             </tr>
         </thead>
         <tbody>
+            {% var closing = 0.00; %}
             {% for(var i=0, l=data.length; i<l; i++) { %}
                 {% if(data[i].posting_date) { %}
                     <tr>
@@ -92,8 +93,10 @@
                         </td>
                         <td style="text-align: right">
                             {%= format_currency(data[i].balance, filters.presentation_currency) %}
+                            {%  closing= flt(data[i].balance); %}
                         </td>
                     </tr>
+
                 {% } %}
             {% } %}
         </tbody>
@@ -109,8 +112,10 @@
         </thead>
         <tbody>
             {% var total_outstanding = 0; %}
+            {% var closing_balance = 0; %}
+            {% var total_outstanding_amount = 0; %}
             {% for(var i=0, l=data.length; i<l; i++) { %}
-                {% if(data[i].party && !data[i].posting_date && data[i].party !== "Opening AND Closing Difference" && data[i].party !== "Closing" ) { %}
+                {% if(data[i].party && !data[i].posting_date && data[i].party !== "Difference BTW Opening AND Closing" && data[i].party !== "Closing" && data[i].party !== "Cash Balance" ) { %}
                     <tr>
                         <td>{%= data[i].party %}</td>
                         <td style="text-align: right">
@@ -118,16 +123,42 @@
                         </td>
                     </tr>
                     {% total_outstanding += flt(data[i].balance); %}
+                {% } else if(data[i].party && !data[i].posting_date && data[i].party ==="Cash Balance" ) { %}
+                    <tr>
+                        <td><strong>{%= __("Cash Balance") %}</strong></td>
+                        <td style="text-align: right">
+                            {%= format_currency(data[i].balance, filters.presentation_currency) %}
+                        </td>
+                    </tr>
                 {% } %}
             {% } %}
-            {% var closing_balance = data[data.length-1].balance; %}
-            {% var total_cash_balance = flt(closing_balance) - total_outstanding; %}
-            <tr>
+            {% 
+                // Find closing balance and total outstanding amount
+                for(var i=0, l=data.length; i<l; i++) {
+                    if(data[i].party === "Closing") {
+                        closing_balance = flt(data[i].balance);
+                    }
+                    if(data[i].party === "Cash Balance") {
+                        total_outstanding_amount = flt(data[i].balance);
+                    }
+                }
+            %}
+            <!-- Debug output -->
+            <!-- <tr>
+                <td colspan="2">
+                    <p>Closing Balance: {%= format_currency(closing, filters.presentation_currency) %}</p>
+                    <p>Total Outstanding Amount: {%= format_currency(total_outstanding_amount, filters.presentation_currency) %}</p>
+                    <p>Total Outstanding (calculated): {%= format_currency(total_outstanding, filters.presentation_currency) %}</p>
+                </td>
+            </tr> -->
+            <!-- End debug output -->
+            {% var total_cash_balance = flt(closing) - flt(total_outstanding); %}
+            <!-- <tr>
                 <td><strong>{%= __("Total Cash Balance") %}</strong></td>
                 <td style="text-align: right">
                     <strong>{%= format_currency(total_cash_balance, filters.presentation_currency) %}</strong>
                 </td>
-            </tr>
+            </tr> -->
         </tbody>
     </table>
 
