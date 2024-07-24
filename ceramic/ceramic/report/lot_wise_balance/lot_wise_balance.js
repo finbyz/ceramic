@@ -140,6 +140,11 @@ frappe.query_reports["Lot-Wise Balance"] = {
 			"label": __("Show Warehouse"),
 			"fieldtype": "Check"
 		},
+		{
+			"fieldname": "show_location",
+			"label": __("Show Location"),
+			"fieldtype": "Check"
+		},
 	]
 }
 
@@ -305,4 +310,29 @@ function create_stock_entry(company,warehouse,item_code,balance_qty,buying_unit_
 			//setTimeout(function () {$(".modal").modal('hide');}, 1000)	 
 		}
 	})
+}
+
+function change_location(item_code, batch_no, current_location) {
+    frappe.prompt([
+        {'fieldname': 'new_location', 'fieldtype': 'Data', 'label': 'New Location', 'reqd': 1, 'default': current_location}
+    ],
+    function(values){
+        frappe.call({
+            method: 'ceramic.ceramic.report.lot_wise_balance.lot_wise_balance.update_batch_location',
+            args: {
+                'item_code': item_code,
+                'batch_no': batch_no,
+                'new_location': values.new_location
+            },
+            callback: function(r) {
+                if(r.message) {
+                    frappe.show_alert({message: __('Location updated successfully'), indicator: 'green'});
+                    // frappe.query_report.refresh();
+                }
+            }
+        });
+    },
+    'Change Location',
+    'Update'
+    )
 }

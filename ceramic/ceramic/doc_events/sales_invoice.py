@@ -489,75 +489,76 @@ def get_formatted(value, obj, field_name):
         return value
 
 def set_remarks(self):
-    customer = ""
-    if self.billing_customer:
-        customer = self.billing_customer
-    else:
-        customer = self.customer
-
-    ig_dict = {}
-    total_qty = 0
-    for row in self.items:
-        rate = row.sqf_rate or row.rate
-        if (row.item_group, rate) not in ig_dict:
-            ig_dict[(row.item_group, rate)] = {'qty': row.qty, 'sqf_rate': row.sqf_rate or 0}
+    if self.authority!='Authorized':
+        customer = ""
+        if self.billing_customer:
+            customer = self.billing_customer
         else:
-            ig_dict[(row.item_group, rate)]['qty'] += row.qty
-        total_qty += row.qty
+            customer = self.customer
 
-    template = jinja2.Template("""
-            Customer: {{ customer }}<br>
+        ig_dict = {}
+        total_qty = 0
+        for row in self.items:
+            rate = row.sqf_rate or row.rate
+            if (row.item_group, rate) not in ig_dict:
+                ig_dict[(row.item_group, rate)] = {'qty': row.qty, 'sqf_rate': row.sqf_rate or 0}
+            else:
+                ig_dict[(row.item_group, rate)]['qty'] += row.qty
+            total_qty += row.qty
 
-            ==================================
-            {% for row in ig_dict %}
-            {% if loop.index != 1 %}
-            -----------------------------------------------<br>
-            {% endif %}
-              ({{ row[0] }})<br>
-              <br>
-            {% if ig_dict[row]['sqf_rate'] == 0 %}
-               {{ ig_dict[row]['qty'] }} * ₹ {{ "%.2f"|format(row[1]) }} = ₹ {{ ig_dict[row]['qty'] * row[1]}}<br>
-            {% else %}
-            {% if frappe.db.get_value("Item Group", row[0], "sqf_calculation") %}
-              {{ ig_dict[row]['qty'] }} * ₹ {{ "%.2f"|format(row[1]) }} * {{ "%.2f"|format(frappe.db.get_value("Item Group", row[0], "sqf_calculation")) }} = ₹ {{ ig_dict[row]['qty'] * row[1] * frappe.db.get_value("Item Group", row[0], "sqf_calculation")}}<br>
-            {% else %}
-               {{ ig_dict[row]['qty'] }} * ₹ {{ "%.2f"|format(row[1]) }} = ₹ {{ ig_dict[row]['qty'] * row[1]}}<br>
-            {% endif %}
-            {% endif %}
-            {% endfor %}
+        template = jinja2.Template("""
+                Customer: {{ customer }}<br>
 
-            ==================================
-            {% if not tax_paid %}
-            Taxes & Charges: ₹ {{ "%.2f"|format(total_taxes_and_charges) }}<br>
-            ==================================<br>
-            {% endif %}
+                ==================================
+                {% for row in ig_dict %}
+                {% if loop.index != 1 %}
+                -----------------------------------------------<br>
+                {% endif %}
+                ({{ row[0] }})<br>
+                <br>
+                {% if ig_dict[row]['sqf_rate'] == 0 %}
+                {{ ig_dict[row]['qty'] }} * ₹ {{ "%.2f"|format(row[1]) }} = ₹ {{ ig_dict[row]['qty'] * row[1]}}<br>
+                {% else %}
+                {% if frappe.db.get_value("Item Group", row[0], "sqf_calculation") %}
+                {{ ig_dict[row]['qty'] }} * ₹ {{ "%.2f"|format(row[1]) }} * {{ "%.2f"|format(frappe.db.get_value("Item Group", row[0], "sqf_calculation")) }} = ₹ {{ ig_dict[row]['qty'] * row[1] * frappe.db.get_value("Item Group", row[0], "sqf_calculation")}}<br>
+                {% else %}
+                {{ ig_dict[row]['qty'] }} * ₹ {{ "%.2f"|format(row[1]) }} = ₹ {{ ig_dict[row]['qty'] * row[1]}}<br>
+                {% endif %}
+                {% endif %}
+                {% endfor %}
 
-            Total Qty: {{ get_formatted(total_qty, self, 'total_qty') }}<br>
-            Bill: {{ get_formatted(discounted_rounded_total, self, 'discounted_rounded_total')}}<br>
-            Other: {{ get_formatted(real_difference_amount, self, 'real_difference_amount') }}<br>
+                ==================================
+                {% if not tax_paid %}
+                Taxes & Charges: ₹ {{ "%.2f"|format(total_taxes_and_charges) }}<br>
+                ==================================<br>
+                {% endif %}
 
-            ==================================
-            Payment Terms: {{ payment_terms_template }}
-            """)
+                Total Qty: {{ get_formatted(total_qty, self, 'total_qty') }}<br>
+                Bill: {{ get_formatted(discounted_rounded_total, self, 'discounted_rounded_total')}}<br>
+                Other: {{ get_formatted(real_difference_amount, self, 'real_difference_amount') }}<br>
 
-    context = {
-        "ig_dict": ig_dict,
-        "doc": self,
-        "frappe": frappe,
-        "get_formatted": get_formatted,
-        "customer": customer,
-        "total_qty": total_qty,
-        "real_difference_amount":self.real_difference_amount,
-        "discounted_rounded_total":self.discounted_rounded_total,
-        "_hasattr": hasattr,
-        "tax_paid":self.tax_paid,
-        "total_taxes_and_charges":self.total_taxes_and_charges,
-        "payment_terms_template":self.payment_terms_template if self.payment_terms_template else "" ,
-    }
+                ==================================
+                Payment Terms: {{ payment_terms_template }}
+                """)
 
-    output = template.render(context)
+        context = {
+            "ig_dict": ig_dict,
+            "doc": self,
+            "frappe": frappe,
+            "get_formatted": get_formatted,
+            "customer": customer,
+            "total_qty": total_qty,
+            "real_difference_amount":self.real_difference_amount,
+            "discounted_rounded_total":self.discounted_rounded_total,
+            "_hasattr": hasattr,
+            "tax_paid":self.tax_paid,
+            "total_taxes_and_charges":self.total_taxes_and_charges,
+            "payment_terms_template":self.payment_terms_template if self.payment_terms_template else "" ,
+        }
 
-    self.remarks = output
+        output = template.render(context)
+
+        self.remarks = output
 
 def validate_dn_tax(self):
     if self.items[0].delivery_note:
