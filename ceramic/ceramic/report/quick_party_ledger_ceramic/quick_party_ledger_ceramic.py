@@ -55,10 +55,11 @@ def execute(filters=None):
     closing_balance=0.00
     if res:
         closing_balance=res[-1].get("balance")
-    
+        
     if len(res)>2:
         res[-2]["party"]="Difference BTW Opening AND Closing"
         res[-1]["party"]="Closing"
+        
           
     res.append({})#adding for seperate line
     
@@ -68,11 +69,15 @@ def execute(filters=None):
         res.extend(get_outstanding_amount_customer_wise(filters,customer_list,res))
         if res:
             res[-1]["balance"]=flt(closing_balance)-flt(res[-1].get("balance",0.00))
+    res.append({
+            "party": "Total Balance",
+            "balance": closing_balance
+        })
     return columns, res
 
-def get_outstanding_amount_customer_wise(filters,customer_list,res):
-    outstanding_amount_list=[]
-    total_out_standing_balance=0.00
+def get_outstanding_amount_customer_wise(filters, customer_list, res):
+    outstanding_amount_list = []
+    total_out_standing_balance = 0.00
     for customer in list(set(customer_list)):
         query = """
             SELECT SUM(gle.debit - gle.credit)
@@ -81,8 +86,13 @@ def get_outstanding_amount_customer_wise(filters,customer_list,res):
             AND gle.party_type = 'Customer'
             AND gle.company = %s
             AND gle.party = %s
+            AND gle.posting_date <= %s
         """
-        result = frappe.db.sql(query, (frappe.get_doc("Company",filters.get('company')).alternate_company, customer))
+        result = frappe.db.sql(query, (
+            frappe.get_doc("Company", filters.get('company')).alternate_company,
+            customer,
+            filters.get('to_date')
+        ))
         outstanding_amount = result[0][0] if result and result[0][0] else 0
         if outstanding_amount != 0:  # Only include non-zero amounts
             formatted_amount = frappe.utils.fmt_money(outstanding_amount)
@@ -90,7 +100,7 @@ def get_outstanding_amount_customer_wise(filters,customer_list,res):
                 "party": customer,
                 "balance": formatted_amount
             }
-            total_out_standing_balance+=flt(formatted_amount)
+            total_out_standing_balance += flt(formatted_amount)
             outstanding_amount_list.append(party_data_dict)
     outstanding_amount_list.append({
             "party": "Cash Balance",
@@ -237,16 +247,19 @@ def get_gl_entries(filters, accounting_dimensions):
         select
             gle.name as gl_entry, gle.posting_date, gle.account, gle.party_type, gle.party,
             gle.voucher_type, gle.voucher_no, {dimension_fields}
-            gle.cost_center, gle.project,si.sales_head, si.regional_sales_manager,si.discounted_rounded_total as bill_amount,si.real_difference_amount as other_amount,si.total_qty as quantity,si.si_ref,
-            gle.against_voucher_type, gle.against_voucher,gle.credit as total_credit,gle.debit as total_debit,
+            gle.cost_center, gle.project,si.sales_head, si.regional_sales_manager,
+            si.discounted_rounded_total as bill_amount,si.real_difference_amount as other_amount,
+            si.total_qty as quantity,si.si_ref,
+            gle.against_voucher_type, gle.against_voucher,
+            gle.debit, gle.credit,
             gle.against, gle.is_opening, gle.creation {select_fields}
         from `tabGL Entry` as gle
         LEFT JOIN `tabJournal Entry` as jv on jv.name = gle.voucher_no
         LEFT JOIN `tabSales Invoice` as si on si.name = gle.voucher_no
         LEFT JOIN `tabPurchase Invoice` as pi on pi.name = gle.voucher_no
         LEFT JOIN `tabPayment Entry` as pe on pe.name = gle.voucher_no
-		where gle.company=%(company)s {conditions}
-		{order_by_statement}
+        where gle.company=%(company)s {conditions}
+        {order_by_statement}
     """.format(
             dimension_fields=dimension_fields,
             select_fields=select_fields,
@@ -256,19 +269,8 @@ def get_gl_entries(filters, accounting_dimensions):
         filters,
         as_dict=1,
     )
-    
-    for gl_data in gl_entries:#add addition data for calculate credit and debit
-        if gl_data.voucher_no:
-            total_credit_data=frappe.get_all("GL Entry",{"voucher_no":gl_data.voucher_no},['sum(credit) as credit','sum(debit) as debit'],group_by='voucher_no')
-            if total_credit_data:
-                gl_data['total_credit']=total_credit_data[0].get('credit',0)
-                gl_data['total_debit']=total_credit_data[0].get('debit',0)
 
-    if filters.get("presentation_currency"):
-        return convert_to_presentation_currency(gl_entries, currency_map)
-    else:
-        return gl_entries
-
+    return gl_entries
 
 def get_conditions(filters):
     conditions = []
@@ -552,6 +554,10 @@ def get_result_as_list(data, filters):
         balance = get_balance(d, balance, "debit", "credit")
         d["balance"] = balance
 
+        # Calculate total debit and credit
+        d["total_debit"] = flt(d.get("debit", 0))
+        d["total_credit"] = flt(d.get("credit", 0))
+
         d["account_currency"] = filters.account_currency
         d["bill_no"] = inv_details.get(d.get("against_voucher"), "")
 
@@ -571,8 +577,7 @@ def get_supplier_invoice_details():
 
 
 def get_balance(row, balance, debit_field, credit_field):
-    balance += row.get(debit_field, 0) - row.get(credit_field, 0)
-
+    balance += flt(row.get(debit_field, 0)) - flt(row.get(credit_field, 0))
     return balance
 
 
@@ -627,7 +632,7 @@ def get_columns(filters):
             "options": "voucher_type",
             "width": 180,
         },
-        {"label": _("Party"), "fieldname": "party", "width": 100},
+        {"label": _("Party"), "fieldname": "party", "width": 180},
 		{"label": _("Remarks"), "fieldname": "remarks", "width":160},
 		{"label": _("Si Ref"), "fieldname": "si_ref","fieldtype":"Link","options":"Sales Invoice", "width": 150},
         {
