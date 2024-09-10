@@ -79,7 +79,13 @@ frappe.query_reports["Quick Party Ledger Ceramic"] = {
 			"label": __("Show Party Wise Closing"),
 			"fieldtype": "Check",
 			"default":1,
-		}
+		},
+		{
+			"fieldname": "show_opening_entries",
+			"label": __("Show Opening Entries"),
+			"fieldtype": "Check",
+			"default":1,
+		},
 		// {
 		// 	"label": __("Show Partywise Closing"),
 		// 	"fieldname": "show_party_wise_closing",

@@ -52,6 +52,31 @@ def execute(filters=None):
     update_translations()
 
     res = get_result(filters, account_details)
+    
+    opening_bal=0.0
+    #getting the opening balance
+    if filters.get('show_opening_entries'):
+        condition = []
+        if filters.get("party_type"):
+            condition.append(f"gle.party_type='{filters.get('party_type')}'")
+        if filters.get("company"):
+            condition.append(f"gle.company='{frappe.get_doc('Company', filters.get('company')).name}'")
+        if filters.get("party"):
+            condition.append(f"gle.party='{filters.get('party')}'")
+        if filters.get("from_date"):
+            condition.append(f"gle.posting_date < '{filters.get('from_date')}'")
+        
+        condition = ' AND '.join(condition)
+        
+        query = f"""
+            SELECT SUM(gle.debit - gle.credit) as sum
+            FROM `tabGL Entry` as gle
+            WHERE gle.is_cancelled = 0
+            {' AND ' + condition if condition else ''}
+        """
+        result = frappe.db.sql(query, as_dict=1)
+        opening_bal=result[0].sum
+        res[0]['balance']=result[0].sum
     closing_balance=0.00
     if res:
         closing_balance=res[-1].get("balance")
@@ -64,15 +89,17 @@ def execute(filters=None):
     res.append({})#adding for seperate line
     
     if filters.get("show_party_wise_closing") and filters.get("party"):#getting balance of the customer
-        customer_list=frappe.get_all("Sales Invoice",{"primary_customer":filters.get("party")},pluck="customer")
-        customer_list.extend(frappe.get_all("Payment Entry",{"primary_customer":filters.get("party")},pluck="party"))
+        customer_list=frappe.get_all("Sales Invoice",{"primary_customer":filters.get("party"),"company":frappe.get_doc("Company", filters.get('company')).alternate_company,"docstatus":1},pluck="customer")
+        customer_list.extend(frappe.get_all("Payment Entry",{"primary_customer":filters.get("party"),"company":frappe.get_doc("Company", filters.get('company')).alternate_company,"docstatus":1},pluck="party"))
         res.extend(get_outstanding_amount_customer_wise(filters,customer_list,res))
         if res:
             res[-1]["balance"]=flt(closing_balance)-flt(res[-1].get("balance",0.00))
     res.append({
             "party": "Total Balance",
-            "balance": closing_balance
+            "balance":closing_balance
         })
+    
+        
     return columns, res
 
 def get_outstanding_amount_customer_wise(filters, customer_list, res):
@@ -241,6 +268,7 @@ def get_gl_entries(filters, accounting_dimensions):
         dimension_fields = ", ".join(accounting_dimensions) + ","
 
     having_cond = f" HAVING primary_customer = '{filters.primary_customer}'" if filters.get('primary_customer') else ''
+    
 
     gl_entries = frappe.db.sql(
         """
@@ -295,14 +323,24 @@ def get_conditions(filters):
     if filters.get("party"):
         conditions.append("gle.party = %(party)s")
 
+    # if not (
+    #     filters.get("account")
+    #     or filters.get("party")
+    #     or filters.get("group_by") in ["Group by Account", "Group by Party"]
+    # ):
+    #     conditions.append("(gle.posting_date >=%(from_date)s or gle.is_opening = 'Yes')")
+
+    # conditions.append("(gle.posting_date <=%(to_date)s or gle.is_opening = 'Yes')")
+    
+    #changing some condition for filteration
     if not (
         filters.get("account")
         or filters.get("party")
         or filters.get("group_by") in ["Group by Account", "Group by Party"]
     ):
-        conditions.append("(gle.posting_date >=%(from_date)s or gle.is_opening = 'Yes')")
+        conditions.append("(gle.posting_date >=%(from_date)s)")
 
-    conditions.append("(gle.posting_date <=%(to_date)s or gle.is_opening = 'Yes')")
+    conditions.append("(gle.posting_date <=%(to_date)s)")
 
     if filters.get("project"):
         conditions.append("gle.project in %(project)s")
