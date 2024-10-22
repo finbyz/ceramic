@@ -54,7 +54,7 @@ def execute(filters=None):
     res = get_result(filters, account_details)
     
     opening_bal=0.0
-    #getting the opening balance
+    # #getting the opening balance
     if filters.get('show_opening_entries'):
         condition = []
         if filters.get("party_type"):
@@ -69,7 +69,7 @@ def execute(filters=None):
         condition = ' AND '.join(condition)
         
         query = f"""
-            SELECT SUM(gle.debit - gle.credit) as sum
+            SELECT SUM(gle.debit - gle.credit) as sum,SUM(gle.debit) as total_debit,SUM(gle.credit) as total_credit
             FROM `tabGL Entry` as gle
             WHERE gle.is_cancelled = 0
             {' AND ' + condition if condition else ''}
@@ -77,14 +77,22 @@ def execute(filters=None):
         result = frappe.db.sql(query, as_dict=1)
         opening_bal=result[0].sum
         res[0]['balance']=result[0].sum
+        res[0]['total_debit']=result[0].total_debit
+        res[0]['total_credit']=result[0].total_credit
     closing_balance=0.00
+        
+    if len(res) > 2:
+        res[-2]["party"] = "Difference BTW Opening AND Closing"
+        res[-1]["party"] = "Closing"
+        if not filters.get("party"):
+            res[-1]["total_debit"] = flt(res[-1].get("total_debit", 0)) + flt(res[0].get('total_debit', 0))
+            res[-1]["total_credit"] = flt(res[-1].get("total_credit", 0)) + flt(res[0].get('total_credit', 0))
+            for i in range(1, len(res) - 2):
+                res[i]["balance"] = flt(res[0].get('balance', 0)) + flt(res[i].get("balance", 0))
+            res[-1]["balance"] = flt(res[len(res) - 3].get("balance", 0))
+            
     if res:
         closing_balance=res[-1].get("balance")
-        
-    if len(res)>2:
-        res[-2]["party"]="Difference BTW Opening AND Closing"
-        res[-1]["party"]="Closing"
-        
           
     res.append({})#adding for seperate line
     
