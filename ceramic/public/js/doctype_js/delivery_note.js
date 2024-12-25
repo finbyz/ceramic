@@ -267,6 +267,9 @@ frappe.ui.form.on('Delivery Note', {
 		frm.trigger('set_filter_queries')
 	},
 	refresh: function(frm) {
+		if(frm.is_dirty()){
+			frm.set_value("billing_date",frm.doc.posting_date);
+		}
 		frappe.db.get_value("Company",frm.doc.company,"alternate_company",function(r){
 			frm.fields_dict["si_ref"].get_query = function(doc) {
 					return {
@@ -275,7 +278,7 @@ frappe.ui.form.on('Delivery Note', {
 							"company":r.alternate_company,
 							"si_ref":'',
 							"docstatus":1,
-							"posting_date":frm.doc.posting_date
+							"posting_date":frm.doc.billing_date
 						}
 					};
 				}
@@ -656,6 +659,9 @@ frappe.ui.form.on('Delivery Note', {
 				frm.set_value("primary_customer", r.message.primary_customer)
 			});
 		}
+	},
+	posting_date:function(frm){
+		frm.set_value("billing_date",frm.doc.posting_date);
 	},
 	naming_series: function(frm) {
 		if (frm.doc.company && !frm.doc.amended_from && frm.doc.__islocal){
