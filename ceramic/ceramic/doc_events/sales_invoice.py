@@ -8,9 +8,17 @@ from frappe.contacts.doctype.address.address import get_company_address
 from ceramic.ceramic.doc_events.sales_order import calculate_rate, get_tax_template
 from ceramic.api import company_authorization
 import jinja2
+import re
+from frappe.model.rename_doc import rename_doc
+from frappe.model.naming import make_autoname
+from erpnext.accounts.utils import get_fiscal_year
+from frappe.utils import nowdate
+import datetime
+from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_received_items,validate_inter_company_transaction,get_inter_company_details,update_address,update_taxes,set_purchase_references
 
 def on_update_after_submit(self, method):
     update_gl_entry(self)
+    update_invoice_status(self)
 
 def update_gl_entry(self):
     gl_pc = frappe.db.get_value("GL Entry", {'voucher_no' : self.name, "primary_customer" : ['is', 'NOT NULL']}, 'primary_customer')
@@ -23,6 +31,252 @@ def update_gl_entry(self):
 
 def before_submit(self, method):
     validate_taxes_and_charges(self)
+    validate_verify_mobile_no_and_email(self)
+    create_contact(self)
+    set_letter_head(self)
+    update_invoice_status(self)
+    custom_make_inter_company_purchase_invoice(self.customer,self.company,self.name,None)
+    
+    
+def update_invoice_status(self):
+    # Get all sales invoices
+    sales_invoices = frappe.get_all(
+        "Sales Invoice",
+        filters={
+            "name": ["!=", self.name],
+            "primary_customer": self.primary_customer,
+            "invoice_status": ["!=", "New Order Received"],
+            "company":self.company,
+            "docstatus":1
+        },
+        pluck="name"
+    )
+
+    # Update invoice status
+    for invoice_name in sales_invoices:
+        # Using db_set is good for single field updates
+        frappe.db.set_value(
+            "Sales Invoice",
+            invoice_name,
+            "invoice_status",
+            "New Order Received",
+            update_modified=True
+        )
+
+    # Single commit at the end
+    frappe.db.commit()
+    
+    
+def validate_verify_mobile_no_and_email(self):
+    if self.verify_mobile_no:
+        pattern = r'^\+(91|977)[1-9]\d{9}$'
+        if not re.match(pattern, self.verify_mobile_no):
+            frappe.throw('Please Enter Correct Verify Mobile NO followed by +91 or +977 and 10 digit')
+    else:
+        frappe.throw('Please Enter Verify Mobile NO ')
+    
+    if self.contact_email:
+        pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+        if not re.match(pattern, self.contact_email):
+            frappe.throw('Please Enter Valid Email Address')
+
+# def create_contact(self):
+#     if self.contact_person:
+#         if self.verify_mobile_no and not frappe.db.exists("Contact Phone",
+#             {"parent": self.contact_person, "phone": self.verify_mobile_no}):
+#             new_contact_details = frappe.get_doc({
+#                 "doctype": "Contact",
+#                 "first_name": self.billing_address_title,
+#                 "email_ids": [{
+#                     "email_id": self.contact_email,
+#                     "is_primary": 1
+#                 }] if self.contact_email else [],
+#                 "phone_nos": [{
+#                     "phone": self.verify_mobile_no,
+#                     "is_primary_phone": 1,
+#                     "is_primary_mobile_no": 1
+#                 }] if self.verify_mobile_no else [],
+#                 "links": [{
+#                     "link_doctype": "Customer",
+#                     "link_name": self.customer,
+#                     "link_title": self.customer
+#                 }],
+#                 "is_primary_contact": 1
+#             })
+            
+#             new_contact_details.flags.ignore_permissions = True
+#             new_contact_details.insert(ignore_mandatory=True)
+#         else:
+#             contact_person_data = frappe.get_doc("Contact", self.contact_person)
+            
+#             if self.contact_email and not frappe.db.exists("Contact Email", 
+#                 {"parent": self.contact_person, "email_id": self.contact_email}):
+#                 contact_person_data.append("email_ids", {
+#                     "email_id": self.contact_email,
+#                     "is_primary": 0
+#                 })
+                
+#             contact_person_data.flags.ignore_permissions = True
+#             contact_person_data.save()
+#             frappe.db.commit()
+        
+#     else:
+#         # Create new contact
+#         new_contact_details = frappe.get_doc({
+#             "doctype": "Contact",
+#             "first_name": self.billing_address_title,
+#             "email_ids": [{
+#                 "email_id": self.contact_email,
+#                 "is_primary": 1
+#             }] if self.contact_email else [],
+#             "phone_nos": [{
+#                 "phone": self.verify_mobile_no,
+#                 "is_primary_phone": 1,
+#                 "is_primary_mobile_no": 1
+#             }] if self.verify_mobile_no else [],
+#             "links": [{
+#                 "link_doctype": "Customer",
+#                 "link_name": self.customer,
+#                 "link_title": self.customer
+#             }],
+#             "is_primary_contact": 1
+#         })
+        
+#         new_contact_details.flags.ignore_permissions = True
+#         new_contact_details.insert(ignore_mandatory=True)
+
+def create_contact(self):
+    def generate_unique_contact_name(base_name, customer):
+        """Helper function to generate a unique contact name"""
+        counter = 1
+        while True:
+            proposed_name = f"{base_name}-{counter}-{customer}"
+            if not frappe.db.exists("Contact", proposed_name):
+                return proposed_name, counter
+            counter += 1
+
+    if self.contact_person:
+        is_phone_no_exist=False
+        excute_query=frappe.db.sql(f""" select contact.name from `tabContact` as contact
+                                    LEFT JOIN `tabDynamic Link` as dl on dl.parent=contact.name
+                                    LEFT JOIN `tabContact Phone` as cp on cp.parent=contact.name
+                                    where dl.link_name='{self.customer}' and cp.phone='{self.verify_mobile_no}' """,as_dict=1)
+        if excute_query:
+            is_phone_no_exist=True
+        if self.verify_mobile_no and not frappe.db.exists("Contact Phone",
+            {"parent": self.contact_person, "phone": self.verify_mobile_no}) and not is_phone_no_exist:
+            
+            # Generate unique contact name
+            unique_name, counter = generate_unique_contact_name(
+                self.billing_address_title, 
+                self.customer
+            )
+            
+            # Create new contact using new_doc()
+            new_contact = frappe.new_doc("Contact")
+            new_contact.name = unique_name  # Set the name explicitly
+            new_contact.first_name = f"{self.billing_address_title}-{counter}"
+            
+            # Add email if exists
+            if self.contact_email:
+                new_contact.append("email_ids", {
+                    "email_id": self.contact_email,
+                    "is_primary": 1
+                })
+            
+            # Add phone if exists
+            if self.verify_mobile_no:
+                new_contact.append("phone_nos", {
+                    "phone": self.verify_mobile_no,
+                    "is_primary_phone": 1,
+                    "is_primary_mobile_no": 1
+                })
+            
+            # Add customer link
+            new_contact.append("links", {
+                "link_doctype": "Customer",
+                "link_name": self.customer,
+                "link_title": self.customer
+            })
+            
+            new_contact.is_primary_contact = 1
+            new_contact.flags.ignore_permissions = True
+            try:
+                new_contact.insert(ignore_mandatory=True)
+            except frappe.DuplicateEntryError:
+                # In case of race condition, retry with a new name
+                unique_name, counter = generate_unique_contact_name(
+                    self.billing_address_title, 
+                    self.customer
+                )
+                new_contact.name = unique_name
+                new_contact.first_name = f"{self.billing_address_title}-{counter}"
+                new_contact.latest_update=datetime.datetime.now().date()
+                new_contact.insert(ignore_mandatory=True)
+            
+        else:
+            contact_person_data = frappe.get_doc("Contact", self.contact_person)
+            
+            if self.contact_email and not frappe.db.exists("Contact Email", 
+                {"parent": self.contact_person, "email_id": self.contact_email}):
+                contact_person_data.append("email_ids", {
+                    "email_id": self.contact_email,
+                    "is_primary": 0
+                })
+            contact_person_data.latest_update=datetime.datetime.now().date()  
+            contact_person_data.flags.ignore_permissions = True
+            contact_person_data.save()
+            frappe.db.commit()
+        
+    else:
+        # Generate unique contact name
+        unique_name, counter = generate_unique_contact_name(
+            self.billing_address_title, 
+            self.customer
+        )
+        
+        # Create new contact using new_doc()
+        new_contact = frappe.new_doc("Contact")
+        new_contact.name = unique_name  # Set the name explicitly
+        new_contact.first_name = f"{self.billing_address_title}-{counter}"
+        
+        # Add email if exists
+        if self.contact_email:
+            new_contact.append("email_ids", {
+                "email_id": self.contact_email,
+                "is_primary": 1
+            })
+        
+        # Add phone if exists
+        if self.verify_mobile_no:
+            new_contact.append("phone_nos", {
+                "phone": self.verify_mobile_no,
+                "is_primary_phone": 1,
+                "is_primary_mobile_no": 1
+            })
+        
+        # Add customer link
+        new_contact.append("links", {
+            "link_doctype": "Customer",
+            "link_name": self.customer,
+            "link_title": self.customer
+        })
+        
+        new_contact.is_primary_contact = 1
+        new_contact.flags.ignore_permissions = True
+        try:
+            new_contact.insert(ignore_mandatory=True)
+        except frappe.DuplicateEntryError:
+            # In case of race condition, retry with a new name
+            unique_name, counter = generate_unique_contact_name(
+                self.billing_address_title, 
+                self.customer
+            )
+            new_contact.name = unique_name
+            new_contact.first_name = f"{self.billing_address_title}-{counter}"
+            new_contact.latest_update=datetime.datetime.now().date()
+            new_contact.insert(ignore_mandatory=True)
+     
 
 def before_validate(self, method):
     self.flags.ignore_permissions = True
@@ -133,6 +387,49 @@ def before_update_after_submit(self, method):
 def on_cancel(self, test):
     """On Cancel Custom Function for Sales Invoice"""
     cancel_main_sales_invoice(self)
+    update_invoice_status_on_cancel(self)
+    remove_delivery_note_ref(self)
+    
+    
+def remove_delivery_note_ref(self):
+    if self.delivery_note:
+        frappe.db.set_value(
+            "Sales Invoice",
+            self.name,
+            "delivery_note",
+            "",
+            update_modified=True
+        )
+    frappe.db.commit()        
+    
+def update_invoice_status_on_cancel(self):
+    # Get all sales invoices
+    sales_invoices = frappe.get_all(
+        "Sales Invoice",
+        filters={
+            "name": ["!=", self.name],
+            "primary_customer": self.primary_customer,
+            "company": self.company,
+            "docstatus":1
+        },
+        order_by="creation desc",
+        limit=1,
+        pluck="name"
+    )
+
+    # Update invoice status
+    for invoice_name in sales_invoices:
+        # Using db_set is good for single field updates
+        frappe.db.set_value(
+            "Sales Invoice",
+            invoice_name,
+            "invoice_status",
+            "Unpaid",
+            update_modified=True
+        )
+
+    # Single commit at the end
+    frappe.db.commit()
 
 def on_trash(self, test):
     delete_sales_invoice(self)
@@ -462,12 +759,18 @@ def validate(self, method):
     update_discounted_net_total(self)
     calculate_gst_taxable_value(self)
     calculate_area(self)
+    calculate_sqm_area(self)
     # validate_payment_terms_template(self) # ISS-07735
     if self._action == "submit":
         validate_dn_tax(self)
     # if self._action == "submit":
     # 	validate_tax_template(self)
     set_remarks(self)
+    set_letter_head(self)
+    
+def set_letter_head(self):
+    if (self.company):
+        self.db_set("letter_head",frappe.get_doc("Company",self.company).default_letter_head)
 
 def get_formatted(value, obj, field_name):
     """
@@ -719,3 +1022,216 @@ def calculate_area(self):
         row.area = row.qty * sqf_calculation
         total_area += row.area
     self.total_area = total_area
+    
+    
+def calculate_sqm_area(self):
+    total_area_in_sqm = 0.0
+    for row in self.items:
+        area_per_box_in_sqm = frappe.db.get_value("Item Group", row.item_group, "area_per_box_in_sqm")
+        row.area_in_sqm = row.qty * area_per_box_in_sqm
+        total_area_in_sqm += row.area
+    self.total_area_in_sqm = total_area_in_sqm
+    
+    
+def custom_make_inter_company_purchase_invoice(customer_name,company,source_name, target_doc=None):
+    #checking wether the customer is internal customer and company is authorized
+    if customer_name and frappe.get_doc("Customer",customer_name).is_internal_customer and company and frappe.get_doc("Company",company).authority=="Authorized":
+        sales_invoice_items=frappe.get_doc("Sales Invoice", source_name).items  
+        for idx,item in enumerate(sales_invoice_items):
+            if not item.get("purchase_invoice_item",None):
+                frappe.throw(f"Please enter value of  purchase_invoice_item in sales_invoice_item at Row {idx} ")
+        pi=make_inter_company_transaction("Sales Invoice", source_name, target_doc)
+        # current_fiscal_year = get_fiscal_year(nowdate())[0]
+        # series_pattern = f'TPI2425.{pi.company_series}-.####'
+        # pi.naming_series =series_pattern
+        # # Auto-increment the series
+        # pi.name = make_autoname(pi.naming_series)
+        # Save the changes
+        pi.save()
+        pi.submit()
+        return pi
+
+
+def make_inter_company_transaction(doctype, source_name, target_doc=None):
+    if doctype in ["Sales Invoice", "Sales Order"]:
+        source_doc = frappe.get_doc(doctype, source_name)
+        target_doctype = "Purchase Invoice" if doctype == "Sales Invoice" else "Purchase Order"
+        target_detail_field = "sales_invoice_item" if doctype == "Sales Invoice" else "sales_order_item"
+        source_document_warehouse_field = "target_warehouse"
+        target_document_warehouse_field = "from_warehouse"
+        received_items = get_received_items(source_name, target_doctype, target_detail_field)
+    else:
+        source_doc = frappe.get_doc(doctype, source_name)
+        target_doctype = "Sales Invoice" if doctype == "Purchase Invoice" else "Sales Order"
+        source_document_warehouse_field = "from_warehouse"
+        target_document_warehouse_field = "target_warehouse"
+        received_items = {}
+
+    validate_inter_company_transaction(source_doc, doctype)
+    details = get_inter_company_details(source_doc, doctype)
+
+    def set_missing_values(source, target):
+        target.run_method("set_missing_values")
+        set_purchase_references(target)
+
+    def update_details(source_doc, target_doc, source_parent):
+        target_doc.inter_company_invoice_reference = source_doc.name
+        if target_doc.doctype in ["Purchase Invoice", "Purchase Order"]:
+            currency = frappe.db.get_value("Supplier", details.get("party"), "default_currency")
+            target_doc.company = details.get("company")
+            target_doc.supplier = details.get("party")
+            target_doc.is_internal_supplier = 1
+            target_doc.ignore_pricing_rule = 1
+            target_doc.buying_price_list = source_doc.selling_price_list
+
+            # Invert Addresses
+            update_address(target_doc, "supplier_address", "address_display", source_doc.company_address)
+            update_address(
+                target_doc, "shipping_address", "shipping_address_display", source_doc.customer_address
+            )
+            update_address(
+                target_doc, "billing_address", "billing_address_display", source_doc.customer_address
+            )
+
+            if currency:
+                target_doc.currency = currency
+
+            update_taxes(
+                target_doc,
+                party=target_doc.supplier,
+                party_type="Supplier",
+                company=target_doc.company,
+                doctype=target_doc.doctype,
+                party_address=target_doc.supplier_address,
+                company_address=target_doc.shipping_address,
+            )
+
+        else:
+            currency = frappe.db.get_value("Customer", details.get("party"), "default_currency")
+            target_doc.company = details.get("company")
+            target_doc.customer = details.get("party")
+            target_doc.selling_price_list = source_doc.buying_price_list
+
+            update_address(
+                target_doc, "company_address", "company_address_display", source_doc.supplier_address
+            )
+            update_address(
+                target_doc, "shipping_address_name", "shipping_address", source_doc.shipping_address
+            )
+            update_address(target_doc, "customer_address", "address_display", source_doc.shipping_address)
+
+            if currency:
+                target_doc.currency = currency
+
+            update_taxes(
+                target_doc,
+                party=target_doc.customer,
+                party_type="Customer",
+                company=target_doc.company,
+                doctype=target_doc.doctype,
+                party_address=target_doc.customer_address,
+                company_address=target_doc.company_address,
+                shipping_address_name=target_doc.shipping_address_name,
+            )
+
+    def update_item(source, target, source_parent):
+        target.qty = flt(source.qty) - received_items.get(source.name, 0.0)
+        if source.doctype == "Purchase Order Item" and target.doctype == "Sales Order Item":
+            target.purchase_order = source.parent
+            target.purchase_order_item = source.name
+            target.material_request = source.material_request
+            target.material_request_item = source.material_request_item
+
+        if (
+            source.get("purchase_order")
+            and source.get("purchase_order_item")
+            and target.doctype == "Purchase Invoice Item"
+        ):
+            target.purchase_order = source.purchase_order
+            target.po_detail = source.purchase_order_item
+
+    item_field_map = {
+        "doctype": target_doctype + " Item",
+        "field_no_map": ["income_account", "expense_account", "cost_center", "warehouse"],
+        "field_map": {  
+            "rate": "rate",
+            "purchase_invoice_item":"item_code"
+        },
+        "postprocess": update_item,
+        "condition": lambda doc: doc.qty > 0,
+    }
+
+    if doctype in ["Sales Invoice", "Sales Order"]:
+        item_field_map["field_map"].update(
+            {
+                "name": target_detail_field,
+            } 
+        )
+
+    if source_doc.get("update_stock"):
+        item_field_map["field_map"].update(
+            {
+                source_document_warehouse_field: target_document_warehouse_field,
+                "batch_no": "batch_no",
+                "serial_no": "serial_no",
+            }
+        )
+    elif target_doctype == "Sales Order":
+        item_field_map["field_map"].update(
+            {
+                source_document_warehouse_field: "warehouse",
+            }
+        )
+
+    doclist = get_mapped_doc(
+        doctype,
+        source_name,
+        {
+            doctype: {
+                "doctype": target_doctype,
+                "postprocess": update_details,
+                "set_target_warehouse": "set_from_warehouse",
+                "field_no_map": ["taxes_and_charges", "set_warehouse", "shipping_address"],
+            },
+            doctype + " Item": item_field_map,
+        },
+        target_doc,
+        set_missing_values,
+    )
+    
+    doclist.cost_center=""
+    doclist.update_stock=1
+    doclist.insert()
+
+    return doclist
+
+
+def get_received_items(reference_name, doctype, reference_fieldname):
+    reference_field = "inter_company_invoice_reference"
+    if doctype == "Purchase Order":
+        reference_field = "inter_company_order_reference"
+
+    filters = {
+        reference_field: reference_name,
+        "docstatus": 1,
+    }
+
+    target_doctypes = frappe.get_all(
+        doctype,
+        filters=filters,
+        as_list=True,
+    )
+
+    if target_doctypes:
+        target_doctypes = list(target_doctypes[0])
+
+    received_items_map = frappe._dict(
+        frappe.get_all(
+            doctype + " Item",
+            filters={"parent": ("in", target_doctypes)},
+            fields=[reference_fieldname, "qty"],
+            as_list=1,
+        )
+    )
+
+    return received_items_map
