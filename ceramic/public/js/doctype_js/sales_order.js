@@ -844,14 +844,10 @@ update_item_group_rate:function(frm){
 							'payment_terms_template_si': payment_terms_template_si
 						},
 						callback: function () {
-							const tax = dialog.get_value('tax_paid');
-							const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
 							const payment_terms_template_si = dialog.get_value("payment_terms_si")
-							frm.set_value('tax_paid', tax_paid_from_si)
-							frm.set_value("tax_paid", tax)
 							frm.set_value("payment_terms_template", payment_terms_template_si)
+							frm.set_value('tax_paid',tax_paid_from_si);
 							frm.reload_doc();
-							c.refresh();
 						}
 					});
 				this.hide();
@@ -950,6 +946,8 @@ update_item_group_rate:function(frm){
 				item_group.push(d.item_group)
 			}
 		})
+        dialog.set_value('tax_paid_from_si', c.doc.tax_paid);
+        dialog.set_value('payment_terms_si', c.doc.payment_terms_template);
 		dialog.show();
 					
 	},
