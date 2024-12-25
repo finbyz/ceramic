@@ -234,6 +234,8 @@ override_whitelisted_methods = {
 	"erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_receipt":"ceramic.ceramic.doc_events.purchase_order.make_purchase_receipt",
 	"erpnext.buying.doctype.purchase_order.purchase_order.set_missing_values":"ceramic.ceramic.doc_events.purchase_order.set_missing_values",
 	"erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice":"ceramic.ceramic.doc_events.purchase_order.make_purchase_invoice",
+    "frappe.www.printview.get_html_and_style":"ceramic.ceramic.doc_events.custom_salesinvoice_print.get_html_and_style",
+    "whatsapp_erpnext.whatsapp_erpnext.doc_events.notification.send_notification":"ceramic.ceramic.doc_events.whatsapp_notification.send_notification"
 }
 #
 # each overriding function accepts a `data` argument;
@@ -482,6 +484,6 @@ from ceramic.ceramic.doc_events import twofactor
 orgtwofactor.get_verification_obj=twofactor.get_verification_obj
 
 
-from ceramic.ceramic.doc_events.custom_salesinvoice_print import custom_get_context 
-from frappe.www.printview  import get_context
-get_context=custom_get_context
+# from ceramic.ceramic.doc_events.custom_salesinvoice_print import custom_get_context 
+# from frappe.www.printview  import get_context
+# get_context=custom_get_context
