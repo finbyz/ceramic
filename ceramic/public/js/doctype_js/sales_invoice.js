@@ -881,6 +881,58 @@ frappe.ui.form.on('Sales Invoice', {
 		dialog.show();
 					
 	},
+    update_item_series:function(frm){
+		const c=frm
+		// frm.add_custom_button(__('Update Item group Price'), function (frm,opts) {
+		const cannot_add_row = true;
+		const child_docname = "items";
+		var data = [];
+		let me = this;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Update price"),
+			fields: [
+				{
+					fieldtype: 'Link',
+					fieldname: "delivery_note_ref",
+					options: "Delivery Note",
+					in_list_view: 1,
+					columns: 2,
+					label: __('Delivery Note'),
+					get_query: function() {
+						return {
+							filters: {
+								'customer': frm.doc.primary_customer,
+								"billing_customer":frm.doc.customer,
+								"posting_date":frm.doc.posting_date,
+								"invoice_company":frm.doc.company,
+								'docstatus': 1 
+							}
+						};
+					}
+				}		
+			],
+			primary_action: function () {
+					const delivery_note_ref = dialog.get_value('delivery_note_ref')
+					frappe.call({
+						method: 'ceramic.update_item.update_child_item_to_series',
+						freeze: true,
+						args: {
+							'delivery_note_ref': delivery_note_ref,
+							'parent_doctype': c.doc.doctype,
+							'parent_doctype_name': c.doc.name,
+							'company':c.doc.company
+
+						},
+					});
+				this.hide();
+					refresh_field("items");
+					frm.reload_doc();
+			},
+			primary_action_label: __('Update'),
+		});
+		dialog.show();
+					
+	},
     shipping_address_name: function(frm){
         frm.trigger('fetch_city');
     },
