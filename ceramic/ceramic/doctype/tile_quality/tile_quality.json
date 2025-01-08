@@ -1,4 +1,5 @@
 {
+ "actions": [],
  "allow_import": 1,
  "allow_rename": 1,
  "autoname": "field:tile_quality",
@@ -37,10 +38,12 @@
    "read_only": 1
   }
  ],
- "modified": "2020-03-13 14:36:35.352559",
+ "links": [],
+ "modified": "2024-10-08 10:38:05.392927",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Tile Quality",
+ "naming_rule": "By fieldname",
  "owner": "Administrator",
  "permissions": [
   {
@@ -71,5 +74,6 @@
  "quick_entry": 1,
  "sort_field": "modified",
  "sort_order": "DESC",
+ "states": [],
  "track_changes": 1
 }

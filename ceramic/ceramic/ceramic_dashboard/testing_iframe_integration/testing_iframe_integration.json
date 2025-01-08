@@ -1,0 +1,21 @@
+{
+ "cards": [],
+ "charts": [
+  {
+   "chart": "",
+   "width": "Half"
+  }
+ ],
+ "creation": "2025-01-01 13:56:11.066379",
+ "dashboard_name": "Testing Iframe Integration",
+ "docstatus": 0,
+ "doctype": "Dashboard",
+ "idx": 0,
+ "is_default": 0,
+ "is_standard": 1,
+ "modified": "2025-01-01 14:12:21.342802",
+ "modified_by": "Administrator",
+ "module": "Ceramic",
+ "name": "Testing Iframe Integration",
+ "owner": "Administrator"
+}

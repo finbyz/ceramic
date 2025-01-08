@@ -30,6 +30,9 @@ frappe.ui.form.on('Tile Item Creation Tool', {
 		if (frm.doc.__islocal){
 			frappe.call({
 				method: "ceramic.ceramic.doctype.tile_item_creation_tool.tile_item_creation_tool.get_tile_quality",
+				args:{
+                  "item_group":frm.doc.item_group
+				},
 				callback: function(r){
 					if (r.message) {
 						frm.doc.tile_quality = [];
@@ -92,6 +95,29 @@ frappe.ui.form.on('Tile Item Creation Tool', {
 			}
 			else {	
 				frm.doc.item_name = frm.doc.item_design + '-' + frm.doc.item_group_name
+			}
+			if (frm.doc.__islocal){
+				frappe.call({
+					method: "ceramic.ceramic.doctype.tile_item_creation_tool.tile_item_creation_tool.get_tile_quality",
+					args:{
+					  "item_group":frm.doc.item_group
+					},
+					callback: function(r){
+						if (r.message) {
+							frm.doc.tile_quality = [];
+	
+							$.each(r.message, function(index, value){
+								var row = frm.add_child('tile_quality');
+								frappe.model.set_value(row.doctype, row.name, 'tile_quality', value);
+							});
+	
+							frm.refresh_field('tile_quality');
+						}
+						else{
+							frm.doc.tile_quality = [];
+						}
+					}
+				});
 			}
 		}
 	},

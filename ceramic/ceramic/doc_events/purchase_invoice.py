@@ -8,11 +8,11 @@ def on_submit(self, test):
 	"""On Submit Custom Function for Sales Invoice"""
 	if self.authority == "Unauthorized":
 		self.db_set("pay_amount_left", self.real_difference_amount)
-	create_main_purchase_invoice(self)
+	# create_main_purchase_invoice(self)
 
 def on_cancel(self, test):
 	"""On Cancel Custom Function for Sales Invoice"""
-	cancel_main_purchase_invoice(self)
+	# cancel_main_purchase_invoice(self)
 
 def on_trash(self, test):
 	delete_purchase_invoice(self)

@@ -959,10 +959,26 @@ def update_child_item_to_series(delivery_note_ref, parent_doctype, parent_doctyp
         if not frappe.db.exists("Delivery Note", {"name": delivery_note_ref}):
             frappe.throw("Please Provide valid Delivery Note")
             
+        get_all_items_series_from_item_group = frappe.db.sql("""
+            SELECT tqis.item_series as item_series, dni.item_group as item_group,dni.tile_quality as tile_quality
+            FROM `tabDelivery Note` as dn
+            LEFT JOIN `tabDelivery Note Item` as dni ON dni.parent = dn.name
+            LEFT JOIN `tabItem Group` as ig ON ig.name = dni.item_group  
+            LEFT JOIN `tabTile Qulaity Item Seies` as tqis ON (tqis.parent = ig.name AND tqis.tile_quality = dni.tile_quality)
+            WHERE dn.name = %s
+        """, (delivery_note_ref,), as_dict=1)   
+        
+        for item_group_series in get_all_items_series_from_item_group:
+            if not item_group_series.get("item_series"):
+                frappe.throw(f"Please set value for item_group {item_group_series['item_group']} And Tile Quality {item_group_series['tile_quality']}")
+        
+        
         get_all_item_series = frappe.db.sql("""
-            SELECT DISTINCT(dni.item_series) as item_code
+            SELECT DISTINCT(tqis.item_series) as item_code
             FROM `tabDelivery Note` as dn
             JOIN `tabDelivery Note Item` as dni ON dni.parent = dn.name
+            LEFT JOIN `tabItem Group` as ig ON ig.name = dni.item_group  
+            LEFT JOIN `tabTile Qulaity Item Seies` as tqis ON (tqis.parent = ig.name AND tqis.tile_quality = dni.tile_quality)
             WHERE dn.name = %s
         """, (delivery_note_ref,), as_dict=1)
         
@@ -979,13 +995,15 @@ def update_child_item_to_series(delivery_note_ref, parent_doctype, parent_doctyp
         # Get delivery note items with aggregated quantities
         delivery_note_items = frappe.db.sql("""
             SELECT 
-                DISTINCT(dni.item_series) as item_code,
+                DISTINCT(tqis.item_series) as item_code,
                 SUM(dni.qty) as qty,
                 AVG(dni.rate) as rate,
                 item_default.default_warehouse as warehouse
             FROM `tabDelivery Note` as dn
             JOIN `tabDelivery Note Item` as dni ON dni.parent = dn.name 
-            LEFT JOIN `tabItem` as item ON dni.item_series = item.name
+            LEFT JOIN `tabItem Group` as ig ON ig.name = dni.item_group  
+            LEFT JOIN `tabTile Qulaity Item Seies` as tqis ON (tqis.parent = ig.name AND tqis.tile_quality = dni.tile_quality)
+            LEFT JOIN `tabItem` as item ON tqis.item_series = item.name
             LEFT JOIN `tabItem Default` as item_default ON item_default.parent = item.name
             WHERE dn.name = %s 
             AND item_default.company = %s

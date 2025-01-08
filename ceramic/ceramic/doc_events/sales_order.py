@@ -34,7 +34,7 @@ def validate(self, method):
 	# create_main_sales_order(self)
 
 def on_submit(self, method):
-	create_main_sales_order(self)
+	# create_main_sales_order(self)
 	checking_real_qty(self)
 	update_sales_order_total_values(self)
 	#check_qty_rate(self)
@@ -382,7 +382,7 @@ def update_linked_order(self):
 def cancel_main_sales_order(self):
 	company_auth = frappe.db.get_value("Company", self.company,'authority')
 	if company_auth == "Authorized":
-		if self.so_ref:
+		if self.so_ref and frappe.db.exists("Sales Order",{"name":self.so_ref}):
 			so_ref = frappe.get_doc("Sales Order",self.so_ref)
 			so_ref.db_set('so_ref','')
 			so_ref.db_update()
@@ -927,7 +927,7 @@ def execute_schedule_daily():
 	calculate_order_rank()
 	set_transaction_status()
 	print("cancel sales order")
-	cancel_on_sales_status()
+	# cancel_on_sales_status()
 
 
 def set_transaction_status():

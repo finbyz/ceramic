@@ -213,7 +213,8 @@ scheduler_events = {
 }
 
 override_doctype_class = {
-	"Stock Entry": "ceramic.override_default_class_method.CustomStockEntry"
+	"Stock Entry": "ceramic.override_default_class_method.CustomStockEntry",
+	"Bulk Update":"ceramic.ceramic.override.bulkupdate.CustomBulkUpdate"
 }
 
 # Testing
@@ -265,7 +266,8 @@ StockLedgerEntry.validate_item = validate_item
 # erpnext.regional.india.e_invoice.utils.get_item_list = get_item_list
 
 override_doctype_class = {
-	"Stock Entry": "ceramic.override_default_class_method.CustomStockEntry"
+	"Stock Entry": "ceramic.override_default_class_method.CustomStockEntry",
+	"Bulk Update":"ceramic.ceramic.override.bulkupdate.CustomBulkUpdate"
 }
 
 override_doctype_dashboards = {

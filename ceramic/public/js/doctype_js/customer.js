@@ -33,39 +33,39 @@ frappe.ui.form.on('Customer', {
         });
     },
         refresh: function (frm) {
-        if (frm.doc.__onload && frm.doc.__onload.dashboard_info) {
-            // frm.dashboard.stats_area_row.addClass('hidden');
-            frm.dashboard.stats_area_row.find('.col-sm-6.indicator-column').addClass('hidden');
-            frm.dashboard.stats_area_row.find('.flex-column.col-xs-6').addClass('hidden');
-            var company_wise_info = frm.doc.__onload.dashboard_info;
-            company_wise_info.forEach(function (info) {
-                frm.dashboard.stats_area.removeClass('hidden');
-                frm.dashboard.stats_area_row.addClass('flex');
-                frm.dashboard.stats_area_row.css('flex-wrap', 'wrap');
+        // if (frm.doc.__onload && frm.doc.__onload.dashboard_info) {
+        //     // frm.dashboard.stats_area_row.addClass('hidden');
+        //     frm.dashboard.stats_area_row.find('.col-sm-6.indicator-column').addClass('hidden');
+        //     frm.dashboard.stats_area_row.find('.flex-column.col-xs-6').addClass('hidden');
+        //     var company_wise_info = frm.doc.__onload.dashboard_info;
+        //     company_wise_info.forEach(function (info) {
+        //         frm.dashboard.stats_area.removeClass('hidden');
+        //         frm.dashboard.stats_area_row.addClass('flex');
+        //         frm.dashboard.stats_area_row.css('flex-wrap', 'wrap');
 
-                var color = info.total_unpaid ? 'orange' : 'green';
+        //         var color = info.total_unpaid ? 'orange' : 'green';
 
-                var indicator = $('<div class="flex-column col-sm-6">' +
-                    '<div style="margin-top:10px"><h6>' + info.company + '</h6></div>' +
+        //         var indicator = $('<div class="flex-column col-sm-6">' +
+        //             '<div style="margin-top:10px"><h6>' + info.company + '</h6></div>' +
 
-                    '<div class="badge-link small" style="margin-bottom:10px"><span class="indicator blue">' +
-                    'Annual Billing: ' + format_currency(info.billing_this_year, info.currency) + '</span></div>' +
+        //             '<div class="badge-link small" style="margin-bottom:10px"><span class="indicator blue">' +
+        //             'Annual Billing: ' + format_currency(info.billing_this_year, info.currency) + '</span></div>' +
 
-                    '<div class="badge-link small" style="margin-bottom:10px">' +
-                    '<span class="indicator ' + color + '">Total Unpaid: '
-                    + format_currency(info.total_unpaid, info.currency) + '</span></div>' +
+        //             '<div class="badge-link small" style="margin-bottom:10px">' +
+        //             '<span class="indicator ' + color + '">Total Unpaid: '
+        //             + format_currency(info.total_unpaid, info.currency) + '</span></div>' +
 
 
-                    '</div>').appendTo(frm.dashboard.stats_area_row);
+        //             '</div>').appendTo(frm.dashboard.stats_area_row);
 
-                if (info.loyalty_points) {
-                    $('<div class="badge-link small" style="margin-bottom:10px"><span class="indicator blue">' +
-                        'Loyalty Points: ' + info.loyalty_points + '</span></div>').appendTo(indicator);
-                }
+        //         if (info.loyalty_points) {
+        //             $('<div class="badge-link small" style="margin-bottom:10px"><span class="indicator blue">' +
+        //                 'Loyalty Points: ' + info.loyalty_points + '</span></div>').appendTo(indicator);
+        //         }
 
-                return indicator;
-            });
-        }
+        //         return indicator;
+        //     });
+        // }
         frm.add_custom_button(__('Party Ledger Ceramic'), function() {
             frappe.set_route('query-report', 'Party Ledger Ceramic',
                 {party_type:'Customer', primary_customer:frm.doc.name});
@@ -115,3 +115,4 @@ cur_frm.fields_dict.sales_team.grid.get_field("company_").get_query = function(d
         }
 	};
 };
+

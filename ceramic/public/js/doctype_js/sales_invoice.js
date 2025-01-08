@@ -904,8 +904,7 @@ frappe.ui.form.on('Sales Invoice', {
 								'customer': frm.doc.primary_customer,
 								"billing_customer":frm.doc.customer,
 								"posting_date":frm.doc.posting_date,
-								"invoice_company":frm.doc.company,
-								'docstatus': 1 
+								"invoice_company":frm.doc.company
 							}
 						};
 					}

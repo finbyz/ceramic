@@ -14,6 +14,7 @@ from frappe.model.naming import make_autoname
 from erpnext.accounts.utils import get_fiscal_year
 from frappe.utils import nowdate
 import datetime
+from erpnext.stock.doctype.serial_no.serial_no import get_delivery_note_serial_no
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_received_items,validate_inter_company_transaction,get_inter_company_details,update_address,update_taxes,set_purchase_references
 
 def on_update_after_submit(self, method):
@@ -1041,8 +1042,8 @@ def custom_make_inter_company_purchase_invoice(customer_name,company,source_name
             if not item.get("purchase_invoice_item",None):
                 frappe.throw(f"Please enter value of  purchase_invoice_item in sales_invoice_item at Row {idx} ")
         pi=make_inter_company_transaction("Sales Invoice", source_name, target_doc)
-        # current_fiscal_year = get_fiscal_year(nowdate())[0]
-        # series_pattern = f'TPI2425.{pi.company_series}-.####'
+        # current_fiscal_year = get_fiscal_year(nowdate(), as_dict=True)
+        # series_pattern = f'TPI.{fiscal}.{pi.company_series}-.####'
         # pi.naming_series =series_pattern
         # # Auto-increment the series
         # pi.name = make_autoname(pi.naming_series)
@@ -1191,7 +1192,7 @@ def make_inter_company_transaction(doctype, source_name, target_doc=None):
                 "doctype": target_doctype,
                 "postprocess": update_details,
                 "set_target_warehouse": "set_from_warehouse",
-                "field_no_map": ["taxes_and_charges", "set_warehouse", "shipping_address"],
+                "field_no_map": ["taxes_and_charges", "set_warehouse", "shipping_address","series_value","name","naming_series"],
             },
             doctype + " Item": item_field_map,
         },
