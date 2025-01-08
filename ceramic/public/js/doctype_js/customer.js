@@ -23,6 +23,17 @@ frappe.ui.form.on('Customer', {
         }
     },
     onload: function (frm) {
+        function hasrole(rl) {
+            if (typeof rl == "string") rl = [rl];
+            for (var i in rl) {
+                if ((frappe.boot ? frappe.boot.user.roles : ["Guest"]).indexOf(rl[i]) != -1)
+                    return true;
+            }
+        }
+        if (!hasrole('Sr. Sales Manager')) {
+            frm.doc.__onload ={}
+        }
+
         frm.doc.sales_team.foreach(function(d){
             if(d.company_ && !d.company){
                 frappe.db.get_value("Comapany",d.company_,"alterante_company",function(r){
@@ -32,7 +43,7 @@ frappe.ui.form.on('Customer', {
             frm.refresh("sales_team")
         });
     },
-        refresh: function (frm) {
+    refresh: function (frm){
         // if (frm.doc.__onload && frm.doc.__onload.dashboard_info) {
         //     // frm.dashboard.stats_area_row.addClass('hidden');
         //     frm.dashboard.stats_area_row.find('.col-sm-6.indicator-column').addClass('hidden');
@@ -103,8 +114,6 @@ frappe.ui.form.on('Customer', {
             $('<div class="badge-link small" style="margin-bottom:10px"><span class="indicator blue">' +
                 'Loyalty Points: ' + info.loyalty_points + '</span></div>').appendTo(indicator);
         }
-
-        return indicator;
     },
 })
 
