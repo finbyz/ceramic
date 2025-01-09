@@ -23,16 +23,16 @@ frappe.ui.form.on('Customer', {
         }
     },
     onload: function (frm) {
-        function hasrole(rl) {
-            if (typeof rl == "string") rl = [rl];
-            for (var i in rl) {
-                if ((frappe.boot ? frappe.boot.user.roles : ["Guest"]).indexOf(rl[i]) != -1)
-                    return true;
-            }
-        }
-        if (!hasrole('Sr. Sales Manager')) {
-            frm.doc.__onload ={}
-        }
+        // function hasrole(rl) {
+        //     if (typeof rl == "string") rl = [rl];
+        //     for (var i in rl) {
+        //         if ((frappe.boot ? frappe.boot.user.roles : ["Guest"]).indexOf(rl[i]) != -1)
+        //             return true;
+        //     }
+        // }
+        // if (!hasrole('Sr. Sales Manager')) {
+        //     frm.doc.__onload ={}
+        // }
 
         frm.doc.sales_team.foreach(function(d){
             if(d.company_ && !d.company){
