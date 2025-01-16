@@ -15,7 +15,6 @@
   "meeting_from",
   "meeting_to",
   "posting_date",
-  "employees",
   "column_break",
   "contact_person",
   "mobile_no",
@@ -83,11 +82,6 @@
    "fieldname": "mobile_no",
    "fieldtype": "Data",
    "label": "Mobile No"
-  },
-  {
-   "fieldname": "employees",
-   "fieldtype": "Int",
-   "label": "Employees"
   },
   {
    "fieldname": "participants",
@@ -173,7 +167,7 @@
  "icon": "fa fa-handshake-o",
  "is_submittable": 1,
  "links": [],
- "modified": "2025-01-13 16:50:35.180090",
+ "modified": "2025-01-16 10:43:41.040327",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Meeting",
