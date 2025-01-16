@@ -133,8 +133,9 @@
   },
   {
    "fieldname": "purpose",
-   "fieldtype": "Data",
+   "fieldtype": "Link",
    "label": "Purpose",
+   "options": "Meeting Pourpose",
    "reqd": 1
   },
   {
@@ -167,7 +168,7 @@
  "icon": "fa fa-handshake-o",
  "is_submittable": 1,
  "links": [],
- "modified": "2025-01-16 10:43:41.040327",
+ "modified": "2025-01-16 10:59:50.383964",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Meeting",
