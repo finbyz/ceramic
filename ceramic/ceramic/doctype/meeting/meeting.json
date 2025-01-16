@@ -1,0 +1,227 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "naming_series:",
+ "creation": "2017-01-06 12:32:59.120397",
+ "doctype": "DocType",
+ "document_type": "Document",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "party_type",
+  "party",
+  "purpose",
+  "meeting_from",
+  "meeting_to",
+  "posting_date",
+  "employees",
+  "column_break",
+  "contact_person",
+  "mobile_no",
+  "meeting_start_location",
+  "longitude_start",
+  "longitude_end",
+  "meeting_end_location",
+  "latitude_start",
+  "latitude_end",
+  "participants",
+  "meeting_company_representative",
+  "meeting_party_representative",
+  "meeting_discussion",
+  "discussion",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "default": "Meet-",
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Naming Series",
+   "options": "Meet-",
+   "read_only": 1
+  },
+  {
+   "fieldname": "party_type",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Party Type",
+   "options": "\nLead\nCustomer\nSupplier"
+  },
+  {
+   "fieldname": "party",
+   "fieldtype": "Dynamic Link",
+   "label": "Party",
+   "options": "party_type"
+  },
+  {
+   "fieldname": "meeting_from",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Meeting From"
+  },
+  {
+   "fieldname": "meeting_to",
+   "fieldtype": "Datetime",
+   "label": "Meeting To"
+  },
+  {
+   "fieldname": "column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Today",
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "hidden": 1,
+   "label": "Posting Date"
+  },
+  {
+   "fetch_from": "contact_person.mobile_no",
+   "fieldname": "mobile_no",
+   "fieldtype": "Data",
+   "label": "Mobile No"
+  },
+  {
+   "fieldname": "employees",
+   "fieldtype": "Int",
+   "label": "Employees"
+  },
+  {
+   "fieldname": "participants",
+   "fieldtype": "Section Break",
+   "label": "Participants"
+  },
+  {
+   "fieldname": "meeting_company_representative",
+   "fieldtype": "Table",
+   "label": "Meeting Company Representative",
+   "options": "Meeting Company Representative"
+  },
+  {
+   "fieldname": "meeting_party_representative",
+   "fieldtype": "Table",
+   "label": "Meeting Party Representative",
+   "options": "Meeting Party Representative"
+  },
+  {
+   "fieldname": "meeting_discussion",
+   "fieldtype": "Section Break",
+   "label": "Meeting Discussion"
+  },
+  {
+   "fieldname": "discussion",
+   "fieldtype": "Text Editor",
+   "label": "Discussion",
+   "reqd": 1
+  },
+  {
+   "fieldname": "longitude_start",
+   "fieldtype": "Data",
+   "label": "Longitude Start"
+  },
+  {
+   "fieldname": "longitude_end",
+   "fieldtype": "Data",
+   "label": "Longitude End"
+  },
+  {
+   "fieldname": "latitude_start",
+   "fieldtype": "Data",
+   "label": "Latitude Start"
+  },
+  {
+   "fieldname": "latitude_end",
+   "fieldtype": "Data",
+   "label": "Latitude End"
+  },
+  {
+   "fieldname": "purpose",
+   "fieldtype": "Data",
+   "label": "Purpose",
+   "reqd": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Meeting",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "contact_person",
+   "fieldtype": "Link",
+   "label": "Contact Person",
+   "options": "Contact"
+  },
+  {
+   "fieldname": "meeting_start_location",
+   "fieldtype": "Data",
+   "label": "Meeting Start Location"
+  },
+  {
+   "fieldname": "meeting_end_location",
+   "fieldtype": "Data",
+   "label": "Meeting End Location"
+  }
+ ],
+ "icon": "fa fa-handshake-o",
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2025-01-13 16:50:35.180090",
+ "modified_by": "Administrator",
+ "module": "Ceramic",
+ "name": "Meeting",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
