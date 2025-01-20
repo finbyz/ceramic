@@ -489,3 +489,10 @@ orgtwofactor.get_verification_obj=twofactor.get_verification_obj
 # from ceramic.ceramic.doc_events.custom_salesinvoice_print import custom_get_context 
 # from frappe.www.printview  import get_context
 # get_context=custom_get_context
+
+fixtures = [
+    {
+        "dt": "Custom Field",
+        "filters": {"module": ["in", ["Ceramic"]]},
+    }
+]
