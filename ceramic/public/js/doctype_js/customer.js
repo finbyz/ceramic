@@ -15,6 +15,15 @@ cur_frm.set_query('territory', function () {
 
 
 frappe.ui.form.on('Customer', {
+    setup: function (frm){
+        frm.set_query("customer_bank_account", function () {
+			return {
+				filters: {
+					is_company_account: 0,
+				},
+			};
+		});
+    },
     is_primary_customer: function (frm) {
         if (frm.doc.is_primary_customer) {
             frm.set_value('primary_customer', frm.doc.name || frm.doc.customer_name)

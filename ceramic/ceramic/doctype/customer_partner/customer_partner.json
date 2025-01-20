@@ -1,0 +1,57 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2025-01-17 14:31:10.620176",
+ "default_view": "List",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "partner_name",
+  "relation",
+  "column_break_a7gso",
+  "phone_no"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "partner_name",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Partner Name",
+   "options": "Contact"
+  },
+  {
+   "columns": 2,
+   "fieldname": "relation",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Relation"
+  },
+  {
+   "fieldname": "column_break_a7gso",
+   "fieldtype": "Column Break"
+  },
+  {
+   "columns": 2,
+   "fetch_from": "partner_name.phone",
+   "fieldname": "phone_no",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Phone No",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2025-01-17 14:31:49.360360",
+ "modified_by": "Administrator",
+ "module": "Ceramic",
+ "name": "Customer Partner",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
