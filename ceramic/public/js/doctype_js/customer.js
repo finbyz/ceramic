@@ -20,9 +20,28 @@ frappe.ui.form.on('Customer', {
 			return {
 				filters: {
 					is_company_account: 0,
-				},
+                    party: frm.doc.name,
+                    party_type: 'Customer'
+                },
 			};
 		});
+        frm.fields_dict['customer_partner'].grid.get_field('partner_name').get_query = function() {
+            return {
+                query: 'frappe.contacts.doctype.contact.contact.contact_query',
+                filters: {
+                    'link_doctype': 'Customer',
+                    'link_name': frm.doc.name
+                }
+            };
+        };
+        frm.fields_dict['contract_no'].get_query = function() {
+            return {
+                filters: {
+                    'name': frm.doc.contract_no
+                }
+            };
+        };
+ 
     },
     is_primary_customer: function (frm) {
         if (frm.doc.is_primary_customer) {
