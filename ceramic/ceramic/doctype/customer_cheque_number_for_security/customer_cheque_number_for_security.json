@@ -18,7 +18,7 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Bank Name",
-   "options": "Bank"
+   "options": "Bank Account"
   },
   {
    "fieldname": "date",
@@ -43,7 +43,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-01-23 18:31:29.451178",
+ "modified": "2025-01-24 10:09:05.931011",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Cheque Number for Security",

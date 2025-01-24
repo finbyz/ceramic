@@ -19,5 +19,14 @@ frappe.ui.form.on('Contract', {
                 }
             };
          };
+    },
+    refresh: function(frm) {
+        frm.fields_dict['contract_cheque_number_for_security'].grid.get_field('bank_name').get_query = function(doc, cdt, cdn) {
+            return {
+                filters: {
+                    party: frm.doc.party_name
+                }
+            };
+        };
     }
 });
