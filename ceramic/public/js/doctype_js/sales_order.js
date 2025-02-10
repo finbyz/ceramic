@@ -1150,19 +1150,6 @@ update_item_group_rate:function(frm){
 		frm.trigger('naming_series');
 		frm.trigger('set_bank_account');
 		frm.trigger('order_priority');
-		if (frm.doc.company) {
-            frappe.db.get_value('Company', frm.doc.company, 'alternate_company')
-                .then(r => {
-                    if (r.message.alternate_company) {
-                        frappe.db.get_value('Company', r.message.alternate_company, 'abbr')
-                            .then(res => {
-                                if (res.message.abbr) {
-                                    frm.set_value('abbr', res.message.abbr);
-                                }
-                            });
-                    }
-                });
-        }
 	},
 	delivery_date: function (frm) {
 		$.each(frm.doc.items || [], function (i, d) {
