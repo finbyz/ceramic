@@ -20,7 +20,7 @@ this.frm.cscript.onload = function (frm) {
 		});
 }
 frappe.ui.form.on('Purchase Invoice', {
-	refresh: function(frm){
+	validate: function(frm){
 		if (frm.doc.amended_from && frm.doc.__islocal && frm.doc.docstatus == 0){
 			frm.set_value("pi_ref", null);
 		}

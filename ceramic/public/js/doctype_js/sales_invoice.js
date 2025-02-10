@@ -950,80 +950,92 @@ frappe.ui.form.on('Sales Invoice', {
             frappe.db.get_value("Customer", frm.doc.customer, 'primary_customer').then(function(r) {
                 frm.set_value("primary_customer", r.message.primary_customer)
             })
-            if (!frm.doc.primary_customer) {
-                setTimeout(function() {
-                    frm.doc.sales_team = []
-                    frappe.db.get_value("Company",frm.doc.company,"alternate_company", function(r){
-                    frappe.model.with_doc("Customer", frm.doc.customer, function() {
-                        var cus_doc = frappe.model.get_doc("Customer", frm.doc.customer)
-                        $.each(cus_doc.sales_team, function(index, row) {
-                            if (row.company == frm.doc.company || row.company == r.alternate_company) {
-                                frm.set_value('sales_head', row.sales_person)
-                                if (!row.regional_sales_manager) {
-                                    frm.set_value('regional_sales_manager', row.sales_person)
-                                } else {
-                                    frm.set_value('regional_sales_manager', row.regional_sales_manager)
-                                }
-                                frm.set_value('dispatch_person', row.sales_manager)
+			frappe.db.get_value("Customer", frm.doc.customer, 'sales_head').then(function(r) {
+                frm.set_value("sales_head", r.message.sales_head)
+				// console.log(r.message.sales_head)
+            })
+			frappe.db.get_value("Customer", frm.doc.customer, 'dispatch_person').then(function(r) {
+                frm.set_value("dispatch_person", r.message.dispatch_person)
+				// console.log(r.message.dispatch_person)
+            })
+			frappe.db.get_value("Customer", frm.doc.customer, 'sales_representative').then(function(r) {
+                frm.set_value("regional_sales_manager", r.message.sales_representative)
+				// console.log(r.message.sales_representative)
+            })
+            // if (!frm.doc.primary_customer) {
+            //     setTimeout(function() {
+            //         frm.doc.sales_team = []
+            //         frappe.db.get_value("Company",frm.doc.company,"alternate_company", function(r){
+            //         frappe.model.with_doc("Customer", frm.doc.customer, function() {
+            //             var cus_doc = frappe.model.get_doc("Customer", frm.doc.customer)
+            //             $.each(cus_doc.sales_team, function(index, row) {
+            //                 if (row.company == frm.doc.company || row.company == r.alternate_company) {
+            //                     frm.set_value('sales_head', row.sales_person)
+            //                     if (!row.regional_sales_manager) {
+            //                         frm.set_value('regional_sales_manager', row.sales_person)
+            //                     } else {
+            //                         frm.set_value('regional_sales_manager', row.regional_sales_manager)
+            //                     }
+            //                     frm.set_value('dispatch_person', row.sales_manager)
 
-                                if (row.sales_person) {
-                                    let st = frm.add_child("sales_team");
-                                    st.sales_person = row.sales_person
-                                    st.contact_no = row.contact_no
-                                    st.allocated_percentage = row.allocated_percentage
-                                    st.allocated_amount = row.allocated_amount
-                                    st.commission_rate = row.commission_rate
-                                    st.incentives = row.incentives
-                                    st.company = row.company
-                                    st.regional_sales_manager = frm.doc.regional_sales_manager
-                                    st.sales_manager = row.sales_manager
-                                }
-                            }
-                        })
-                        frm.refresh_field("sales_team");
-                    });
-                })
-                }, 1000);
-            }
+            //                     if (row.sales_person) {
+            //                         let st = frm.add_child("sales_team");
+            //                         st.sales_person = row.sales_person
+            //                         st.contact_no = row.contact_no
+            //                         st.allocated_percentage = row.allocated_percentage
+            //                         st.allocated_amount = row.allocated_amount
+            //                         st.commission_rate = row.commission_rate
+            //                         st.incentives = row.incentives
+            //                         st.company = row.company
+            //                         st.regional_sales_manager = frm.doc.regional_sales_manager
+            //                         st.sales_manager = row.sales_manager
+            //                     }
+            //                 }
+            //             })
+            //             frm.refresh_field("sales_team");
+            //         });
+            //     })
+            //     }, 1000);
+            // }
         }
 
     },
     primary_customer: function(frm) {
-        if (frm.doc.primary_customer) {
-            setTimeout(function() {
-                frm.doc.sales_team = []
-                frappe.db.get_value("Company",frm.doc.company,"alternate_company", function(r){
-                frappe.model.with_doc("Customer", frm.doc.primary_customer, function() {
-                    var cus_doc = frappe.model.get_doc("Customer", frm.doc.primary_customer)
-                    $.each(cus_doc.sales_team, function(index, row) {
-                        if (row.company == frm.doc.company) {
-                            frm.set_value('sales_head', row.sales_person)
-                            if (!row.regional_sales_manager) {
-                                frm.set_value('regional_sales_manager', row.sales_person)
-                            } else {
-                                frm.set_value('regional_sales_manager', row.regional_sales_manager)
-                            }
-                            frm.set_value('dispatch_person', row.sales_manager)
-                            if (row.sales_person) {
-                                let st = frm.add_child("sales_team");
-                                st.sales_person = row.sales_person
-                                st.contact_no = row.contact_no
-                                st.allocated_percentage = row.allocated_percentage
-                                st.allocated_amount = row.allocated_amount
-                                st.commission_rate = row.commission_rate
-                                st.incentives = row.incentives
-                                st.company = row.company
-                                st.regional_sales_manager = frm.doc.regional_sales_manager
-                                st.sales_manager = row.sales_manager
-                            }
-                        }
-                    })
+        // if (frm.doc.primary_customer) {
+        //     setTimeout(function() {
+        //         frm.doc.sales_team = []
+        //         frappe.db.get_value("Company",frm.doc.company,"alternate_company", function(r){
+        //         frappe.model.with_doc("Customer", frm.doc.primary_customer, function() {
+        //             var cus_doc = frappe.model.get_doc("Customer", frm.doc.primary_customer)
+        //             $.each(cus_doc.sales_team, function(index, row) {
+        //                 if (row.company == frm.doc.company) {
+        //                     frm.set_value('sales_head', row.sales_person)
+        //                     if (!row.regional_sales_manager) {
+        //                         frm.set_value('regional_sales_manager', row.sales_person)
+        //                     } else {
+        //                         frm.set_value('regional_sales_manager', row.regional_sales_manager)
+        //                     }
+        //                     frm.set_value('dispatch_person', row.sales_manager)
+        //                     if (row.sales_person) {
+        //                         let st = frm.add_child("sales_team");
+        //                         st.sales_person = row.sales_person
+        //                         st.contact_no = row.contact_no
+        //                         st.allocated_percentage = row.allocated_percentage
+        //                         st.allocated_amount = row.allocated_amount
+        //                         st.commission_rate = row.commission_rate
+        //                         st.incentives = row.incentives
+        //                         st.company = row.company
+        //                         st.regional_sales_manager = frm.doc.regional_sales_manager
+        //                         st.sales_manager = row.sales_manager
+        //                     }
+        //                 }
+        //             })
 
-                    frm.refresh_field("sales_team");
-                })
-                });
-            }, 2000);
-        }
+        //             frm.refresh_field("sales_team");
+        //         })
+        //         });
+        //     }, 2000);
+        // }
     },
     before_save: function(frm) {
         if (!frm.doc.primary_customer) {

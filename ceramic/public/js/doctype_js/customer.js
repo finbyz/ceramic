@@ -37,7 +37,7 @@ frappe.ui.form.on('Customer', {
         frm.fields_dict['contract_no'].get_query = function() {
             return {
                 filters: [
-                    ['name', 'like', '%' + frm.doc.contract_no + '%'],
+                    ['name', 'like', '%' + frm.doc.name + '%'],
                     ['docstatus', '!=', 2]
                 ]
             };

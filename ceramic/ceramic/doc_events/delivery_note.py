@@ -15,7 +15,7 @@ from ceramic.api import company_authorization
 
 def before_validate(self, method):
 	# get_address(self)
-	self.sales_team = []
+	# self.sales_team = []
 	self.flags.ignore_permissions = True
 
 	if self.invoice_company == self.company or not self.invoice_company:
@@ -215,7 +215,7 @@ def before_submit(self, method):
 	check_invoice_company(self)
 	check_item_without_pick(self)
 	update_status_pick_list_and_sales_order(self)
-	validate_taxes_sales_invoice(self)
+	# validate_taxes_sales_invoice(self)
 
 	if not self.loading_notes:
 		frappe.throw(_('Loading Notes is mandatory'), frappe.MandatoryError)
@@ -862,11 +862,13 @@ def validate_taxes_and_charges(self):
 
 
 def validate_customer_sales_person(self):
-    doc = frappe.get_doc("Customer", self.customer)
-    if not doc.sales_team or not doc.sales_team[0].sales_person:
-        frappe.throw(_('Mention a Sales Person in Customer {}').format(self.customer))
-    if not any(row.company == self.company for row in doc.sales_team):
-        frappe.throw(_('Mention a Sales Person in Customer {} for company {}').format(self.customer, self.company))
+	doc = frappe.get_doc("Customer", self.customer)
+	if not doc.sales_head and doc.sales_representative and doc.dispatch_person:
+		frappe.throw(_('Mention a Sales Person Head, in Customer {}').format(self.customer))
+    # if not doc.sales_team or not doc.sales_team[0].sales_person:
+    #     frappe.throw(_('Mention a Sales Person in Customer {}').format(self.customer))
+    # if not any(row.company == self.company for row in doc.sales_team):
+    #     frappe.throw(_('Mention a Sales Person in Customer {} for company {}').format(self.customer, self.company))
 
 
 def validate_customer_link_contact(self):

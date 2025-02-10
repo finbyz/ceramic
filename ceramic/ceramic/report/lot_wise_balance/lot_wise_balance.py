@@ -150,20 +150,20 @@ def get_columns(filters):
             "fieldname": "item_code",
             "fieldtype": "link",
             "options": "Item",
-            "width": 180
+            "width": 300
         },
         {
             "label": _("Lot No"),
             "fieldname": "lot_no",
             "fieldtype": "Data",
-            "width": 80
+            "width": 100
         },
         {
             "label": _("Packing Type"),
             "fieldname": "packing_type",
             "fieldtype": "link",
             "options": "Packing Type",			
-            "width": 80
+            "width": 110
         },		
         {
             "label": _("Balance Qty"),
@@ -172,22 +172,17 @@ def get_columns(filters):
             "width": 80
         },
         {
-            "label": _("Unlocked Qty"),
-            "fieldname": "unlocked_qty",
+            "label": _("Picked Qty"),
+            "fieldname": "picked_qty",
             "fieldtype": "Float",
             "width": 80
         },
-        
+       
         
     ]
     if not filters.get('warehouse'):
         columns += [
-            {
-                "label": _("Picked Qty"),
-                "fieldname": "picked_qty",
-                "fieldtype": "Float",
-                "width": 80
-            },
+
             {
                 "label": _("Remaining Qty"),
                 "fieldname": "remaining_qty",
@@ -233,30 +228,43 @@ def get_columns(filters):
     
     if not filters.get('warehouse'):
         columns += [
-            {
-                "label": _("Tile QC Status"),
-                "fieldname": "tile_qc_status",
-                "fieldtype": "Link",
-                "options": "Tile QC status",
-                "width": 70
-            },
-            {
-                "label": _("Other Comments"),
-                "fieldname": "other_comments",
-                "fieldtype": "Data",
-                "width": 70
-            },
-            {
-                "label": _("MOR"),
-                "fieldname": "mor",
-                "fieldtype": "Data",
-                "width": 70
-            }
+            # {
+            #     "label": _("Tile QC Status"),
+            #     "fieldname": "tile_qc_status",
+            #     "fieldtype": "Link",
+            #     "options": "Tile QC status",
+            #     "width": 70
+            # },
+            # {
+            #     "label": _("Other Comments"),
+            #     "fieldname": "other_comments",
+            #     "fieldtype": "Data",
+            #     "width": 70
+            # },
+            # {
+            #     "label": _("MOR"),
+            #     "fieldname": "mor",
+            #     "fieldtype": "Data",
+            #     "width": 70
+            # }
         ]
         
     
 
     columns += [
+        {
+            "label": _("Quality"),
+            "fieldname": "tile_quality",
+            "fieldtype": "Data",
+            "width": 70
+        },
+        {
+            "label": _("Item Group"),
+            "fieldname": "item_group",
+            "fieldtype": "Link",
+            "options": "Item Group",
+            "width": 250
+        },
         {
             "label": _("Date"),
             "fieldname": "posting_date",
@@ -270,49 +278,45 @@ def get_columns(filters):
             "options": "Batch",
             "width": 100
         },
-        {
-            "label": _("Item Group"),
-            "fieldname": "item_group",
-            "fieldtype": "Link",
-            "options": "Item Group",
-            "width": 180
-        },
-        {
-            "label": _("Quality"),
-            "fieldname": "tile_quality",
-            "fieldtype": "Data",
-            "width": 70
-        },
+        
+       
         {
             "label": _("Item Design"),
             "fieldname": "item_design",
             "fieldtype": "Data",
             "width": 100
         },
+        # {
+        #     "label": _("Opening Qty"),
+        #     "fieldname": "opening_qty",
+        #     "fieldtype": "Float",
+        #     "width": 80
+        # },
+        # {
+        #     "label": _("In Qty"),
+        #     "fieldname": "in_qty",
+        #     "fieldtype": "Float",
+        #     "width": 80
+        # },
+        # {
+        #     "label": _("Out Qty"),
+        #     "fieldname": "out_qty",
+        #     "fieldtype": "Float",
+        #     "width": 80
+        # },
+        # {
+        #     "label": _("image"),
+        #     "fieldname": "image",
+        #     "fieldtype": "data",
+        #     "width": 80
+        # }
         {
-            "label": _("Opening Qty"),
-            "fieldname": "opening_qty",
+            "label": _("Unlocked Qty"),
+            "fieldname": "unlocked_qty",
             "fieldtype": "Float",
             "width": 80
         },
-        {
-            "label": _("In Qty"),
-            "fieldname": "in_qty",
-            "fieldtype": "Float",
-            "width": 80
-        },
-        {
-            "label": _("Out Qty"),
-            "fieldname": "out_qty",
-            "fieldtype": "Float",
-            "width": 80
-        },
-        {
-            "label": _("image"),
-            "fieldname": "image",
-            "fieldtype": "data",
-            "width": 80
-        }
+        
     ]
     if filters.get('warehouse'):
         columns +=[

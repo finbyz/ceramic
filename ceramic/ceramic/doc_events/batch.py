@@ -5,6 +5,7 @@ from erpnext.accounts.utils import get_fiscal_year
 from erpnext.stock.doctype.batch.batch import Batch
 from erpnext.stock.doctype.batch.batch import batch_uses_naming_series, get_name_from_hash, _get_batch_prefix, _make_naming_series_key
 from frappe.utils.jinja import render_template
+from frappe.utils import getdate
 
 def get_fiscal(date):
 	fy = get_fiscal_year(date)[0]
