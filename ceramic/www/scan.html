@@ -23,8 +23,11 @@
         scanner.render(onScanSuccess, onScanError);
 
         function onScanSuccess(decodedText) {
-            document.getElementById("result").textContent = "Scanned: " + decodedText;
+            // Make the "Scanned" text a clickable link
+            const resultElement = document.getElementById("result");
+            resultElement.innerHTML = 'Scanned: <a href="' + decodedText + '" target="_blank" style="color: green; text-decoration: underline;">' + decodedText + '</a>';
 
+            // Set up the "Open Scanned Link" functionality
             if (decodedText.startsWith("http") || decodedText.startsWith("www")) {
                 let openLink = document.getElementById("open_link");
                 openLink.href = decodedText;
