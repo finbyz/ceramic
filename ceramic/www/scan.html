@@ -1,0 +1,41 @@
+{% extends "templates/web.html" %}
+
+{% block page_content %}
+<h2>QR Code Scanner</h2>
+
+<!-- Scanner UI -->
+<div id="reader" style="width: 100%; max-width: 500px;"></div>
+
+<!-- Display Scanned Result -->
+<p id="result" style="font-size: 20px; margin-top: 10px; color: green;"></p>
+<a id="open_link" href="#" target="_blank" style="display: none; font-size: 18px; color: blue; text-decoration: underline;">Open Scanned Link</a>
+
+<!-- QR Scanner Library -->
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const scanner = new Html5QrcodeScanner("reader", {
+            fps: 10,
+            qrbox: { width: 250, height: 250 }
+        });
+
+        scanner.render(onScanSuccess, onScanError);
+
+        function onScanSuccess(decodedText) {
+            document.getElementById("result").textContent = "Scanned: " + decodedText;
+
+            if (decodedText.startsWith("http") || decodedText.startsWith("www")) {
+                let openLink = document.getElementById("open_link");
+                openLink.href = decodedText;
+                openLink.textContent = "Open Scanned Link";
+                openLink.style.display = "block";
+            }
+        }
+
+        function onScanError(error) {
+            console.warn("QR Scan Error:", error);
+        }
+    });
+</script>
+{% endblock %}
