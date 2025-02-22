@@ -11,6 +11,18 @@ frappe.ui.form.on('Contract', {
                 };
             }
         });
+        frm.set_query('signee', function () {
+            console.log("Setting query for signee field");
+            if (frm.doc.party_name) {
+                return {
+                    query: 'frappe.contacts.doctype.contact.contact.contact_query',
+                    filters: {
+                        link_doctype: frm.doc.party_type,
+                        link_name: frm.doc.party_name
+                    }
+                };
+            }
+        });
         frm.fields_dict['contract_cheque_number_for_security'].grid.get_field('bank_name').get_query = function() {
            
             return {
