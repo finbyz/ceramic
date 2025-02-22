@@ -494,5 +494,9 @@ fixtures = [
     {
         "dt": "Custom Field",
         "filters": {"module": ["in", ["Ceramic"]]},
+    },
+	{
+        "dt": "Property Setter",
+        "filters": {"module": ["in", ["Ceramic"]]},
     }
 ]
