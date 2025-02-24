@@ -337,6 +337,7 @@ def before_naming(self, method):
 
 def on_submit(self, test):
     company_authorization(self)
+    contract_status_validation(self)
     # cond=""
     # ig_dict = {}
     # for i in self.items:
@@ -1236,3 +1237,9 @@ def get_received_items(reference_name, doctype, reference_fieldname):
     )
 
     return received_items_map
+
+def contract_status_validation(self):
+
+    if self.contract and self.submit_si_without_valid_contract == 0:
+        if not (self.contract.contract_completion_status == "Completed" and self.contract.status == "Active"):
+            frappe.throw("Please select a contract that is 'Completed' and 'Active'.")
