@@ -305,6 +305,9 @@ doctype_js = {
 }
 
 doc_events = {
+	"Contract":{
+		"on_submit":"ceramic.ceramic.doc_events.contract.on_submit"
+	},
 	"User":{
 		"validate":"ceramic.api.validate_default_user"
 	},
