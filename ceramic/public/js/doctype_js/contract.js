@@ -40,5 +40,23 @@ frappe.ui.form.on('Contract', {
                 }
             };
         };
+    },
+    party_name: function(frm) {
+    if (!frm.doc.party_name) {
+        // If party_name is empty, clear the state field
+        frm.set_value("state", "");
+    } else {
+        frappe.call({
+            method: "ceramic.ceramic.doc_events.contract.get_customer_state",
+            args: {
+                customer: frm.doc.party_name
+            },
+            callback: function(r) {
+                if (r.message) {
+                    frm.set_value("state", r.message);
+                }
+            }
+        });
     }
+}
 });
