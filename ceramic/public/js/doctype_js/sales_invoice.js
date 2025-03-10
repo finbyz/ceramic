@@ -962,6 +962,10 @@ frappe.ui.form.on('Sales Invoice', {
                 frm.set_value("regional_sales_manager", r.message.sales_representative)
 				// console.log(r.message.sales_representative)
             })
+			frappe.db.get_value("Customer", frm.doc.customer, 'submit_si_without_valid_contract').then(function(r) {
+                frm.set_value("submit_si_without_valid_contract", r.message.submit_si_without_valid_contract)
+				console.log(r.message.submit_si_without_valid_contract)
+            })
             // if (!frm.doc.primary_customer) {
             //     setTimeout(function() {
             //         frm.doc.sales_team = []
