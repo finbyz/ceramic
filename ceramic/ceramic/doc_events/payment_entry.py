@@ -713,13 +713,13 @@ def unallocate_payment(child_doc_name,parent_doc_name,reference_doctype,referenc
                 if ref_child_name:
                     unallocate_payment(ref_child_name, doc.pe_ref, reference_doctype, ref_field_voucher, adv_adj, update_outstanding)
 
-        update_outstanding_amt(
-            doc.paid_from if doc.payment_type == "Receive" else doc.paid_to,
-            doc.party_type,
-            doc.party,
-            reference_doctype,
-            reference_name
-        )
+        # update_outstanding_amt(
+        #     doc.paid_from if doc.payment_type == "Receive" else doc.paid_to,
+        #     doc.party_type,
+        #     doc.party,
+        #     reference_doctype,
+        #     reference_name
+        # )
 
         ref_doc = frappe.get_doc(reference_doctype, reference_name)
         ref_doc.delink_advance_entries(doc.name)

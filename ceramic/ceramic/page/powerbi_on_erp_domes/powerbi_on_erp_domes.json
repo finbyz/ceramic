@@ -1,18 +1,19 @@
 {
  "content": null,
- "creation": "2025-01-06 09:20:44.918097",
+ "creation": "2025-01-13 12:55:55.048746",
  "docstatus": 0,
  "doctype": "Page",
  "idx": 0,
- "modified": "2025-01-06 09:20:44.918097",
+ "modified": "2025-01-13 12:55:55.048746",
  "modified_by": "Administrator",
  "module": "Ceramic",
- "name": "company-vs-item",
+ "name": "powerbi-on-erp-domes",
  "owner": "Administrator",
- "page_name": "company-vs-item",
+ "page_name": "powerbi-on-erp-domes",
  "roles": [],
  "script": null,
  "standard": "Yes",
  "style": null,
- "system_page": 0
+ "system_page": 0,
+ "title": "PowerBi on erp-Domestic Sales"
 }

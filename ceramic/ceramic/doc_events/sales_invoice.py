@@ -391,6 +391,7 @@ def on_cancel(self, test):
     cancel_main_sales_invoice(self)
     update_invoice_status_on_cancel(self)
     remove_delivery_note_ref(self)
+    remove_contract_no_ref(self)
     
     
 def remove_delivery_note_ref(self):
@@ -769,6 +770,7 @@ def validate(self, method):
     # 	validate_tax_template(self)
     set_remarks(self)
     set_letter_head(self)
+    # contract_status_validation(self)
     
 def set_letter_head(self):
     if (self.company):
@@ -1239,7 +1241,22 @@ def get_received_items(reference_name, doctype, reference_fieldname):
     return received_items_map
 
 def contract_status_validation(self):
+    if not self.contract_no:
+        frappe.throw("Please Select Valid Contract")
 
-    if self.contract and self.submit_si_without_valid_contract == 0:
-        if not (self.contract.contract_completion_status == "Completed" and self.contract.status == "Active"):
+    if self.contract_no and self.submit_si_without_valid_contract == 0:
+        co = frappe.get_doc("Contract", self.contract_no)
+        
+        if not (co.contract_completion_status == "Completed" and co.status == "Active"):
             frappe.throw("Please select a contract that is 'Completed' and 'Active'.")
+
+def remove_contract_no_ref(self):
+    if self.contract_no:
+        frappe.db.set_value(
+            "Sales Invoice",
+            self.name,
+            "contract",
+            "",
+            update_modified=True
+        )
+    frappe.db.commit()

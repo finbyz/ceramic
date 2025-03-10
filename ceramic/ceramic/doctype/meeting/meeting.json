@@ -17,7 +17,7 @@
   "posting_date",
   "column_break",
   "contact_person",
-  "mobile_no",
+  "phone_no",
   "meeting_start_location",
   "longitude_start",
   "longitude_end",
@@ -76,12 +76,6 @@
    "fieldtype": "Date",
    "hidden": 1,
    "label": "Posting Date"
-  },
-  {
-   "fetch_from": "contact_person.mobile_no",
-   "fieldname": "mobile_no",
-   "fieldtype": "Data",
-   "label": "Mobile No"
   },
   {
    "fieldname": "participants",
@@ -163,12 +157,19 @@
    "fieldname": "meeting_end_location",
    "fieldtype": "Data",
    "label": "Meeting End Location"
+  },
+  {
+   "fetch_from": "contact_person.phone",
+   "fieldname": "phone_no",
+   "fieldtype": "Data",
+   "label": "Phone No",
+   "read_only": 1
   }
  ],
  "icon": "fa fa-handshake-o",
  "is_submittable": 1,
  "links": [],
- "modified": "2025-01-16 10:59:50.383964",
+ "modified": "2025-01-16 11:16:23.858436",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Meeting",

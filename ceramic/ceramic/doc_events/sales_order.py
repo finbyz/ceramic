@@ -13,7 +13,8 @@ import datetime
 from frappe.utils.background_jobs import enqueue, get_jobs
 
 def before_submit(self, method):
-	validate_taxes_and_charges(self)
+	pass
+	# validate_taxes_and_charges(self)
 
 def before_validate(self, method):
 	set_dispatch_person_mobile(self)
@@ -24,13 +25,13 @@ def before_validate(self, method):
 	if not self.primary_customer:
 		self.primary_customer = self.customer
 	
-	update_tax_paid_check_in_taxes(self)
+	# update_tax_paid_check_in_taxes(self)
 
 def validate(self, method):
 	calculate_order_priority(self)
 	calculate_rate(self)
-	update_discounted_amount(self)
-	update_discounted_net_total(self)
+	# update_discounted_amount(self)
+	# update_discounted_net_total(self)
 	# create_main_sales_order(self)
 
 def on_submit(self, method):
@@ -185,7 +186,7 @@ def create_main_sales_order(self):
 				"field_map": {
 					"item_name": "item_name",
 					"item_code": "item_code",
-					"rate": "discounted_rate",
+					"rate": "rate",
 					"qty": "real_qty",
 					
 					"warehouse":"warehouse",
@@ -506,19 +507,20 @@ def checking_real_qty(self):
 def before_validate_after_submit(self, method):
 	setting_real_qty(self)
 	calculate_order_priority(self)
-	update_discounted_amount(self)
+	# update_discounted_amount(self)
 	update_idx(self)
 
 def validate_after_submit(self, method):
-	update_discounted_net_total(self)
+	pass
+	# update_discounted_net_total(self)
 
 def before_update_after_submit(self, method):
 	setting_real_qty(self)
 	calculate_order_priority(self)
-	self.calculate_taxes_and_totals()
-	update_discounted_amount(self)
+	# self.calculate_taxes_and_totals()
+	# update_discounted_amount(self)
 	update_idx(self)
-	update_discounted_net_total(self)
+	# update_discounted_net_total(self)
 	update_order_rank(self)
 	update_linked_order(self)
 	update_comment(self)
@@ -529,7 +531,7 @@ def on_update_after_submit(self, method):
 	update_sales_order_total_values(self)
 	update_order_rank(self)
 	update_item_series(self)
-	update_taxes_and_charges(self)
+	# update_taxes_and_charges(self)
 
 def update_taxes_and_charges(self):
 	get_tax_template_details = get_tax_template(self.tax_category, self.company, self.tax_paid)

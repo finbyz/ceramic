@@ -171,7 +171,7 @@ def before_validate(self, method):
 			item.full_rate = 0
 			item.full_qty = 0
 
-	update_discounted_net_total(self)
+	# update_discounted_net_total(self)
 
 def update_discounted_net_total(self):
 	self.discounted_total = sum(x.discounted_amount for x in self.items)

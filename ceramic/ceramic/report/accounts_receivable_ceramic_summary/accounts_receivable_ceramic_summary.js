@@ -6,29 +6,22 @@ frappe.query_reports["Accounts Receivable Ceramic Summary"] = {
 		{
 			"fieldname":"company",
 			"label": __("Company"),
-			"fieldtype": "MultiSelectList",
-			"default": [frappe.defaults.get_user_default("Company")],
-			"get_data": function (text) {
-				return frappe.db.get_link_options('Company', text, {
-					authority : 'Unauthorized'
-				})
-			},
-			"change": function () {
-				frappe.query_report.refresh();
-			}
+			"fieldtype": "Link",
+			"options": "Company",
+			"default": frappe.defaults.get_user_default("Company")
+		},
+		{
+			"fieldname":"report_date",
+			"label": __("Posting Date"),
+			"fieldtype": "Date",
+			"default": frappe.datetime.get_today()
 		},
 		{
 			"fieldname":"ageing_based_on",
 			"label": __("Ageing Based On"),
 			"fieldtype": "Select",
 			"options": 'Posting Date\nDue Date',
-			"default": "Posting Date"
-		},
-		{
-			"fieldname":"report_date",
-			"label": __("As on Date"),
-			"fieldtype": "Date",
-			"default": frappe.datetime.get_today()
+			"default": "Due Date"
 		},
 		{
 			"fieldname":"range1",
@@ -79,30 +72,27 @@ frappe.query_reports["Accounts Receivable Ceramic Summary"] = {
 			}
 		},
 		{
-			"fieldname":"customer",
-			"label": __("Customer"),
-			"fieldtype": "Link",
-			"options": "Customer",
-			// on_change: () => {
-			// 	var customer = frappe.query_report.get_filter_value('customer');
-			// 	// var company = frappe.query_report.get_filter_value('company');
-			// 	if (customer) {
-			// 		frappe.db.get_value('Customer', customer, ["tax_id", "customer_name"], function(value) {
-			// 			frappe.query_report.set_filter_value('tax_id', value["tax_id"]);
-			// 			frappe.query_report.set_filter_value('customer_name', value["customer_name"]);
-			// 		});
+			"fieldname":"party_type",
+			"label": __("Party Type"),
+			"fieldtype": "Autocomplete",
+			options: get_party_type_options(),
+			on_change: function() {
+				frappe.query_report.set_filter_value('party', "");
+				frappe.query_report.toggle_filter_display('customer_group', frappe.query_report.get_filter_value('party_type') !== "Customer");
+			}
+		},
+		{
+			"fieldname":"party",
+			"label": __("Party"),
+			"fieldtype": "MultiSelectList",
+			get_data: function(txt) {
+				if (!frappe.query_report.filters) return;
 
-			// 		// frappe.db.get_value('Customer Credit Limit', {'parent': customer, 'company': company},
-			// 		// 	["credit_limit"], function(value) {
-			// 		// 	if (value) {
-			// 		// 		frappe.query_report.set_filter_value('credit_limit', value["credit_limit"]);
-			// 		// 	}
-			// 		// }, "Customer");
-			// 	} else {
-			// 		frappe.query_report.set_filter_value('tax_id', "");
-			// 		frappe.query_report.set_filter_value('customer_name', "");
-			// 	}
-			// }
+				let party_type = frappe.query_report.get_filter_value('party_type');
+				if (!party_type) return;
+
+				return frappe.db.get_link_options(party_type, txt);
+			},
 		},
 		{
 			"fieldname":"customer_group",
@@ -111,30 +101,26 @@ frappe.query_reports["Accounts Receivable Ceramic Summary"] = {
 			"options": "Customer Group"
 		},
 		{
+			"fieldname":"payment_terms_template",
+			"label": __("Payment Terms Template"),
+			"fieldtype": "Link",
+			"options": "Payment Terms Template"
+		},
+		{
 			"fieldname":"territory",
 			"label": __("Territory"),
 			"fieldtype": "Link",
 			"options": "Territory"
 		},
 		{
-			"fieldname":"primary_customer",
-			"label": __("Primary Customer"),
+			"fieldname":"sales_partner",
+			"label": __("Sales Partner"),
 			"fieldtype": "Link",
-			"options": "Customer",
-			get_query: () => {
-				return { query: "ceramic.controllers.queries.new_customer_query" }
-			}
-
+			"options": "Sales Partner"
 		},
 		{
 			"fieldname":"sales_person",
-			"label": __("Sales Head"),
-			"fieldtype": "Link",
-			"options": "Sales Person"
-		},
-		{
-			"fieldname":"regional_sales_manager",
-			"label": __("RSM"),
+			"label": __("Sales Person"),
 			"fieldtype": "Link",
 			"options": "Sales Person"
 		},
@@ -142,22 +128,42 @@ frappe.query_reports["Accounts Receivable Ceramic Summary"] = {
 			"fieldname":"based_on_payment_terms",
 			"label": __("Based On Payment Terms"),
 			"fieldtype": "Check",
+		},
+		{
+			"fieldname":"show_future_payments",
+			"label": __("Show Future Payments"),
+			"fieldtype": "Check",
+		},
+		{
+			"fieldname":"show_gl_balance",
+			"label": __("Show GL Balance"),
+			"fieldtype": "Check",
+		},
+		{
+			"fieldname": "for_revaluation_journals",
+			"label": __("Revaluation Journals"),
+			"fieldtype": "Check",
 		}
 	],
 
 	onload: function(report) {
 		report.page.add_inner_button(__("Accounts Receivable Ceramic"), function() {
 			var filters = report.get_values();
-			frappe.set_route('query-report', 'Accounts Receivable Ceramic', { company: filters.company });
+			frappe.set_route('query-report', 'Accounts Receivable Ceramic', {company: filters.company});
 		});
 	}
 }
 
-erpnext.dimension_filters.forEach((dimension) => {
-	frappe.query_reports["Accounts Receivable Summary"].filters.splice(9, 0 ,{
-		"fieldname": dimension["fieldname"],
-		"label": __(dimension["label"]),
-		"fieldtype": "Link",
-		"options": dimension["document_type"]
+erpnext.utils.add_dimensions('Accounts Receivable Summary', 9);
+
+function get_party_type_options() {
+	let options = [];
+	frappe.db.get_list(
+		"Party Type", {filters:{"account_type": "Receivable"}, fields:['name']}
+	).then((res) => {
+		res.forEach((party_type) => {
+			options.push(party_type.name);
+		});
 	});
-});
+	return options;
+}

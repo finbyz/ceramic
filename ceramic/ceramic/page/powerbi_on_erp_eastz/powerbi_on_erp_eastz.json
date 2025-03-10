@@ -1,18 +1,19 @@
 {
  "content": null,
- "creation": "2025-01-06 09:19:41.605148",
+ "creation": "2025-01-13 09:40:02.641071",
  "docstatus": 0,
  "doctype": "Page",
  "idx": 0,
- "modified": "2025-01-06 09:19:41.605148",
+ "modified": "2025-01-13 09:40:02.641071",
  "modified_by": "Administrator",
  "module": "Ceramic",
- "name": "state",
+ "name": "powerbi-on-erp-eastz",
  "owner": "Administrator",
- "page_name": "state",
+ "page_name": "powerbi-on-erp-eastz",
  "roles": [],
  "script": null,
  "standard": "Yes",
  "style": null,
- "system_page": 0
+ "system_page": 0,
+ "title": "PowerBi on erp-EastZone Sales"
 }

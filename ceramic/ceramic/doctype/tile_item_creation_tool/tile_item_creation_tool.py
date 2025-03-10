@@ -189,6 +189,9 @@ class TileItemCreationTool(Document):
                 item.punch_no = self.punch_no
                 item.tile_thickness = self.tile_thickness
                 item.authority = "Authorized"
+                item.tile_grade=tile_grade
+                item.tile_quality=tile.tile_quality
+                item.item_design=self.item_design
                 item.tile_anti_slip_properties = self.tile_anti_slip_properties
 
                 tile.db_set('item_code', item.item_code)

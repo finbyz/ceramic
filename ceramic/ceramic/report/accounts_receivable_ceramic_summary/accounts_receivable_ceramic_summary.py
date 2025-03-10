@@ -1,19 +1,18 @@
 # Copyright (c) 2015, Frappe Technologies Pvt. Ltd. and Contributors and contributors
 # For license information, please see license.txt
 
-from __future__ import unicode_literals
 import frappe
 from frappe import _, scrub
-from frappe.utils import flt, cint, add_to_date
-#from erpnext.accounts.party import get_partywise_advanced_payment_amount
-from ceramic.ceramic.report.accounts_receivable_ceramic.accounts_receivable_ceramic import ReceivablePayableReport
-from six import iteritems
+from frappe.utils import cint, flt
+
+from erpnext.accounts.party import get_partywise_advanced_payment_amount
+from erpnext.accounts.report.accounts_receivable.accounts_receivable import ReceivablePayableReport
+
 
 def execute(filters=None):
 	args = {
-		"party_type": "Customer",
+		"account_type": "Receivable",
 		"naming_by": ["Selling Settings", "cust_master_name"],
-		"range_wise_data":True
 	}
 
 	return AccountsReceivableSummary(filters).run(args)
@@ -21,8 +20,13 @@ def execute(filters=None):
 
 class AccountsReceivableSummary(ReceivablePayableReport):
 	def run(self, args):
-		self.party_type = args.get('party_type')
-		self.party_naming_by = frappe.db.get_value(args.get("naming_by")[0], None, args.get("naming_by")[1])
+		self.account_type = args.get("account_type")
+		self.party_type = frappe.db.get_all(
+			"Party Type", {"account_type": self.account_type}, pluck="name"
+		)
+		self.party_naming_by = frappe.db.get_value(
+			args.get("naming_by")[0], None, args.get("naming_by")[1]
+		)
 		self.get_columns()
 		self.get_data(args)
 		return self.columns, self.data
@@ -32,103 +36,59 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 		self.receivables = ReceivablePayableReport(self.filters).run(args)[1]
 
 		self.get_party_total(args)
-		if args.get("range_wise_data"):
-			self.get_range_wise_data()
 
-		for party, party_dict in iteritems(self.party_total):
-			if party_dict.outstanding == 0 and party_dict.bank_outstanding == 0 and party_dict.cash_outstanding ==0:
+		party = None
+		for party_type in self.party_type:
+			if self.filters.get(scrub(party_type)):
+				party = self.filters.get(scrub(party_type))
+
+		party_advance_amount = (
+			get_partywise_advanced_payment_amount(
+				self.party_type,
+				self.filters.report_date,
+				self.filters.show_future_payments,
+				self.filters.company,
+				party=party,
+			)
+			or {}
+		)
+
+		if self.filters.show_gl_balance:
+			gl_balance_map = get_gl_balance(self.filters.report_date, self.filters.company)
+
+		for party, party_dict in self.party_total.items():
+			if party_dict.outstanding == 0:
 				continue
 
 			row = frappe._dict()
 
+			row.party = party
 			if self.party_naming_by == "Naming Series":
-				row.party_name = frappe.get_cached_value(self.party_type, party, scrub(self.party_type) + "_name")
+				if self.account_type == "Payable":
+					doctype = "Supplier"
+					fieldname = "supplier_name"
+				else:
+					doctype = "Customer"
+					fieldname = "customer_name"
+				row.party_name = frappe.get_cached_value(doctype, party, fieldname)
 
 			row.update(party_dict)
 
-			if args.get("range_wise_data"):
-				party_wise_balance_dict = self.party_wise_balance_data.get(row.party)
-				party_wise_credit_debit_dict = self.party_wise_credit_debit_data.get(row.party)
+			# Advance against party
+			row.advance = party_advance_amount.get(party, 0)
 
-				if party_wise_balance_dict:
-					balance_range1 = party_wise_balance_dict.get("range1") or 0
-					balance_range2 = party_wise_balance_dict.get("range2") or 0
-					balance_range3 = party_wise_balance_dict.get("range3") or 0
-					balance_range4 = party_wise_balance_dict.get("range4") or 0
-				else:
-					balance_range1 = 0
-					balance_range2 = 0
-					balance_range3 = 0
-					balance_range4 = 0				
+			# In AR/AP, advance shown in paid columns,
+			# but in summary report advance shown in separate column
+			row.paid -= row.advance
 
-				if party_wise_credit_debit_dict:
-					credit_debit_range1 = party_wise_credit_debit_dict.get("range1") or 0
-					credit_debit_range2 = party_wise_credit_debit_dict.get("range2") or 0
-					credit_debit_range3 = party_wise_credit_debit_dict.get("range3") or 0
-					credit_debit_range4 = party_wise_credit_debit_dict.get("range4") or 0
-				else:
-					credit_debit_range1 = 0
-					credit_debit_range2 = 0
-					credit_debit_range3 = 0
-					credit_debit_range4 = 0
+			if self.filters.show_gl_balance:
+				row.gl_balance = gl_balance_map.get(party)
+				row.diff = flt(row.outstanding) - flt(row.gl_balance)
 
-				row.range1 = max(0,balance_range1 - credit_debit_range1)
-				row.range2 = max(0,balance_range2 - credit_debit_range2)
-				row.range3 = max(0,balance_range3 - credit_debit_range3)
-				row.range4 = max(0,balance_range4 - credit_debit_range4)
+			if self.filters.show_future_payments:
+				row.remaining_balance = flt(row.outstanding) - flt(row.future_amount)
 
 			self.data.append(row)
-			self.data = sorted(self.data, key = lambda i: (i['primary_customer'], i['party'])) 
-
-	def get_range_wise_data(self):
-		if not (self.filters.range1 and self.filters.range2 and self.filters.range3 and self.filters.range4):
-			self.filters.range1, self.filters.range2, self.filters.range3, self.filters.range4 = 30, 60, 90, 120
-
-		self.party_wise_balance_data = {}
-		self.party_wise_credit_debit_data = {}
-
-		# if party_tuple:
-		for i, days in enumerate([self.filters.range1, self.filters.range2, self.filters.range3, self.filters.range4]):
-			to_date = add_to_date(self.filters.report_date, days=-days)
-			
-			cond = ""
-			if self.filters.company:
-				cond += " and company in %(company)s"
-
-			total_balance = frappe.db.sql(f"""
-				select
-					IF(party_type = "Customer", SUM(debit_in_account_currency - credit_in_account_currency), SUM(credit_in_account_currency - debit_in_account_currency)) as balance, party
-				from
-					`tabGL Entry`
-				where
-					party_type = '{self.party_type}' and
-					is_cancelled = 0 and posting_date <= '{to_date}'{cond}
-				group by party
-			""", self.filters, as_dict= True)
-
-			credit_or_debit = frappe.db.sql(f"""
-				select
-					IF(party_type = "Customer", SUM(credit_in_account_currency), SUM(debit_in_account_currency)) as credit_debit, party
-				from
-					`tabGL Entry`
-				where
-					party_type = '{self.party_type}' and is_cancelled = 0 and
-					posting_date > '{to_date}' and posting_date <= '{self.filters.report_date}'{cond}
-				group by party
-			""", self.filters, as_dict= True)
-
-			for row in total_balance:
-				if self.party_wise_balance_data.get(row.party):
-					self.party_wise_balance_data[row.party].update({'range'+ str(i+1): flt(row.balance)})
-				else:
-					self.party_wise_balance_data[row.party] = frappe._dict({'range'+ str(i+1): flt(row.balance)})
-
-			for row in credit_or_debit:
-				if self.party_wise_credit_debit_data.get(row.party):
-					self.party_wise_credit_debit_data[row.party].update({'range'+ str(i+1): flt(row.credit_debit)})
-				else:
-					self.party_wise_credit_debit_data[row.party] = frappe._dict({'range'+ str(i+1): flt(row.credit_debit)})
-
 
 	def get_party_total(self, args):
 		self.party_total = frappe._dict()
@@ -137,100 +97,145 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 			self.init_party_total(d)
 
 			# Add all amount columns
-			for k in list(self.party_total[d.party+(d.primary_customer or '')]):
-				if k not in ["currency", "sales_person", "party", "primary_customer"]:
-
-					self.party_total[d.party+(d.primary_customer or '')][k] += d.get(k, 0.0)
+			for k in list(self.party_total[d.party]):
+				if isinstance(self.party_total[d.party][k], float):
+					self.party_total[d.party][k] += d.get(k) or 0.0
 
 			# set territory, customer_group, sales person etc
 			self.set_party_details(d)
 
 	def init_party_total(self, row):
-		self.party_total.setdefault(row.party+(row.primary_customer or ''), frappe._dict({
-			"party": row.party,
-			"primary_customer": row.primary_customer or '',
-			"invoiced": 0.0,
-			"billed_amount": 0.0,
-			"cash_amount": 0.0,
-			"paid": 0.0,
-			"cash_paid": 0.0,
-			"bank_paid": 0.0,
-			"credit_note": 0.0,
-			"outstanding": 0.0,
-			"bank_outstanding": 0.0,
-			"cash_outstanding": 0.0,
-			"credit_note": 0.0,
-			"billed_credit_note": 0.0,
-			"cash_credit_note": 0.0,
-			"range1": 0.0,
-			"range2": 0.0,
-			"range3": 0.0,
-			"range4": 0.0,
-			"range5": 0.0,
-			"sales_person": []
-		}))
+		self.party_total.setdefault(
+			row.party,
+			frappe._dict(
+				{
+					"invoiced": 0.0,
+					"paid": 0.0,
+					"credit_note": 0.0,
+					"outstanding": 0.0,
+					"range1": 0.0,
+					"range2": 0.0,
+					"range3": 0.0,
+					"range4": 0.0,
+					"range5": 0.0,
+					"total_due": 0.0,
+					"future_amount": 0.0,
+					"sales_person": [],
+					"party_type": row.party_type,
+				}
+			),
+		)
 
 	def set_party_details(self, row):
-		self.party_total[row.party+(row.primary_customer or '')].currency = row.currency
+		self.party_total[row.party].currency = row.currency
 
-		for key in ('territory', 'customer_group', 'supplier_group'):
+		for key in ("territory", "customer_group", "supplier_group"):
 			if row.get(key):
-				self.party_total[row.party+(row.primary_customer or '')][key] = row.get(key)
-
+				self.party_total[row.party][key] = row.get(key, "")
 		if row.sales_person:
-			self.party_total[row.party+(row.primary_customer or '')].sales_person.append(row.sales_person)
+			self.party_total[row.party].sales_person.append(row.get("sales_person", ""))
+
+		if self.filters.sales_partner:
+			self.party_total[row.party]["default_sales_partner"] = row.get("default_sales_partner", "")
 
 	def get_columns(self):
 		self.columns = []
-		self.add_column(label=_(self.party_type), fieldname='party',
-			fieldtype='Link', options=self.party_type, width=180)
-		self.add_column(_('Primary Customer'), fieldname='primary_customer', fieldtype='Data')
-		self.add_column(_('Bank Outstanding Amoun'), fieldname='bank_outstanding')
-		self.add_column(_('Cash Outstanding Amount'), fieldname='cash_outstanding')
-		self.add_column(_('Total Outstanding Amount'), fieldname='outstanding')
-		#self.add_column(_('Billed Amount'), fieldname='billed_amount')
-		#self.add_column(_('Cash Amount'), fieldname='cash_amount')
-		self.add_column(_('Invoiced Amount'), fieldname='invoiced')
-		#if self.party_type == "Customer":
-		#	self.add_column(_('Billed Credit Note'), fieldname='billed_credit_note')
-		#	self.add_column(_('Cash Credit Note'), fieldname='cash_credit_note')
-		#	self.add_column(_('Total Credit Note'), fieldname='credit_note')
-		#else:
-		#	# note: fieldname is still `credit_note`
-		#	self.add_column(_('Billed Debit Note'), fieldname='billed_credit_note')
-		#	self.add_column(_('Cash Debit Note'), fieldname='cash_credit_note')
-		#	self.add_column(_('Debit Note'), fieldname='credit_note')
-		#self.add_column(_('Bank Paid Amount'), fieldname='bank_paid')
-		#self.add_column(_('Cash Paid Amount'), fieldname='cash_paid')
-		#self.add_column(_('Total Paid Amount'), fieldname='paid')
+		self.add_column(
+			label=_("Party Type"),
+			fieldname="party_type",
+			fieldtype="Data",
+			width=100,
+		)
+		self.add_column(
+			label=_("Party"),
+			fieldname="party",
+			fieldtype="Dynamic Link",
+			options="party_type",
+			width=180,
+		)
 
 		if self.party_naming_by == "Naming Series":
-			self.add_column(_('{0} Name').format(self.party_type),
-				fieldname = 'party_name', fieldtype='Data')
+			self.add_column(
+				label=_("Supplier Name") if self.account_type == "Payable" else _("Customer Name"),
+				fieldname="party_name",
+				fieldtype="Data",
+			)
 
-		credit_debit_label = "Credit Note" if self.party_type == 'Customer' else "Debit Note"
+		credit_debit_label = "Credit Note" if self.account_type == "Receivable" else "Debit Note"
 
-		# self.add_column(_(credit_debit_label), fieldname='credit_note')
+		self.add_column(_("Advance Amount"), fieldname="advance")
+		self.add_column(_("Invoiced Amount"), fieldname="invoiced")
+		self.add_column(_("Paid Amount"), fieldname="paid")
+		self.add_column(_(credit_debit_label), fieldname="credit_note")
+		self.add_column(_("Outstanding Amount"), fieldname="outstanding")
+
+		if self.filters.show_gl_balance:
+			self.add_column(_("GL Balance"), fieldname="gl_balance")
+			self.add_column(_("Difference"), fieldname="diff")
 
 		self.setup_ageing_columns()
 
-		if self.party_type == "Customer":
-			self.add_column(label=_('Territory'), fieldname='territory', fieldtype='Link',
-				options='Territory')
-			self.add_column(label=_('Customer Group'), fieldname='customer_group', fieldtype='Link',
-				options='Customer Group')
-			if self.filters.show_sales_person:
-				self.add_column(label=_('Sales Person'), fieldname='sales_person', fieldtype='Data')
-		else:
-			self.add_column(label=_('Supplier Group'), fieldname='supplier_group', fieldtype='Link',
-				options='Supplier Group')
+		if self.filters.show_future_payments:
+			self.add_column(label=_("Future Payment Amount"), fieldname="future_amount")
+			self.add_column(label=_("Remaining Balance"), fieldname="remaining_balance")
 
-		#self.add_column(label=_('Currency'), fieldname='currency', fieldtype='Link',
-		#	options='Currency', width=80)
+		if self.account_type == "Receivable":
+			self.add_column(
+				label=_("Territory"), fieldname="territory", fieldtype="Link", options="Territory"
+			)
+			self.add_column(
+				label=_("Customer Group"),
+				fieldname="customer_group",
+				fieldtype="Link",
+				options="Customer Group",
+			)
+			if self.filters.show_sales_person:
+				self.add_column(label=_("Sales Person"), fieldname="sales_person", fieldtype="Data")
+
+			if self.filters.sales_partner:
+				self.add_column(label=_("Sales Partner"), fieldname="default_sales_partner", fieldtype="Data")
+
+		else:
+			self.add_column(
+				label=_("Supplier Group"),
+				fieldname="supplier_group",
+				fieldtype="Link",
+				options="Supplier Group",
+			)
+
+		self.add_column(
+			label=_("Currency"), fieldname="currency", fieldtype="Link", options="Currency", width=80
+		)
 
 	def setup_ageing_columns(self):
-		for i, label in enumerate(["{range1}".format(range1=self.filters["range1"]),
-			"{range2}".format(range1=cint(self.filters["range1"])+ 1, range2=self.filters["range2"]),
-			"{range3}".format(range2=cint(self.filters["range2"])+ 1, range3=self.filters["range3"]),
-			"{range4}".format(range3=cint(self.filters["range3"])+ 1, range4=self.filters["range4"])]):
-				self.add_column(label=label, fieldname='range' + str(i+1))
+		for i, label in enumerate(
+			[
+				"0-{range1}".format(range1=self.filters["range1"]),
+				"{range1}-{range2}".format(
+					range1=cint(self.filters["range1"]) + 1, range2=self.filters["range2"]
+				),
+				"{range2}-{range3}".format(
+					range2=cint(self.filters["range2"]) + 1, range3=self.filters["range3"]
+				),
+				"{range3}-{range4}".format(
+					range3=cint(self.filters["range3"]) + 1, range4=self.filters["range4"]
+				),
+				"{range4}-{above}".format(range4=cint(self.filters["range4"]) + 1, above=_("Above")),
+			]
+		):
+			self.add_column(label=label, fieldname="range" + str(i + 1))
+
+		# Add column for total due amount
+		self.add_column(label="Total Amount Due", fieldname="total_due")
+
+
+def get_gl_balance(report_date, company):
+	return frappe._dict(
+		frappe.db.get_all(
+			"GL Entry",
+			fields=["party", "sum(debit -  credit)"],
+			filters={"posting_date": ("<=", report_date), "is_cancelled": 0, "company": company},
+			group_by="party",
+			as_list=1,
+		)
+	)

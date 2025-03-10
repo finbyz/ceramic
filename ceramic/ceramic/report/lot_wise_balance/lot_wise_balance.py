@@ -235,12 +235,7 @@ def get_columns(filters):
             #     "options": "Tile QC status",
             #     "width": 70
             # },
-            # {
-            #     "label": _("Other Comments"),
-            #     "fieldname": "other_comments",
-            #     "fieldtype": "Data",
-            #     "width": 70
-            # },
+            
             # {
             #     "label": _("MOR"),
             #     "fieldname": "mor",
@@ -278,7 +273,12 @@ def get_columns(filters):
             "options": "Batch",
             "width": 100
         },
-        
+        {
+                "label": _("Other Comments"),
+                "fieldname": "other_comments",
+                "fieldtype": "Data",
+                "width": 70
+            },
        
         {
             "label": _("Item Design"),
@@ -382,7 +382,7 @@ def get_stock_ledger_entries(filters):
         # order by item_code, warehouse""" %
         # conditions, as_dict=1)
         return frappe.db.sql("""
-            select sle.item_code, sle.warehouse, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, MIN(sle.posting_date) as posting_date, sum(actual_qty) as actual_qty
+            select sle.item_code, sle.warehouse, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, MIN(sle.posting_date) as posting_date, sum(actual_qty) as actual_qty,batch.other_comments
             from `tabStock Ledger Entry` as sle 
             JOIN `tabItem` as i on i.item_code = sle.item_code
             JOIN `tabBatch` as batch on batch.name = sle.batch_no
