@@ -1241,8 +1241,9 @@ def get_received_items(reference_name, doctype, reference_fieldname):
     return received_items_map
 
 def contract_status_validation(self):
-    if not self.contract_no:
-        frappe.throw("Please Select Valid Contract")
+    if self.submit_si_without_valid_contract == 0:
+        if not self.contract_no:
+            frappe.throw("Please Select Valid Contract")
 
     if self.contract_no and self.submit_si_without_valid_contract == 0:
         co = frappe.get_doc("Contract", self.contract_no)
