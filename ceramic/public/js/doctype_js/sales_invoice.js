@@ -202,6 +202,10 @@ frappe.ui.form.on('Sales Invoice', {
         // 		frm.set_value("series_value",r.series_value)
         // 	})
         // }
+		// frappe.db.get_value("Customer", frm.doc.customer, 'submit_si_without_valid_contract').then(function(r) {
+		// 	frm.set_value("submit_si_without_valid_contract", r.message.submit_si_without_valid_contract)
+		// 	console.log(r.message.submit_si_without_valid_contract)
+		// })
     },
     onload: function (frm) {
         frm.ignore_doctypes_on_cancel_all = ['Sales Invoice'];

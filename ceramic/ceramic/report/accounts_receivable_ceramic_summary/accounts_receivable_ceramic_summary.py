@@ -55,7 +55,11 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 
 		if self.filters.show_gl_balance:
 			gl_balance_map = get_gl_balance(self.filters.report_date, self.filters.company)
+		party_list = list(self.party_total.keys())
 
+		sales_data = frappe.db.get_values("Customer", party_list, ["name", "sales_head", "sales_representative", "primary_customer"], as_dict=True)
+
+		sales_dict = {entry["name"]: entry for entry in sales_data}
 		for party, party_dict in self.party_total.items():
 			if party_dict.outstanding == 0:
 				continue
@@ -87,7 +91,12 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 
 			if self.filters.show_future_payments:
 				row.remaining_balance = flt(row.outstanding) - flt(row.future_amount)
-
+    
+			sales_entry = sales_dict.get(row.party)
+			if sales_entry:
+				row.sales_head = sales_entry.get("sales_head")
+				row.sales_representative_central = sales_entry.get("sales_representative")
+				row.primary_customer = sales_entry.get("primary_customer")
 			self.data.append(row)
 
 	def get_party_total(self, args):
@@ -153,6 +162,13 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 			options="party_type",
 			width=180,
 		)
+		self.add_column(
+			label=_("Primary Customer"),
+			fieldname="primary_customer",
+			fieldtype="Dynamic Link",
+			options="party_type",
+			width=180,
+		)
 
 		if self.party_naming_by == "Naming Series":
 			self.add_column(
@@ -189,6 +205,8 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 				fieldtype="Link",
 				options="Customer Group",
 			)
+			self.add_column(label=_("Sales Head"), fieldname="sales_head", fieldtype="Data")
+			self.add_column(label=_("Sales Representative Central"), fieldname="sales_representative_central", fieldtype="Data")
 			if self.filters.show_sales_person:
 				self.add_column(label=_("Sales Person"), fieldname="sales_person", fieldtype="Data")
 

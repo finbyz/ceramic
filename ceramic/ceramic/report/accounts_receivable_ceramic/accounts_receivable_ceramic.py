@@ -276,6 +276,18 @@ class ReceivablePayableReport(object):
 	def build_data(self):
 		# set outstanding for all the accumulated balances
 		# as we can use this to filter out invoices without outstanding
+		customers = [
+			x for x in self.voucher_balance.values() 
+			if x.party and x.party_type == 'Customer'
+		]
+
+		# Fetch all sales_head and sales_representative data in one query
+		party_list = [row.party for row in customers]
+		sales_data = frappe.db.get_values("Customer", party_list, ["name", "sales_head", "sales_representative", "primary_customer"], as_dict=True)
+
+		# Convert list to dictionary for fast lookup
+		sales_dict = {entry["name"]: entry for entry in sales_data}
+		
 		for key, row in self.voucher_balance.items():
 			row.outstanding = flt(row.invoiced - row.paid - row.credit_note, self.currency_precision)
 			row.outstanding_in_account_currency = flt(
@@ -321,6 +333,11 @@ class ReceivablePayableReport(object):
 				else:
 					self.append_row(row)
 
+			sales_entry = sales_dict.get(row.party)
+			if sales_entry:
+				row.sales_head = sales_entry.get("sales_head")
+				row.sales_representative_central = sales_entry.get("sales_representative")
+				row.primary_customer = sales_entry.get("primary_customer")
 		if self.filters.get("group_by_party"):
 			self.append_subtotal_row(self.previous_party)
 			if self.data:
@@ -401,7 +418,7 @@ class ReceivablePayableReport(object):
 		if self.account_type == "Receivable":
 			si_list = frappe.db.sql(
 				"""
-				select name, due_date, po_no,sales_head,regional_sales_manager as sales_representative_central
+				select name, due_date, po_no
 				from `tabSales Invoice`
 				where posting_date <= %s
 			""",
@@ -974,6 +991,13 @@ class ReceivablePayableReport(object):
 		self.add_column(
 			label="Party",
 			fieldname="party",
+			fieldtype="Dynamic Link",
+			options="party_type",
+			width=180,
+		)
+		self.add_column(
+			label="Primary Customer",
+			fieldname="primary_customer",
 			fieldtype="Dynamic Link",
 			options="party_type",
 			width=180,
