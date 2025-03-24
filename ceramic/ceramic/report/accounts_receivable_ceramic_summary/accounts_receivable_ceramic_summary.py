@@ -3,7 +3,7 @@
 
 import frappe
 from frappe import _, scrub
-from frappe.utils import cint, flt
+from frappe.utils import cint, flt,add_months,today
 
 from erpnext.accounts.party import get_partywise_advanced_payment_amount
 from erpnext.accounts.report.accounts_receivable.accounts_receivable import ReceivablePayableReport
@@ -57,7 +57,7 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 			gl_balance_map = get_gl_balance(self.filters.report_date, self.filters.company)
 		party_list = list(self.party_total.keys())
 
-		sales_data = frappe.db.get_values("Customer", party_list, ["name", "sales_head", "sales_representative", "primary_customer"], as_dict=True)
+		sales_data = frappe.db.get_values("Customer", party_list, ["name", "sales_head", "sales_representative", "primary_customer", "name as customer"], as_dict=True)
 
 		sales_dict = {entry["name"]: entry for entry in sales_data}
 		for party, party_dict in self.party_total.items():
@@ -96,7 +96,14 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 			if sales_entry:
 				row.sales_head = sales_entry.get("sales_head")
 				row.sales_representative_central = sales_entry.get("sales_representative")
-				row.primary_customer = sales_entry.get("primary_customer")
+				row.primary_customer = sales_entry.get("primary_customer") or sales_entry.get('customer')
+			row.party_ledger =  f"""
+					<button style="margin-left:5px; border:none; color:#fff; background-color:#5e64ff; padding: 3px 5px; border-radius: 5px;"
+							type="button"
+							onclick="window.open('/app/query-report/Party%20Ledger?company={self.filters.get('company')}&from_date={add_months(today(), -1)}&to_date={today()}&party_type={row.party_type}&party={row.party}&group_by=Group%20by%20Voucher%20(Consolidated)&print_with_description=1', '_blank')">
+						Party Ledger
+					</button>
+				"""
 			self.data.append(row)
 
 	def get_party_total(self, args):
@@ -149,6 +156,12 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 
 	def get_columns(self):
 		self.columns = []
+		self.add_column(
+			label="Party Ledger",
+			fieldname="party_ledger",
+			fieldtype="button",
+			width=180,
+		)
 		self.add_column(
 			label=_("Party Type"),
 			fieldname="party_type",

@@ -8,7 +8,7 @@ import frappe
 from frappe import _, qb, scrub
 from frappe.query_builder import Criterion
 from frappe.query_builder.functions import Date, Sum
-from frappe.utils import cint, cstr, flt, getdate, nowdate
+from frappe.utils import add_months, cint, cstr, flt, getdate, nowdate, today
 
 from erpnext.accounts.doctype.accounting_dimension.accounting_dimension import (
 	get_accounting_dimensions,
@@ -283,7 +283,7 @@ class ReceivablePayableReport(object):
 
 		# Fetch all sales_head and sales_representative data in one query
 		party_list = [row.party for row in customers]
-		sales_data = frappe.db.get_values("Customer", party_list, ["name", "sales_head", "sales_representative", "primary_customer"], as_dict=True)
+		sales_data = frappe.db.get_values("Customer", party_list, ["name", "sales_head", "sales_representative", "primary_customer", "name as customer"], as_dict=True)
 
 		# Convert list to dictionary for fast lookup
 		sales_dict = {entry["name"]: entry for entry in sales_data}
@@ -296,7 +296,7 @@ class ReceivablePayableReport(object):
 				- row.credit_note_in_account_currency,
 				self.currency_precision,
 			)
-
+			
 			row.invoice_grand_total = row.invoiced
 
 			must_consider = False
@@ -337,11 +337,19 @@ class ReceivablePayableReport(object):
 			if sales_entry:
 				row.sales_head = sales_entry.get("sales_head")
 				row.sales_representative_central = sales_entry.get("sales_representative")
-				row.primary_customer = sales_entry.get("primary_customer")
+				row.primary_customer = sales_entry.get("primary_customer") or sales_entry.get('customer')
+			row.party_ledger =  f"""
+   								<button style="margin-left:5px; border:none; color:#fff; background-color:#5e64ff; padding: 3px 5px; border-radius: 5px;"
+										type="button"
+										onclick="window.open('/app/query-report/Party%20Ledger?company={self.filters.get('company')}&from_date={add_months(today(), -1)}&to_date={today()}&party_type={row.party_type}&party={row.party}&group_by=Group%20by%20Voucher%20(Consolidated)&print_with_description=1', '_blank')">
+									Party Ledger
+								</button>
+						"""
 		if self.filters.get("group_by_party"):
 			self.append_subtotal_row(self.previous_party)
 			if self.data:
 				self.data.append(self.total_row_map.get("Total"))
+		
 
 	def append_row(self, row):
 		self.allocate_future_payments(row)
@@ -981,6 +989,12 @@ class ReceivablePayableReport(object):
 
 	def get_columns(self):
 		self.columns = []
+		self.add_column(
+			label="Party Ledger",
+			fieldname="party_ledger",
+			fieldtype="button",
+			width=180,
+		)
 		self.add_column("Posting Date", fieldtype="Date")
 		self.add_column(
 			label="Party Type",
@@ -998,8 +1012,8 @@ class ReceivablePayableReport(object):
 		self.add_column(
 			label="Primary Customer",
 			fieldname="primary_customer",
-			fieldtype="Dynamic Link",
-			options="party_type",
+			fieldtype="Link",
+			options="Customer",
 			width=180,
 		)
 		self.add_column(
@@ -1118,7 +1132,7 @@ class ReceivablePayableReport(object):
 
 		if self.filters.show_remarks:
 			self.add_column(label=_("Remarks"), fieldname="remarks", fieldtype="Text", width=200),
-
+		
 	def add_column(self, label, fieldname=None, fieldtype="Currency", options=None, width=120):
 		if not fieldname:
 			fieldname = scrub(label)
