@@ -763,6 +763,16 @@ def validate(self, method):
     calculate_gst_taxable_value(self)
     calculate_area(self)
     calculate_sqm_area(self)
+    contract_no = frappe.get_value("Customer",self.customer,"contract_no")
+    self.contract_no = contract_no
+    sales_person = frappe.get_value("Sales Person", self.regional_sales_manager, "employee")
+    if not sales_person:
+        frappe.msgprint("Please select an Employee in the Sales Person for the Regional Sales Manager: {}".format(self.regional_sales_manager))
+    mo_no = frappe.get_value("Employee", sales_person, "cell_number")
+    if not mo_no:
+        frappe.msgprint("The selected Employee for Sales Person does not have a cell number. Please update the Employee record.")
+    self.area_sales_manager_mo_no = mo_no
+
     # validate_payment_terms_template(self) # ISS-07735
     if self._action == "submit":
         validate_dn_tax(self)

@@ -966,10 +966,10 @@ frappe.ui.form.on('Sales Invoice', {
                 frm.set_value("regional_sales_manager", r.message.sales_representative)
 				// console.log(r.message.sales_representative)
             })
-			frappe.db.get_value("Customer", frm.doc.customer, 'submit_si_without_valid_contract').then(function(r) {
-                frm.set_value("submit_si_without_valid_contract", r.message.submit_si_without_valid_contract)
-				console.log(r.message.submit_si_without_valid_contract)
-            })
+			// frappe.db.get_value("Customer", frm.doc.customer, 'submit_si_without_valid_contract').then(function(r) {
+            //     frm.set_value("submit_si_without_valid_contract", r.message.submit_si_without_valid_contract)
+			// 	console.log(r.message.submit_si_without_valid_contract)
+            // })
             // if (!frm.doc.primary_customer) {
             //     setTimeout(function() {
             //         frm.doc.sales_team = []
@@ -1282,15 +1282,64 @@ frappe.ui.form.on("Sales Invoice Item", {
     }
 }
 });
-
 frappe.ui.form.on("Sales Invoice Item", {
-    qty: function(frm, cdt,cdn){
-        console.log('test')
-        var d = locals[cdt][cdn];
-        if (d.qty){
-            frappe.db.get_value("Item Group", d.item_group, "sqf_calculation", function(r){
-                frappe.model.set_value(cdt, cdn, "area", d.qty * r.sqf_calculation);
-            })
+    qty: function(frm, cdt, cdn) {
+        console.log("Test qty trigger");
+        let row = locals[cdt][cdn];
+
+        if (row.qty && row.item_group) {
+            frappe.db.get_value("Item Group", { name: row.item_group }, "sqf_calculation")
+                .then(r => {
+                    if (r.message.sqf_calculation) {
+                        frappe.model.set_value(cdt, cdn, "area", row.qty * r.message.sqf_calculation);
+                    }
+                });
         }
+    },
+
+    item_code: function(frm, cdt, cdn) {
+        let row = locals[cdt][cdn];
+
+        if (row.item_code) {
+            frappe.call({
+                method: "frappe.client.get_value",
+                args: {
+                    doctype: "Item Price",
+                    filters: {
+                        item_code: row.item_code,
+                        price_list: frm.doc.selling_price_list
+                    },
+                    fieldname: "sqf_rate"
+                },
+                callback: function(response) {
+                    if (response.message) {
+                        let sqf_rate = response.message.sqf_rate || 0;
+                        frappe.model.set_value(cdt, cdn, "sqf_price_list_rate", sqf_rate);
+                        frappe.model.set_value(cdt, cdn, "sqf_rate", sqf_rate);
+                    }
+                }
+            });
+        }
+    },
+
+    discount_percentage: function(frm, cdt, cdn) {
+        calculate_sqf_rate(frm, cdt, cdn);
+    },
+
+    sqf_price_list_rate: function(frm, cdt, cdn) {
+        calculate_sqf_rate(frm, cdt, cdn);
     }
-})
+});
+
+function calculate_sqf_rate(frm, cdt, cdn) {
+    let row = locals[cdt][cdn];
+
+    if (row.sqf_price_list_rate && row.discount_percentage) {
+        let discount_value = (row.sqf_price_list_rate * row.discount_percentage) / 100;
+        let final_sqf_rate = row.sqf_price_list_rate - discount_value;
+        frappe.model.set_value(cdt, cdn, "sqf_rate", final_sqf_rate);
+    } else {
+        // If discount_percentage is removed, set sqf_rate back to sqf_price_list_rate
+        frappe.model.set_value(cdt, cdn, "sqf_rate", row.sqf_price_list_rate || 0);
+    }
+}

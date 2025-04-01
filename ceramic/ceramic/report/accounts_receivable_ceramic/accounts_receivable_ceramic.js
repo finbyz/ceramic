@@ -81,7 +81,7 @@ frappe.query_reports["Accounts Receivable Ceramic"] = {
 			"label": __("Ageing Based On"),
 			"fieldtype": "Select",
 			"options": 'Posting Date\nDue Date',
-			"default": "Due Date"
+			"default": "Posting Date"
 		},
 		{
 			"fieldname": "range1",
@@ -94,21 +94,21 @@ frappe.query_reports["Accounts Receivable Ceramic"] = {
 			"fieldname": "range2",
 			"label": __("Ageing Range 2"),
 			"fieldtype": "Int",
-			"default": "60",
+			"default": "45",
 			"reqd": 1
 		},
 		{
 			"fieldname": "range3",
 			"label": __("Ageing Range 3"),
 			"fieldtype": "Int",
-			"default": "90",
+			"default": "60",
 			"reqd": 1
 		},
 		{
 			"fieldname": "range4",
 			"label": __("Ageing Range 4"),
 			"fieldtype": "Int",
-			"default": "120",
+			"default": "90",
 			"reqd": 1
 		},
 		{
