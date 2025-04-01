@@ -105,7 +105,7 @@
  "modified": "2025-04-01 10:28:17.834987",
  "modified_by": "Administrator",
  "module": "Ceramic",
- "name": "Payment Entry Based Discount Setting",
+ "name": "Discount Setting",
  "owner": "Administrator",
  "permissions": [
   {

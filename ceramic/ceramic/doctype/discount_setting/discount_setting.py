@@ -4,5 +4,5 @@
 # import frappe
 from frappe.model.document import Document
 
-class PaymentEntryBasedDiscountSetting(Document):
+class DiscountSetting(Document):
 	pass
