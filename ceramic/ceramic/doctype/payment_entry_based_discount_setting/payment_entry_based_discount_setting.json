@@ -1,0 +1,135 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2025-03-31 15:26:53.459324",
+ "default_view": "List",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "payment_entry_based_discount_tab",
+  "payment_entry_based_discount_days_count",
+  "breakage_allowance_based_discount_tab",
+  "sales_invoice",
+  "sales_invoice_item",
+  "column_break_xyw5k",
+  "delivery_note",
+  "delivery_note_item",
+  "turnover_based_discount_tab",
+  "discount_apply_on",
+  "column_break_msuon",
+  "company",
+  "section_break_2suid",
+  "turnover_limit"
+ ],
+ "fields": [
+  {
+   "fieldname": "payment_entry_based_discount_days_count",
+   "fieldtype": "Table",
+   "label": "Payment Entry Based Discount Days Count",
+   "options": "Payment Entry Based Discount Days Count"
+  },
+  {
+   "fieldname": "payment_entry_based_discount_tab",
+   "fieldtype": "Tab Break",
+   "label": "Payment Entry Based Discount"
+  },
+  {
+   "fieldname": "breakage_allowance_based_discount_tab",
+   "fieldtype": "Tab Break",
+   "label": "Breakage Allowance Based Discount "
+  },
+  {
+   "fieldname": "sales_invoice",
+   "fieldtype": "Link",
+   "label": "Sales Invoice",
+   "options": "Sales Invoice"
+  },
+  {
+   "fieldname": "column_break_xyw5k",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "delivery_note",
+   "fieldtype": "Link",
+   "label": "Delivery Note",
+   "options": "Delivery Note"
+  },
+  {
+   "fieldname": "sales_invoice_item",
+   "fieldtype": "Table",
+   "label": "Sales Invoice Item",
+   "options": "Sales Invoice Item Discount Based"
+  },
+  {
+   "fieldname": "delivery_note_item",
+   "fieldtype": "Table",
+   "label": "Delivery Note Item",
+   "options": "Delivery Note Item Discount Based"
+  },
+  {
+   "fieldname": "turnover_based_discount_tab",
+   "fieldtype": "Tab Break",
+   "label": "Turnover Based Discount "
+  },
+  {
+   "fieldname": "discount_apply_on",
+   "fieldtype": "Select",
+   "label": "Discount Apply On",
+   "options": "\nMonthly\nQuarterly"
+  },
+  {
+   "fieldname": "column_break_msuon",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
+   "fieldname": "section_break_2suid",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "turnover_limit",
+   "fieldtype": "Table",
+   "label": "Turnover Limit List",
+   "options": "Turnover Limit"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2025-04-01 10:28:17.834987",
+ "modified_by": "Administrator",
+ "module": "Ceramic",
+ "name": "Payment Entry Based Discount Setting",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Local Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
