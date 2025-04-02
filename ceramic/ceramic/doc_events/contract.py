@@ -16,14 +16,53 @@ def get_authorised_contacts(doctype, txt, searchfield, start, page_len, filters)
     """, (party_name,))
 
 
+# @frappe.whitelist()
+# def get_customer_state(customer):
+#     # Fetch the first Address linked to the Customer using Dynamic Link
+#     dynamic_link = frappe.get_all(
+#         "Dynamic Link",
+#         filters={
+#             "link_doctype": "Customer",
+#             "link_name": customer,
+#             "parenttype": "Address"
+#         },
+#         fields=["parent"],  # Fetch the Address name
+#         order_by="creation asc",
+#         limit_page_length=1
+#     )
+
+#     if dynamic_link:
+#         address_name = dynamic_link[0]["parent"]
+#         state = frappe.get_value("Address", address_name, "state") or ""
+#         gst_state_number = frappe.get_value("Address", address_name, "gst_state_number") or ""
+#         country = frappe.get_value("Address", address_name, "country") or ""
+
+#         if country != "India":
+#             combined_state = "96-Other Countries"
+#         else:
+#             combined_state = f"{gst_state_number}-{state}" if gst_state_number else state
+
+#         return combined_state  # Return the concatenated string
+
+#     return ""  # Return empty string if no address is found
+
 @frappe.whitelist()
-def get_customer_state(customer):
-    # Fetch the first Address linked to the Customer using Dynamic Link
+def get_party_state(party_type, party_name):
+    """
+    Fetches the state of the first Address linked to the given party (Customer/Supplier).
+    """
+    if not party_type or not party_name:
+        return ""  # Return empty if either field is missing
+
+    # Determine the appropriate doctype for dynamic link filtering
+    link_doctype = "Customer" if party_type == "Customer" else "Supplier"
+
+    # Fetch the first Address linked to the given party using Dynamic Link
     dynamic_link = frappe.get_all(
         "Dynamic Link",
         filters={
-            "link_doctype": "Customer",
-            "link_name": customer,
+            "link_doctype": link_doctype,
+            "link_name": party_name,
             "parenttype": "Address"
         },
         fields=["parent"],  # Fetch the Address name
@@ -42,9 +81,10 @@ def get_customer_state(customer):
         else:
             combined_state = f"{gst_state_number}-{state}" if gst_state_number else state
 
-        return combined_state  # Return the concatenated string
+        return combined_state  # Return formatted state info
 
-    return ""  # Return empty string if no address is found
+    return ""  # Return empty if no address found
+
 
 def on_submit(self, method):
     if self.party_type == "Customer":

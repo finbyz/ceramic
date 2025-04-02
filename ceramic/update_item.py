@@ -23,7 +23,7 @@ def update_delivered_percent(self):
             self.db_set('per_delivered', 0)
 
 @frappe.whitelist()
-def update_child_price(tax_paid, tax_paid_from_si, parent_doctype, trans_items, parent_doctype_name, payment_terms_template_si, child_docname="items"):
+def update_child_price(tax_paid, tax_paid_from_si, parent_doctype, trans_items, parent_doctype_name, payment_terms_template_si, child_docname="items",sqf_price_list_rate=0,discount=0):
     data = json.loads(trans_items)
     parent = frappe.get_doc(parent_doctype, parent_doctype_name)
     
@@ -31,8 +31,10 @@ def update_child_price(tax_paid, tax_paid_from_si, parent_doctype, trans_items, 
     current_taxes_and_charges = parent.taxes_and_charges
     
     price_dict={}
-    discount_dict={}
+    # discount_dict={}
     sqf_dict={}
+    sqf_price_list_rate_dict={}
+    discount_dict={}
     item_group_list=[]
     for item in data:
         if item.get("item_group") not in price_dict.keys():
@@ -41,9 +43,15 @@ def update_child_price(tax_paid, tax_paid_from_si, parent_doctype, trans_items, 
     for item in data:
         if item.get("item_group") not in sqf_dict.keys():
             sqf_dict[item.get("item_group")]=item.get("sqf_rate")
+    # for item in data:
+    #     if item.get("item_group") not in discount_dict.keys():
+    #         discount_dict[item.get("item_group")]=item.get("discount_rate")
+    for item in data:
+        if item.get("item_group") not in sqf_price_list_rate_dict.keys():
+            sqf_price_list_rate_dict[item.get("item_group")]=item.get("sqf_price_list_rate")
     for item in data:
         if item.get("item_group") not in discount_dict.keys():
-            discount_dict[item.get("item_group")]=item.get("discount_rate")
+            discount_dict[item.get("item_group")]=item.get("discount")
 
     comment = ''
     parent_table= frappe.db.get_all("Sales Order Item",{'parent':parent_doctype_name})
@@ -54,8 +62,8 @@ def update_child_price(tax_paid, tax_paid_from_si, parent_doctype, trans_items, 
                 comment += f"Rate Changed in Item Group: {item.get('item_group')} , "
             if item.get('sqf_rate') != child_doc.sqf_rate :
                 comment += f"SQF Rate Changed for Item Goups: {item.get('item_group')} , "
-            if item.get('discount_rate') != child_doc.discounted_rate :
-                comment += f"Discounted Rate Changed for Item Goups: {item.get('item_group')} , "
+            # if item.get('discount_rate') != child_doc.discounted_rate :
+            #     comment += f"Discounted Rate Changed for Item Goups: {item.get('item_group')} , "
 
             if item.get("item_group") not in item_group_list:
                 item_group_list.append(child_doc.item_group)
@@ -80,10 +88,15 @@ def update_child_price(tax_paid, tax_paid_from_si, parent_doctype, trans_items, 
                 child_doc.rate = flt(price_dict[child_doc.item_group])
             if discount_dict[child_doc.item_group]:
                 child_doc.discount_amount=flt(discount_dict[child_doc.item_group])
-            
+ 
             child_doc.discounted_amount = child_doc.real_qty * child_doc.discounted_rate
             child_doc.discounted_net_amount = child_doc.discounted_amount
-
+            if sqf_price_list_rate_dict.get(child_doc.item_group):
+                child_doc.sqf_price_list_rate = flt(sqf_price_list_rate_dict[child_doc.item_group])
+                # frappe.msgprint(f"SQF Price List Rate Changed for Item Goups: {child_doc.item_group} , ")
+            if discount_dict.get(child_doc.item_group):
+                child_doc.discount = flt(discount_dict[child_doc.item_group])
+                # frappe.msgprint(f"Discount Changed for Item Goups: {child_doc.item_group} , ")
             if flt(child_doc.price_list_rate):
                 if flt(child_doc.rate) > flt(child_doc.price_list_rate):
                     child_doc.discount_percentage = 0
@@ -555,6 +568,7 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
             # 	child_item  = set_sales_order_defaults(parent_doctype, parent_doctype_name, child_docname, d)
             # if parent_doctype == "Purchase Order":
             # 	child_item = set_purchase_order_defaults(parent_doctype, parent_doctype_name, child_docname, d)
+    
         else:
             child_item = frappe.get_doc(parent_doctype + ' Item', d.get("docname"))
             
@@ -563,7 +577,9 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
 
             if child_item.item_code == d.get("item_code") and (not d.get("rate") or flt(child_item.get("rate")) == flt(d.get("rate"))) and flt(child_item.get("qty")) == flt(d.get("qty")) and flt(child_item.get("discounted_rate")) == flt(d.get("discounted_rate")) and flt(child_item.get("real_qty")) == flt(d.get("real_qty")) and flt(child_item.get("sqf_rate")) == flt(d.get("sqf_rate")):
                 continue
-
+        child_item.sqf_price_list_rate = flt(d.get("sqf_price_list_rate"))
+        child_item.discount = flt(d.get("discount"))
+        # frappe.msgprint(f"SQF Price List Rate: {child_item.sqf_price_list_rate} , Discount: {child_item.discount}")
         comment = ''
         
         if d.get('item_code') != child_item.item_code:

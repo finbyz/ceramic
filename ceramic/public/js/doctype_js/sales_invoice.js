@@ -1209,6 +1209,7 @@ frappe.ui.form.on('Sales Invoice', {
 				'company': frm.doc.company
 			},
 			callback: function (r) {
+				console.log(r.message)
 				if (r.message) {
 					frm.set_value('taxes_and_charges', r.message)
 				}
@@ -1234,68 +1235,79 @@ frappe.ui.form.on('Sales Invoice', {
 
 });
 frappe.ui.form.on("Sales Invoice Item", {
+    // validate: (frm, cdt, cdn) => {
+    //     let row = locals[cdt][cdn];
+	// 	if (row.sqf_price_list_rate !== 0) {
+	// 		let price_list_rate = row.sqf_price_list_rate || 0;
+	// 		// let discount_percentage = row.discount_percentage || 0; // Ensure correct field
+
+	// 		console.log("Price List Rate:", price_list_rate);
+	// 		console.log("Discount Percentage:", discount_percentage);
+
+	// 		let discount_value = (price_list_rate * discount_percentage) / 100;
+	// 		let final_sqf_rate = price_list_rate - discount_value;
+
+	// 		console.log("Discount Value:", discount_value);
+	// 		console.log("Final SQF Rate:", final_sqf_rate);
+
+	// 		frappe.model.set_value(cdt, cdn, "sqf_rate", final_sqf_rate);}
+    // },
+
     qty: (frm, cdt, cdn) => {
         let d = locals[cdt][cdn];
-        frm.events.calculate_total(frm)
-        var doc=locals[cdt][cdn]
-        if (doc.uom != doc.stock_uom){
-        if (doc.stock_qty && doc.qty){
-        console.log(doc.stock_qty/doc.qty)
-        frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
-        frm.refresh();
+        frm.events.calculate_total(frm);
+        
+        if (d.uom !== d.stock_uom && d.stock_qty && d.qty) {
+            frappe.model.set_value(cdt, cdn, "conversion_factor", d.stock_qty / d.qty);
         }
-    }
     },
-    sqf_rate: (frm, cdt, cdn) => {
-		let d = locals[cdt][cdn];
-		if(d.sqf_rate){
-			frappe.db.get_value("Item Group",d.item_group,'sqf_calculation',function(r){
-                if (r.sqf_calculation){
-                    frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * r.sqf_calculation));
-                }
-                else{
-                    frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * 15.5));
-                }
-            }
-        )
-		}
-	},
-    weight_per_unit: function(frm, cdt, cdn) {
-        frm.events.calculate_total(frm)
-    },
-    stock_qty:function(frm,cdt,cdn){
-        var doc=locals[cdt][cdn]
-        if (doc.uom != doc.stock_uom){
-        if (doc.stock_qty && doc.qty){
-        frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
-        frm.refresh();
-        }
-    }
-    },
-    uom:function(frm,cdt,cdn){
-        var doc=locals[cdt][cdn]
-		if (doc.uom != doc.stock_uom){
-        if (doc.stock_qty && doc.qty){
-        console.log(doc.stock_qty/doc.qty)
-        frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
-        }
-    }
-}
-});
-frappe.ui.form.on("Sales Invoice Item", {
-    qty: function(frm, cdt, cdn) {
-        console.log("Test qty trigger");
-        let row = locals[cdt][cdn];
 
-        if (row.qty && row.item_group) {
-            frappe.db.get_value("Item Group", { name: row.item_group }, "sqf_calculation")
-                .then(r => {
-                    if (r.message.sqf_calculation) {
-                        frappe.model.set_value(cdt, cdn, "area", row.qty * r.message.sqf_calculation);
-                    }
-                });
+    sqf_rate: (frm, cdt, cdn) => {
+        let d = locals[cdt][cdn];
+        if (d.sqf_rate) {
+            frappe.db.get_value("Item Group", d.item_group, 'sqf_calculation', function(r) {
+                let calculation_factor = r.sqf_calculation || 15.5; // Default to 15.5 if no factor found
+                frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * calculation_factor));
+            });
         }
     },
+
+    weight_per_unit: function(frm) {
+        frm.events.calculate_total(frm);
+    },
+
+    stock_qty: function(frm, cdt, cdn) {
+        let doc = locals[cdt][cdn];
+        if (doc.uom !== doc.stock_uom && doc.stock_qty && doc.qty) {
+            frappe.model.set_value(cdt, cdn, "conversion_factor", doc.stock_qty / doc.qty);
+        }
+    },
+
+    uom: function(frm, cdt, cdn) {
+        let doc = locals[cdt][cdn];
+        if (doc.uom !== doc.stock_uom && doc.stock_qty && doc.qty) {
+            frappe.model.set_value(cdt, cdn, "conversion_factor", doc.stock_qty / doc.qty);
+        }
+    },
+
+    discount_percentage: function(frm, cdt, cdn) {
+        let row = locals[cdt][cdn];
+		if (row.sqf_price_list_rate !== 0) {
+				let price_list_rate = row.sqf_price_list_rate || 0;
+				let discount_percentage = row.discount_percentage || 0;
+
+				console.log("Price List Rate:", price_list_rate);
+				console.log("Discount Percentage:", discount_percentage);
+
+				let discount_value = (price_list_rate * discount_percentage) / 100;
+				let final_sqf_rate = price_list_rate - discount_value;
+
+				console.log("Discount Value:", discount_value);
+				console.log("Final SQF Rate:", final_sqf_rate);
+
+				frappe.model.set_value(cdt, cdn, "sqf_rate", final_sqf_rate);
+				}
+			},
 
     item_code: function(frm, cdt, cdn) {
         let row = locals[cdt][cdn];
@@ -1320,26 +1332,42 @@ frappe.ui.form.on("Sales Invoice Item", {
                 }
             });
         }
-    },
-
-    discount_percentage: function(frm, cdt, cdn) {
-        calculate_sqf_rate(frm, cdt, cdn);
-    },
-
-    sqf_price_list_rate: function(frm, cdt, cdn) {
-        calculate_sqf_rate(frm, cdt, cdn);
     }
 });
 
-function calculate_sqf_rate(frm, cdt, cdn) {
-    let row = locals[cdt][cdn];
+// frappe.ui.form.on("Sales Invoice Item", {
+//     qty: function(frm, cdt, cdn) {
+//         console.log("Test qty trigger");
+//         let row = locals[cdt][cdn];
 
-    if (row.sqf_price_list_rate && row.discount_percentage) {
-        let discount_value = (row.sqf_price_list_rate * row.discount_percentage) / 100;
-        let final_sqf_rate = row.sqf_price_list_rate - discount_value;
-        frappe.model.set_value(cdt, cdn, "sqf_rate", final_sqf_rate);
-    } else {
-        // If discount_percentage is removed, set sqf_rate back to sqf_price_list_rate
-        frappe.model.set_value(cdt, cdn, "sqf_rate", row.sqf_price_list_rate || 0);
-    }
-}
+//         if (row.qty && row.item_group) {
+//             frappe.db.get_value("Item Group", { name: row.item_group }, "sqf_calculation")
+//                 .then(r => {
+//                     if (r.message.sqf_calculation) {
+//                         frappe.model.set_value(cdt, cdn, "area", row.qty * r.message.sqf_calculation);
+//                     }
+//                 });
+//         }
+//     },
+
+
+
+    
+
+//     // sqf_price_list_rate: function(frm, cdt, cdn) {
+//     //     calculate_sqf_rate(frm, cdt, cdn);
+//     // }
+// });
+
+// function calculate_sqf_rate(frm, cdt, cdn) {
+//     let row = locals[cdt][cdn];
+
+//     if (row.sqf_price_list_rate && row.discount_percentage) {
+//         let discount_value = (row.sqf_price_list_rate * row.discount_percentage) / 100;
+//         let final_sqf_rate = row.sqf_price_list_rate - discount_value;
+//         frappe.model.set_value(cdt, cdn, "sqf_rate", final_sqf_rate);
+//     } else {
+//         // If discount_percentage is removed, set sqf_rate back to sqf_price_list_rate
+//         frappe.model.set_value(cdt, cdn, "sqf_rate", row.sqf_price_list_rate || 0);
+//     }
+// }

@@ -78,6 +78,34 @@ erpnext.utils.update_child_items = function (opts) {
 				}, 
 				{
 					fieldtype: 'Currency',
+					fieldname: 'sqf_price_list_rate',
+					default: 0,
+					in_list_view: 1,
+					columns: 2,
+					label: __('SQF Price List Rate'),
+					change: function() {
+						let row = this.grid_row;
+						let discount_value = (row.on_grid_fields_dict.sqf_price_list_rate.get_value() * row.on_grid_fields_dict.discount.get_value()) / 100;
+						let final_sqf_rate = row.on_grid_fields_dict.sqf_price_list_rate.get_value() - discount_value;
+						row.on_grid_fields_dict.sqf_rate.set_value(final_sqf_rate);
+					}
+				},
+				{
+					fieldtype: 'Currency',
+					fieldname: 'discount',
+					default: 0,
+					in_list_view: 1,
+					columns: 2,
+					label: __('SQF Rate Discount %'),
+					change: function() {
+						let row = this.grid_row;
+						let discount_value = (row.on_grid_fields_dict.sqf_price_list_rate.get_value() * row.on_grid_fields_dict.discount.get_value()) / 100;
+						let final_sqf_rate = row.on_grid_fields_dict.sqf_price_list_rate.get_value() - discount_value;
+						row.on_grid_fields_dict.sqf_rate.set_value(final_sqf_rate);
+					}
+				},
+				{
+					fieldtype: 'Currency',
 					fieldname: "sqf_rate",
 					default: 0,
 					read_only: 0,
@@ -110,20 +138,24 @@ erpnext.utils.update_child_items = function (opts) {
 					// columns: 1,
 					permlevel: 2,
 					label: __('Rate')
-				}, {
-					fieldtype: 'Currency',
-					fieldname: "discounted_rate",
-					default: 0,
-					read_only: 0,
-					in_list_view: 1,
-					// columns: 1,
-					permlevel: 1,
-					label: __('Discounted Rate')
-				}]
+				},
+				//  {
+				// 	fieldtype: 'Currency',
+				// 	fieldname: "discounted_rate",
+				// 	default: 0,
+				// 	read_only: 0,
+				// 	in_list_view: 1,
+				// 	// columns: 1,
+				// 	permlevel: 1,
+				// 	label: __('Discounted Rate')
+				// }
+			
+			]
 			},
 		],
 		primary_action: function () {
 			const trans_items = this.get_values()["trans_items"];
+			console.log(trans_items);
 			frappe.call({
 				method: 'ceramic.update_item.update_child_qty_rate',
 				freeze: true,
@@ -152,7 +184,9 @@ erpnext.utils.update_child_items = function (opts) {
 			"sqf_rate": d.sqf_rate,
 			"rate": d.rate,
 			"discounted_rate": d.discounted_rate,
-			"real_qty": d.real_qty
+			"real_qty": d.real_qty,
+			"sqf_price_list_rate": d.sqf_price_list_rate,
+			"discount": d.discount,
 		});
 		this.data = dialog.fields_dict.trans_items.df.data;
 		dialog.fields_dict.trans_items.grid.refresh();
@@ -627,6 +661,7 @@ update_item_group_rate:function(frm){
 		const child_docname = "items";
 		var data = [];
 		let me = this;
+		
 		const dialog = new frappe.ui.Dialog({
 			title: __("Update price"),
 			fields: [
@@ -666,6 +701,35 @@ update_item_group_rate:function(frm){
 						// 	frm.refresh();
 						// }
 					},
+
+                    {
+                        fieldtype: 'Currency',
+                        fieldname: 'sqf_price_list_rate',
+                        default: 10,
+                        in_list_view: 1,
+                        columns: 2,
+                        label: __('SQF Price List Rate'),
+                        change: function() {
+                            let row = this.grid_row;
+                            let discount_value = (row.on_grid_fields_dict.sqf_price_list_rate.get_value() * row.on_grid_fields_dict.discount.get_value()) / 100;
+                            let final_sqf_rate = row.on_grid_fields_dict.sqf_price_list_rate.get_value() - discount_value;
+                            row.on_grid_fields_dict.sqf_rate.set_value(final_sqf_rate);
+                        }
+                    },
+                    {
+                        fieldtype: 'Currency',
+                        fieldname: 'discount',
+                        default: 52,
+                        in_list_view: 1,
+                        columns: 2,
+                        label: __('SQF Rate Discount %'),
+                        change: function() {
+                            let row = this.grid_row;
+                            let discount_value = (row.on_grid_fields_dict.sqf_price_list_rate.get_value() * row.on_grid_fields_dict.discount.get_value()) / 100;
+                            let final_sqf_rate = row.on_grid_fields_dict.sqf_price_list_rate.get_value() - discount_value;
+                            row.on_grid_fields_dict.sqf_rate.set_value(final_sqf_rate);
+                        }
+                    },
 					{
 						fieldtype: 'Currency',
 						fieldname: "sqf_rate",
@@ -697,15 +761,16 @@ update_item_group_rate:function(frm){
 						columns: 2,
 						label: __('Rate')
 					},
-					{
-						fieldtype: 'Currency',
-						fieldname: "discount_rate",
-						default: 0,
-						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
-						in_list_view: 1,
-						columns: 2,
-						label: __('Discounted Rate')
-					},
+					// Removed 26-03-2025 As per Talk with Deep Patel
+					// {
+					// 	fieldtype: 'Currency',
+					// 	fieldname: "discount_rate",
+					// 	default: 0,
+					// 	// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+					// 	in_list_view: 1,
+					// 	columns: 2,
+					// 	label: __('Discounted Rate')
+					// },
 					{
 						fieldtype: 'Date',
 						fieldname: "date",
@@ -830,6 +895,8 @@ update_item_group_rate:function(frm){
 					const tax_paid = dialog.get_value('tax_paid')
 					const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
 					const payment_terms_template_si = dialog.get_value('payment_terms_si')
+					const sqf_price_list_rate = dialog.get_value('sqf_price_list_rate')
+					const discount = dialog.get_value('discount')
 					frappe.call({
 						method: 'ceramic.update_item.update_child_price',
 						freeze: true,
@@ -841,7 +908,9 @@ update_item_group_rate:function(frm){
 							'items_table':c.doc.items,
 							'tax_paid': tax_paid,
 							'tax_paid_from_si': tax_paid_from_si,
-							'payment_terms_template_si': payment_terms_template_si
+							'payment_terms_template_si': payment_terms_template_si,
+							'sqf_price_list_rate': sqf_price_list_rate,
+							'discount': discount
 						},
 						callback: function () {
 							const payment_terms_template_si = dialog.get_value("payment_terms_si")
@@ -939,7 +1008,9 @@ update_item_group_rate:function(frm){
 					"item_group": d.item_group,
 					"rate": d.rate,
 					"discount_rate": d.discounted_rate,
-					'sqf_rate':d.sqf_rate
+					'sqf_rate':d.sqf_rate,
+					"sqf_price_list_rate":d.sqf_price_list_rate,
+					"discount":d.discount
 				});
 				data = dialog.fields_dict.trans_items.df.data;
 				dialog.fields_dict.trans_items.grid.refresh();
@@ -1303,6 +1374,18 @@ frappe.ui.form.on("Sales Order Item", {
 				// frm.refresh_field("items");
 			}
 		});
+	},
+	sqf_price_list_rate: (frm, cdt, cdn) => {
+		let row = locals[cdt][cdn];
+		let discount_value = (row.sqf_price_list_rate * row.discount) / 100;
+        let final_sqf_rate = row.sqf_price_list_rate - discount_value;
+		frappe.model.set_value(cdt, cdn, 'sqf_rate', final_sqf_rate);
+	},
+	discount: (frm, cdt, cdn) => {
+		let row = locals[cdt][cdn];
+		let discount_value = (row.sqf_price_list_rate * row.discount) / 100;
+        let final_sqf_rate = row.sqf_price_list_rate - discount_value;
+		frappe.model.set_value(cdt, cdn, 'sqf_rate', final_sqf_rate);
 	},
 	sqf_rate: (frm, cdt, cdn) => {
 		let d = locals[cdt][cdn];

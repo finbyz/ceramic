@@ -74,8 +74,7 @@ def get_all_contacts():
 def get_contact_by_mobile(phone):
     """
     Fetch contact by mobile number and its linked Customer or Lead.
-    This function ensures the mobile number has a +91 country code, 
-    if not, it adds +91 and proceeds.
+    Ensures the mobile number is processed correctly and removes duplicate records.
     """
     try:
         contact_query = f"""
@@ -118,14 +117,11 @@ def get_contact_by_mobile(phone):
                     ELSE 3
                 END,
                 c.modified DESC
-            ;
         """
-
 
         # Execute the SQL query to fetch contact details
         contact_details = frappe.db.sql(contact_query, as_dict=True)
 
-        # If still no data found, return an error
         if not contact_details:
             return {
                 "status": "error",
@@ -133,21 +129,25 @@ def get_contact_by_mobile(phone):
                 "phone": phone
             }
 
-        # Prepare the response structure with the contact and linked information
+        # Prepare the response structure
         contact = {
             "phone": phone,
-            "contact_name": contact_details[0]["contact_name"],  # Use the contact_name from the query result
-            "territory":contact_details[0]["territory"],
+            "territory": contact_details[0]["territory"],
             "linked_to": []
         }
 
-        # Add linked Customer or Lead details from the `tabContact` query
+        # Use a set to avoid duplicate (link_doctype, link_name) combinations
+        seen_links = set()
         for row in contact_details:
-            contact["linked_to"].append({
-                "link_doctype": row["link_doctype"],
-                "link_name": row["link_name"],
-                "link_title":row["link_title"]
-            })
+            link_key = (row["link_doctype"], row["link_name"])
+            if link_key not in seen_links:
+                seen_links.add(link_key)
+                contact["linked_to"].append({
+                    "link_doctype": row["link_doctype"],
+                    "link_name": row["link_name"],
+                    "link_title": row["link_title"],
+                    "contact_name": row["contact_name"]
+                })
 
         return {
             "status": "success",
@@ -161,6 +161,100 @@ def get_contact_by_mobile(phone):
             "message": _("An error occurred while fetching contact."),
             "error": str(e)
         }
+
+
+# @frappe.whitelist(allow_guest=False, methods=["GET"])
+# def get_contact_by_mobile(phone):
+#     """
+#     Fetch contact by mobile number and its linked Customer or Lead.
+#     This function ensures the mobile number has a +91 country code, 
+#     if not, it adds +91 and proceeds.
+#     """
+#     try:
+#         contact_query = f"""
+#             SELECT 
+#                 c.name AS contact_name,  
+#                 dl.link_doctype, 
+#                 dl.link_name,
+#                 dl.link_title,
+#                 COALESCE(cu.territory, l.territory) AS territory 
+#             FROM 
+#                 `tabContact` AS c 
+#             LEFT JOIN 
+#                 `tabContact Phone` AS cp 
+#             ON 
+#                 cp.parent = c.name 
+#             JOIN 
+#                 `tabDynamic Link` AS dl 
+#             ON 
+#                 dl.parent = c.name 
+#             LEFT JOIN 
+#                 `tabCustomer` cu 
+#             ON 
+#                 cu.name = dl.link_name AND dl.link_doctype = 'Customer'
+#             LEFT JOIN 
+#                 `tabLead` l 
+#             ON 
+#                 l.name = dl.link_name AND dl.link_doctype = 'Lead'
+#             WHERE 
+#                 LENGTH(REGEXP_REPLACE(COALESCE(c.mobile_no, cp.phone), '[^0-9]', '')) >= 10 
+#                 AND (
+#                     REGEXP_REPLACE(c.mobile_no, '[^0-9]', '') = REGEXP_REPLACE('{phone}', '[^0-9]', '') 
+#                     OR REGEXP_REPLACE(cp.phone, '[^0-9]', '') = REGEXP_REPLACE('{phone}', '[^0-9]', '')  
+#                     OR REGEXP_REPLACE(c.mobile_no, '[^0-9]', '') LIKE CONCAT('%', REGEXP_REPLACE('{phone}', '[^0-9]', ''), '%')
+#                     OR REGEXP_REPLACE(cp.phone, '[^0-9]', '') LIKE CONCAT('%', REGEXP_REPLACE('{phone}', '[^0-9]', ''), '%')
+#                 )
+#             ORDER BY 
+#                 CASE dl.link_doctype
+#                     WHEN 'Customer' THEN 1
+#                     WHEN 'Lead' THEN 2
+#                     ELSE 3
+#                 END,
+#                 c.modified DESC
+#             ;
+#         """
+
+
+#         # Execute the SQL query to fetch contact details
+#         contact_details = frappe.db.sql(contact_query, as_dict=True)
+
+#         # If still no data found, return an error
+#         if not contact_details:
+#             return {
+#                 "status": "error",
+#                 "message": _("No contact found with this mobile number."),
+#                 "phone": phone
+#             }
+
+#         # Prepare the response structure with the contact and linked information
+#         contact = {
+#             "phone": phone,
+#             # "contact_name": contact_details[0]["contact_name"],  # Use the contact_name from the query result
+#             "territory":contact_details[0]["territory"],
+#             "linked_to": []
+#         }
+
+#         # Add linked Customer or Lead details from the `tabContact` query
+#         for row in contact_details:
+#             contact["linked_to"].append({
+#                 "link_doctype": row["link_doctype"],
+#                 "link_name": row["link_name"],
+#                 "link_title":row["link_title"],
+#                 "contact_name":row["contact_name"]
+#             })
+
+#         return {
+#             "status": "success",
+#             "data": contact
+#         }
+
+#     except Exception as e:
+#         frappe.log_error(frappe.get_traceback(), "Meeting API - Get Contact By Mobile")
+#         return {
+#             "status": "error",
+#             "message": _("An error occurred while fetching contact."),
+#             "error": str(e)
+#         }
 
 @frappe.whitelist(allow_guest=False, methods=["POST"])
 def meeting_create():

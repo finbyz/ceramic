@@ -328,7 +328,7 @@ def before_validate(self, method):
         self.update_stock = 1
 
     update_sales_team(self)
-    update_tax_paid_check_in_taxes(self) #comment when confirmed,commented to solve error in opening invoice
+    # update_tax_paid_check_in_taxes(self) #comment when confirmed,commented to solve error in opening invoice
 
 def before_naming(self, method):
     if self.is_opening == "Yes":
@@ -772,6 +772,15 @@ def validate(self, method):
     if not mo_no:
         frappe.msgprint("The selected Employee for Sales Person does not have a cell number. Please update the Employee record.")
     self.area_sales_manager_mo_no = mo_no
+
+    # for item in self.items:  # Loop through all rows in the child table
+    #     if item.sqf_price_list_rate != 0:
+    #         item.discount_amount = (item.sqf_price_list_rate * item.discount_percentage) / 100
+    #         item.sqf_rate = item.sqf_price_list_rate - item.discount_amount
+        # else:
+        #     # If sqf_price_list_rate is 0, ensure sqf_rate and discount_amount are also 0
+        #     item.sqf_rate = 0
+        #     item.discount_amount = 0
 
     # validate_payment_terms_template(self) # ISS-07735
     if self._action == "submit":

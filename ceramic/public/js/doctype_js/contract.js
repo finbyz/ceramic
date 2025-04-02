@@ -41,22 +41,43 @@ frappe.ui.form.on('Contract', {
             };
         };
     },
-    party_name: function(frm) {
-    if (!frm.doc.party_name) {
-        // If party_name is empty, clear the state field
+    party_type: function(frm) {
+        // Reset fields when changing party_type
+        frm.set_value("party_name", "");
+        frm.set_value("customer_name", "");
         frm.set_value("state", "");
-    } else {
-        frappe.call({
-            method: "ceramic.ceramic.doc_events.contract.get_customer_state",
-            args: {
-                customer: frm.doc.party_name
-            },
-            callback: function(r) {
-                if (r.message) {
-                    frm.set_value("state", r.message);
-                }
+    },
+
+    party_name: function(frm) {
+        if (!frm.doc.party_name) {
+            frm.set_value("customer_name", "");
+            frm.set_value("state", "");
+        } else {
+            if (frm.doc.party_type) {
+                // Call backend function to fetch state
+                frappe.call({
+                    method: "ceramic.ceramic.doc_events.contract.get_party_state",
+                    args: {
+                        party_type: frm.doc.party_type,
+                        party_name: frm.doc.party_name
+                    },
+                    callback: function(r) {
+                        if (r.message) {
+                            frm.set_value("state", r.message);
+                        }
+                    }
+                });
+
+                // Fetch customer/supplier name and set it in the customer_name field
+                let doctype = frm.doc.party_type === "Customer" ? "Customer" : "Supplier";
+                let fieldname = frm.doc.party_type === "Customer" ? "customer_name" : "supplier_name";
+
+                frappe.db.get_value(doctype, frm.doc.party_name, fieldname, function(value) {
+                    if (value) {
+                        frm.set_value("customer_name", value[fieldname]);
+                    }
+                });
             }
-        });
+        }
     }
-}
 });
