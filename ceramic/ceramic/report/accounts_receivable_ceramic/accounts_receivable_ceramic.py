@@ -284,10 +284,13 @@ class ReceivablePayableReport(object):
 		# Fetch all sales_head and sales_representative data in one query
 		party_list = [row.party for row in customers]
 		sales_data = frappe.db.get_values("Customer", party_list, ["name", "sales_head", "sales_representative", "primary_customer", "name as customer"], as_dict=True)
+		primary_customer_list = [entry["primary_customer"] for entry in sales_data if entry.get("primary_customer")]
+		primary_customer_list = list(set(primary_customer_list))
+		primary_customer_data = frappe.db.get_values("Customer", primary_customer_list, ["name", "sales_head", "sales_representative", "name as customer"], as_dict=True)
 
 		# Convert list to dictionary for fast lookup
 		sales_dict = {entry["name"]: entry for entry in sales_data}
-		
+		primary_customers_dict = {entry["name"]: entry for entry in primary_customer_data}
 		for key, row in self.voucher_balance.items():
 			row.outstanding = flt(row.invoiced - row.paid - row.credit_note, self.currency_precision)
 			row.outstanding_in_account_currency = flt(
@@ -338,6 +341,10 @@ class ReceivablePayableReport(object):
 				row.sales_head = sales_entry.get("sales_head")
 				row.sales_representative_central = sales_entry.get("sales_representative")
 				row.primary_customer = sales_entry.get("primary_customer") or sales_entry.get('customer')
+				primary_customer = primary_customers_dict.get(sales_entry.get("primary_customer"))
+				if primary_customer:
+					row.primary_sales_head = primary_customer.get('sales_head')
+					row.primary_sales_representative_central = primary_customer.get('sales_representative')
 			row.party_ledger =  f"""
    								<button style="margin-left:5px; border:none; color:#fff; background-color:#5e64ff; padding: 3px 5px; border-radius: 5px;"
 										type="button"
@@ -1016,6 +1023,8 @@ class ReceivablePayableReport(object):
 			options="Customer",
 			width=180,
 		)
+		self.add_column(label=_("Primary Sales Head"), fieldname="primary_sales_head", fieldtype="Link",options='Sales Person')
+		self.add_column(label=_("Primary Sales Representative Central"), fieldname="primary_sales_representative_central", fieldtype="Link",options='Sales Person')
 		self.add_column(
 			label=self.account_type + " Account",
 			fieldname="party_account",
@@ -1119,6 +1128,7 @@ class ReceivablePayableReport(object):
 			
 			self.add_column(label=_("Sales Head"), fieldname="sales_head", fieldtype="Data")
 			self.add_column(label=_("Sales Representative Central"), fieldname="sales_representative_central", fieldtype="Data")
+			
 			if self.filters.sales_partner:
 				self.add_column(label=_("Sales Partner"), fieldname="default_sales_partner", fieldtype="Data")
 

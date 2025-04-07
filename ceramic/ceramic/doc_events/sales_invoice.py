@@ -766,12 +766,13 @@ def validate(self, method):
     contract_no = frappe.get_value("Customer",self.customer,"contract_no")
     self.contract_no = contract_no
     sales_person = frappe.get_value("Sales Person", self.regional_sales_manager, "employee")
-    if not sales_person:
-        frappe.msgprint("Please select an Employee in the Sales Person for the Regional Sales Manager: {}".format(self.regional_sales_manager))
-    mo_no = frappe.get_value("Employee", sales_person, "cell_number")
-    if not mo_no:
-        frappe.msgprint("The selected Employee for Sales Person does not have a cell number. Please update the Employee record.")
-    self.area_sales_manager_mo_no = mo_no
+    if self.company == "Millennium Inframarket TBS Pvt Ltd":
+        if not sales_person:
+            frappe.msgprint("Please select an Employee in the Sales Person for the Regional Sales Manager: {}".format(self.regional_sales_manager))
+        mo_no = frappe.get_value("Employee", sales_person, "cell_number")
+        if not mo_no:
+            frappe.msgprint("The selected Employee for Sales Person does not have a cell number. Please update the Employee record.")
+        self.area_sales_manager_mo_no = mo_no
 
     # for item in self.items:  # Loop through all rows in the child table
     #     if item.sqf_price_list_rate != 0:

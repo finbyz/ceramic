@@ -88,6 +88,9 @@ frappe.query_reports["Party Ledger Primary Customer"] = {
 				return frappe.db.get_link_options(party_type, txt);
 			},
 			on_change: function() {
+				if(!frappe.query_report.get_filter_value('show_primary_customers')){
+					return
+				}
 				var party_type = frappe.query_report.get_filter_value('party_type');
 				var selected_parties = frappe.query_report.get_filter_value('party');
 			
@@ -197,6 +200,11 @@ frappe.query_reports["Party Ledger Primary Customer"] = {
 		// 	"fieldtype": "Check",
 		// 	"default": 1
 		// },
+		{
+			"fieldname": "show_primary_customers",
+			"label": __("Show Primary Customers"),
+			"fieldtype": "Check"
+		},
 		{
 			"fieldname": "show_opening_entries",
 			"label": __("Show Opening Entries"),

@@ -38,7 +38,7 @@ frappe.ui.form.on('Customer', {
             return {
                 filters: [
                     ['name', 'like', '%' + frm.doc.name + '%'],
-                    ['docstatus', '!=', 2]
+                    ['docstatus', '=', 1]
                 ]
             };
         };

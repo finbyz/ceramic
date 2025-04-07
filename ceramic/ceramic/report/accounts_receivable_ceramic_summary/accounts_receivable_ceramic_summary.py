@@ -58,8 +58,11 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 		party_list = list(self.party_total.keys())
 
 		sales_data = frappe.db.get_values("Customer", party_list, ["name", "sales_head", "sales_representative", "primary_customer", "name as customer"], as_dict=True)
-
+		primary_customer_list = [entry["primary_customer"] for entry in sales_data if entry.get("primary_customer")]
+		primary_customer_list = list(set(primary_customer_list))
+		primary_customer_data = frappe.db.get_values("Customer", primary_customer_list, ["name", "sales_head", "sales_representative", "name as customer"], as_dict=True)
 		sales_dict = {entry["name"]: entry for entry in sales_data}
+		primary_customers_dict = {entry["name"]: entry for entry in primary_customer_data}
 		for party, party_dict in self.party_total.items():
 			if party_dict.outstanding == 0:
 				continue
@@ -91,12 +94,16 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 
 			if self.filters.show_future_payments:
 				row.remaining_balance = flt(row.outstanding) - flt(row.future_amount)
-    
+	
 			sales_entry = sales_dict.get(row.party)
 			if sales_entry:
 				row.sales_head = sales_entry.get("sales_head")
 				row.sales_representative_central = sales_entry.get("sales_representative")
 				row.primary_customer = sales_entry.get("primary_customer") or sales_entry.get('customer')
+				primary_customer = primary_customers_dict.get(sales_entry.get("primary_customer"))
+				if primary_customer:
+					row.primary_sales_head = primary_customer.get('sales_head')
+					row.primary_sales_representative_central = primary_customer.get('sales_representative')
 			row.party_ledger =  f"""
 					<button style="margin-left:5px; border:none; color:#fff; background-color:#5e64ff; padding: 3px 5px; border-radius: 5px;"
 							type="button"
@@ -163,18 +170,24 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 			width=180,
 		)
 		self.add_column(
+				label=_("Customer Group"),
+				fieldname="customer_group",
+				fieldtype="Link",
+				options="Customer Group",
+			)
+		self.add_column(
 			label=_("Party Type"),
 			fieldname="party_type",
 			fieldtype="Data",
 			width=100,
 		)
-		self.add_column(
-			label=_("Party"),
-			fieldname="party",
-			fieldtype="Dynamic Link",
-			options="party_type",
-			width=180,
-		)
+		# self.add_column(
+		# 	label=_("Party"),
+		# 	fieldname="party",
+		# 	fieldtype="Dynamic Link",
+		# 	options="party_type",
+		# 	width=180,
+		# )
 		self.add_column(
 			label=_("Primary Customer"),
 			fieldname="primary_customer",
@@ -182,44 +195,42 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 			options="party_type",
 			width=180,
 		)
-
+		self.add_column(label=_("Primary Sales Head"), fieldname="primary_sales_head", fieldtype="Link",options='Sales Person')
+		self.add_column(label=_("Primary Sales Representative Central"), fieldname="primary_sales_representative_central", fieldtype="Link",options='Sales Person')
 		if self.party_naming_by == "Naming Series":
 			self.add_column(
 				label=_("Supplier Name") if self.account_type == "Payable" else _("Customer Name"),
 				fieldname="party_name",
 				fieldtype="Data",
 			)
-
-		credit_debit_label = "Credit Note" if self.account_type == "Receivable" else "Debit Note"
+		self.add_column(_("Outstanding Amount"), fieldname="outstanding")
+		self.setup_ageing_columns()
+		
 
 		self.add_column(_("Advance Amount"), fieldname="advance")
 		self.add_column(_("Invoiced Amount"), fieldname="invoiced")
 		self.add_column(_("Paid Amount"), fieldname="paid")
+		credit_debit_label = "Credit Note" if self.account_type == "Receivable" else "Debit Note"
 		self.add_column(_(credit_debit_label), fieldname="credit_note")
-		self.add_column(_("Outstanding Amount"), fieldname="outstanding")
 
 		if self.filters.show_gl_balance:
 			self.add_column(_("GL Balance"), fieldname="gl_balance")
 			self.add_column(_("Difference"), fieldname="diff")
-
-		self.setup_ageing_columns()
+		if self.account_type == "Receivable":
+			self.add_column(
+				label=_("Territory"), fieldname="territory", fieldtype="Link", options="Territory"
+			)
+		
 
 		if self.filters.show_future_payments:
 			self.add_column(label=_("Future Payment Amount"), fieldname="future_amount")
 			self.add_column(label=_("Remaining Balance"), fieldname="remaining_balance")
 
-		if self.account_type == "Receivable":
-			self.add_column(
-				label=_("Territory"), fieldname="territory", fieldtype="Link", options="Territory"
-			)
-			self.add_column(
-				label=_("Customer Group"),
-				fieldname="customer_group",
-				fieldtype="Link",
-				options="Customer Group",
-			)
+		
+			
 			self.add_column(label=_("Sales Head"), fieldname="sales_head", fieldtype="Data")
 			self.add_column(label=_("Sales Representative Central"), fieldname="sales_representative_central", fieldtype="Data")
+			
 			if self.filters.show_sales_person:
 				self.add_column(label=_("Sales Person"), fieldname="sales_person", fieldtype="Data")
 
@@ -227,16 +238,17 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 				self.add_column(label=_("Sales Partner"), fieldname="default_sales_partner", fieldtype="Data")
 
 		else:
-			self.add_column(
-				label=_("Supplier Group"),
-				fieldname="supplier_group",
-				fieldtype="Link",
-				options="Supplier Group",
-			)
+			pass
+			# self.add_column(
+			# 	label=_("Supplier Group"),
+			# 	fieldname="supplier_group",
+			# 	fieldtype="Link",
+			# 	options="Supplier Group",
+			# )
 
-		self.add_column(
-			label=_("Currency"), fieldname="currency", fieldtype="Link", options="Currency", width=80
-		)
+		# self.add_column(
+		# 	label=_("Currency"), fieldname="currency", fieldtype="Link", options="Currency", width=80
+		# )
 
 	def setup_ageing_columns(self):
 		for i, label in enumerate(
@@ -258,6 +270,7 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 
 		# Add column for total due amount
 		self.add_column(label="Total Amount Due", fieldname="total_due")
+	
 
 
 def get_gl_balance(report_date, company):
