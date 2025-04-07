@@ -5,5 +5,5 @@
 from frappe.tests.utils import FrappeTestCase
 
 
-class TestDiscountSetting(FrappeTestCase):
+class TestCustomerCreditPoints(FrappeTestCase):
 	pass

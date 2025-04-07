@@ -1,0 +1,193 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "format:{credit_points_type}-{####}",
+ "creation": "2025-04-01 11:09:49.381001",
+ "default_view": "List",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "credit_points_type",
+  "customer_name",
+  "date",
+  "column_break_etc45",
+  "voucher_type",
+  "voucher_no",
+  "paid_amount",
+  "turnover_slab",
+  "section_break_nmics",
+  "payment_entry_items",
+  "section_break_xmcqv",
+  "turnover_items",
+  "tiles_breakage_claims_section",
+  "sales_invoice",
+  "material_received_date",
+  "column_break_35yxj",
+  "delivery_note",
+  "section_break_vwsfl",
+  "tiles_breakage_claims_items",
+  "total_credit_points",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "credit_points_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Credit Points Type",
+   "options": "Payment Terms Discount\nTurnover Discount\nTiles Breakage Claims"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Customer Credit Points",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
+   "fieldname": "customer_name",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Customer Name",
+   "options": "Customer"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Date"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
+   "fieldname": "voucher_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Voucher Type",
+   "options": "DocType"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
+   "fieldname": "voucher_no",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Voucher No",
+   "options": "voucher_type"
+  },
+  {
+   "fieldname": "column_break_etc45",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_nmics",
+   "fieldtype": "Section Break"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type == \"Payment Terms Discount\"",
+   "fieldname": "payment_entry_items",
+   "fieldtype": "Table",
+   "label": "Credit Point Payment References Items",
+   "options": "Payment Entry Item Customer Credit Points"
+  },
+  {
+   "fieldname": "section_break_xmcqv",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "total_credit_points",
+   "fieldtype": "Float",
+   "label": "Total Credit Points"
+  },
+  {
+   "fieldname": "paid_amount",
+   "fieldtype": "Currency",
+   "label": "Paid Amount"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type == \"Turnover Discount\"",
+   "fieldname": "turnover_slab",
+   "fieldtype": "Data",
+   "label": "Turnover Slab"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type == \"Turnover Discount\"",
+   "fieldname": "turnover_items",
+   "fieldtype": "Table",
+   "label": "Credit Point Sales Invoice Items",
+   "options": "Turnover Customer Credit Points"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
+   "fieldname": "sales_invoice",
+   "fieldtype": "Link",
+   "label": "Sales Invoice",
+   "options": "Sales Invoice"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
+   "fieldname": "material_received_date",
+   "fieldtype": "Date",
+   "label": "Material Received Date"
+  },
+  {
+   "fieldname": "column_break_35yxj",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
+   "fieldname": "delivery_note",
+   "fieldtype": "Link",
+   "label": "Delivery Note",
+   "options": "Delivery Note"
+  },
+  {
+   "fieldname": "section_break_vwsfl",
+   "fieldtype": "Section Break"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
+   "fieldname": "tiles_breakage_claims_items",
+   "fieldtype": "Table",
+   "label": "Credit Point Breakage Claims Items",
+   "options": "Tiles Breakage Claims Items"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
+   "fieldname": "tiles_breakage_claims_section",
+   "fieldtype": "Section Break",
+   "label": "Tiles Breakage Claims"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2025-04-07 12:27:22.557570",
+ "modified_by": "Administrator",
+ "module": "Ceramic",
+ "name": "Customer Credit Points",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
