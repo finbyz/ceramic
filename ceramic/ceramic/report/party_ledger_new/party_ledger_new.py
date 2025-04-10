@@ -1865,7 +1865,14 @@ def get_result_as_list(data, filters):
 
 		d["account_currency"] = filters.account_currency
 		d["bill_no"] = inv_details.get(d.get("against_voucher"), "")
-
+	
+	total_qty = 0
+	for row in data:
+		total_qty += row.get('total_qty') or 0
+	if len(data) > 2:
+		data[-2].total_qty = total_qty
+	data[-1].credit = ''
+	data[-1].debit = ''
 	return data
 
 

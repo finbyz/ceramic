@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 1,
- "autoname": "format:{credit_points_type}-{####}",
+ "autoname": "format:{credit_points_type}-{#####}",
  "creation": "2025-04-01 11:09:49.381001",
  "default_view": "List",
  "doctype": "DocType",
@@ -16,6 +16,9 @@
   "voucher_no",
   "paid_amount",
   "turnover_slab",
+  "sales_head",
+  "sales_representative",
+  "place_of_supply",
   "section_break_nmics",
   "payment_entry_items",
   "section_break_xmcqv",
@@ -25,6 +28,7 @@
   "material_received_date",
   "column_break_35yxj",
   "delivery_note",
+  "company",
   "section_break_vwsfl",
   "tiles_breakage_claims_items",
   "total_credit_points",
@@ -50,7 +54,6 @@
    "search_index": 1
   },
   {
-   "depends_on": "eval: doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
    "fieldname": "customer_name",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -105,6 +108,7 @@
    "label": "Total Credit Points"
   },
   {
+   "depends_on": "eval: doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
    "fieldname": "paid_amount",
    "fieldtype": "Currency",
    "label": "Paid Amount"
@@ -162,12 +166,38 @@
    "fieldname": "tiles_breakage_claims_section",
    "fieldtype": "Section Break",
    "label": "Tiles Breakage Claims"
+  },
+  {
+   "fetch_from": "customer_name.sales_head",
+   "fieldname": "sales_head",
+   "fieldtype": "Link",
+   "label": "Sales Head",
+   "options": "Sales Person"
+  },
+  {
+   "fetch_from": "customer_name.sales_representative",
+   "fieldname": "sales_representative",
+   "fieldtype": "Link",
+   "label": "Sales Representative",
+   "options": "Sales Person"
+  },
+  {
+   "fetch_from": "delivery_note.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
+   "fieldname": "place_of_supply",
+   "fieldtype": "Data",
+   "label": "Place of Supply"
   }
  ],
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-04-07 12:45:30.632404",
+ "modified": "2025-04-10 11:11:40.100359",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Credit Points",

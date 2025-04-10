@@ -765,14 +765,37 @@ def validate(self, method):
     calculate_sqm_area(self)
     contract_no = frappe.get_value("Customer",self.customer,"contract_no")
     self.contract_no = contract_no
-    sales_person = frappe.get_value("Sales Person", self.regional_sales_manager, "employee")
+    # sales_person = frappe.get_value("Sales Person", self.regional_sales_manager, "employee")
+    # if self.company == "Millennium Inframarket TBS Pvt Ltd":
+    #     if not sales_person:
+    #         frappe.msgprint("Please select an Employee in the Sales Person for the Regional Sales Manager: {}".format(self.regional_sales_manager))
+    #     mo_no = frappe.get_value("Employee", sales_person, "cell_number")
+    #     if not mo_no:
+    #         frappe.msgprint("The selected Employee for Sales Person does not have a cell number. Please update the Employee record.")
+    #     self.area_sales_manager_mo_no = mo_no
     if self.company == "Millennium Inframarket TBS Pvt Ltd":
-        if not sales_person:
-            frappe.msgprint("Please select an Employee in the Sales Person for the Regional Sales Manager: {}".format(self.regional_sales_manager))
-        mo_no = frappe.get_value("Employee", sales_person, "cell_number")
+        if not self.regional_sales_manager:
+            frappe.msgprint("Please select a Regional Sales Manager.")
+            return
+
+        # First, check if a Sales Person with this name exists and has an Employee linked
+        employee_id = frappe.get_value("Sales Person", self.regional_sales_manager, "employee")
+
+        if not employee_id:
+            # If not, fall back to searching Employee by full name
+            employee_id = frappe.get_value("Employee", {"employee_name": self.regional_sales_manager}, "name")
+
+        if not employee_id:
+            frappe.msgprint(f"No Employee found for: {self.regional_sales_manager}")
+            return
+
+        # Get the cell number of the resolved employee
+        mo_no = frappe.get_value("Employee", employee_id, "cell_number")
+
         if not mo_no:
-            frappe.msgprint("The selected Employee for Sales Person does not have a cell number. Please update the Employee record.")
-        self.area_sales_manager_mo_no = mo_no
+            frappe.msgprint(f"Employee '{self.regional_sales_manager}' does not have a cell number.")
+        else:
+            self.area_sales_manager_mo_no = mo_no
 
     # for item in self.items:  # Loop through all rows in the child table
     #     if item.sqf_price_list_rate != 0:

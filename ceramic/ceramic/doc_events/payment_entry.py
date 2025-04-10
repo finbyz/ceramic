@@ -684,50 +684,53 @@ def set_status(self):
 @frappe.whitelist()
 def unallocate_payment(child_doc_name,parent_doc_name,reference_doctype,reference_name,adv_adj=False, update_outstanding="Yes"):
 # def unallocate_payment(child_doc_name,parent_doc_name,reference_doctype,reference_name):
-    if reference_doctype in ['Sales Invoice','Purchase Invoice']:
-        doc = frappe.get_doc("Payment Entry",parent_doc_name)
-        gl_map = doc.build_gl_map()
-        create_payment_ledger_entry(gl_map, cancel = 1, adv_adj = adv_adj)
-        frappe.db.sql(f"delete from `tabPayment Entry Reference` where name = '{child_doc_name}'")
-        doc = frappe.get_doc("Payment Entry",parent_doc_name)
-        doc.set_amounts()
-        doc.db_update()
-        gl_map = doc.build_gl_map()
-        create_payment_ledger_entry(gl_map, cancel = 0, adv_adj = adv_adj)
+    try:
+        if reference_doctype in ['Sales Invoice','Purchase Invoice']:
+            doc = frappe.get_doc("Payment Entry",parent_doc_name)
+            gl_map = doc.build_gl_map()
+            create_payment_ledger_entry(gl_map, cancel = 1, adv_adj = adv_adj)
+            frappe.db.sql(f"delete from `tabPayment Entry Reference` where name = '{child_doc_name}'")
+            doc = frappe.get_doc("Payment Entry",parent_doc_name)
+            doc.set_amounts()
+            doc.db_update()
+            gl_map = doc.build_gl_map()
+            create_payment_ledger_entry(gl_map, cancel = 0, adv_adj = adv_adj)
 
-        # doc.make_gl_entries(cancel=1)
-        # doc.make_gl_entries(cancel=0)	
-        
-        # make_reverse_gl_entries()
+            # doc.make_gl_entries(cancel=1)
+            # doc.make_gl_entries(cancel=0)	
+            
+            # make_reverse_gl_entries()
 
-        authority = frappe.get_value("Company", doc.company, 'authority')
-        if authority == "Unauthorized" and not doc.pe_ref:
-            diff_value = frappe.db.get_value(reference_doctype, reference_name, 'pay_amount_left')
-            frappe.db.set_value(reference_doctype, reference_name, 'pay_amount_left', diff_value + deleted_row[0].allocated_amount)
+            authority = frappe.get_value("Company", doc.company, 'authority')
+            if authority == "Unauthorized" and not doc.pe_ref:
+                diff_value = frappe.db.get_value(reference_doctype, reference_name, 'pay_amount_left')
+                frappe.db.set_value(reference_doctype, reference_name, 'pay_amount_left', diff_value + deleted_row[0].allocated_amount)
 
-        if doc.pe_ref:
-            ref_field = "si_ref" if reference_doctype == 'Sales Invoice' else 'pi_ref'
-            ref_field_voucher = frappe.db.get_value(reference_doctype, reference_name, ref_field)
-            if ref_field_voucher:
-                ref_child_name= frappe.db.get_value("Payment Entry Reference",{'reference_name': ref_field_voucher, 'parent':doc.pe_ref, 'docstatus': 1},'name')
-                if ref_child_name:
-                    unallocate_payment(ref_child_name, doc.pe_ref, reference_doctype, ref_field_voucher, adv_adj, update_outstanding)
+            if doc.pe_ref:
+                ref_field = "si_ref" if reference_doctype == 'Sales Invoice' else 'pi_ref'
+                ref_field_voucher = frappe.db.get_value(reference_doctype, reference_name, ref_field)
+                if ref_field_voucher:
+                    ref_child_name= frappe.db.get_value("Payment Entry Reference",{'reference_name': ref_field_voucher, 'parent':doc.pe_ref, 'docstatus': 1},'name')
+                    if ref_child_name:
+                        unallocate_payment(ref_child_name, doc.pe_ref, reference_doctype, ref_field_voucher, adv_adj, update_outstanding)
 
-        # update_outstanding_amt(
-        #     doc.paid_from if doc.payment_type == "Receive" else doc.paid_to,
-        #     doc.party_type,
-        #     doc.party,
-        #     reference_doctype,
-        #     reference_name
-        # )
+            # update_outstanding_amt(
+            #     doc.paid_from if doc.payment_type == "Receive" else doc.paid_to,
+            #     doc.party_type,
+            #     doc.party,
+            #     reference_doctype,
+            #     reference_name
+            # )
 
-        ref_doc = frappe.get_doc(reference_doctype, reference_name)
-        ref_doc.delink_advance_entries(doc.name)
+            ref_doc = frappe.get_doc(reference_doctype, reference_name)
+            ref_doc.delink_advance_entries(doc.name)
 
 
-        return "Payment Unallocated Successfully"
-    else:
-        return "Not able to Unallocate the Payment"
+            return "Payment Unallocated Successfully"
+        else:
+            return "Not able to Unallocate the Payment"
+    except:
+        frappe.throw(str(frappe.get_traceback()))
 
 # def unallocate_payment(child_doc_name,parent_doc_name,reference_doctype,reference_name):
 #     if reference_doctype in ['Sales Invoice','Purchase Invoice']:
