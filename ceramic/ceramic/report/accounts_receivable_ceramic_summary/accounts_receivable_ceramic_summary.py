@@ -175,19 +175,19 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 				fieldtype="Link",
 				options="Customer Group",
 			)
-		self.add_column(
-			label=_("Party Type"),
-			fieldname="party_type",
-			fieldtype="Data",
-			width=100,
-		)
 		# self.add_column(
-		# 	label=_("Party"),
-		# 	fieldname="party",
-		# 	fieldtype="Dynamic Link",
-		# 	options="party_type",
-		# 	width=180,
+		# 	label=_("Party Type"),
+		# 	fieldname="party_type",
+		# 	fieldtype="Data",
+		# 	width=100,
 		# )
+		self.add_column(
+			label=_("Party"),
+			fieldname="party",
+			fieldtype="Dynamic Link",
+			options="party_type",
+			width=180,
+		)
 		self.add_column(
 			label=_("Primary Customer"),
 			fieldname="primary_customer",

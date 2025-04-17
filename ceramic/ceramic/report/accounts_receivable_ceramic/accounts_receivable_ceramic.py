@@ -285,7 +285,7 @@ class ReceivablePayableReport(object):
 		party_list = [row.party for row in customers]
 		sales_data = frappe.db.get_values("Customer", party_list, ["name", "sales_head", "sales_representative", "primary_customer", "name as customer"], as_dict=True)
 		primary_customer_list = [entry["primary_customer"] for entry in sales_data if entry.get("primary_customer")]
-		primary_customer_list = list(set(primary_customer_list))
+		primary_customer_list = list(set([*primary_customer_list,*party_list]))
 		primary_customer_data = frappe.db.get_values("Customer", primary_customer_list, ["name", "sales_head", "sales_representative", "name as customer"], as_dict=True)
 
 		# Convert list to dictionary for fast lookup
@@ -341,7 +341,7 @@ class ReceivablePayableReport(object):
 				row.sales_head = sales_entry.get("sales_head")
 				row.sales_representative_central = sales_entry.get("sales_representative")
 				row.primary_customer = sales_entry.get("primary_customer") or sales_entry.get('customer')
-				primary_customer = primary_customers_dict.get(sales_entry.get("primary_customer"))
+				primary_customer = primary_customers_dict.get(row.primary_customer)
 				if primary_customer:
 					row.primary_sales_head = primary_customer.get('sales_head')
 					row.primary_sales_representative_central = primary_customer.get('sales_representative')
@@ -1003,12 +1003,12 @@ class ReceivablePayableReport(object):
 			width=180,
 		)
 		self.add_column("Posting Date", fieldtype="Date")
-		self.add_column(
-			label="Party Type",
-			fieldname="party_type",
-			fieldtype="Data",
-			width=100,
-		)
+		# self.add_column(
+		# 	label="Party Type",
+		# 	fieldname="party_type",
+		# 	fieldtype="Data",
+		# 	width=100,
+		# )
 		self.add_column(
 			label="Party",
 			fieldname="party",
@@ -1025,50 +1025,6 @@ class ReceivablePayableReport(object):
 		)
 		self.add_column(label=_("Primary Sales Head"), fieldname="primary_sales_head", fieldtype="Link",options='Sales Person')
 		self.add_column(label=_("Primary Sales Representative Central"), fieldname="primary_sales_representative_central", fieldtype="Link",options='Sales Person')
-		self.add_column(
-			label=self.account_type + " Account",
-			fieldname="party_account",
-			fieldtype="Link",
-			options="Account",
-			width=180,
-		)
-
-		if self.party_naming_by == "Naming Series":
-			if self.account_type == "Payable":
-				label = "Supplier Name"
-				fieldname = "supplier_name"
-			else:
-				label = "Customer Name"
-				fieldname = "customer_name"
-			self.add_column(
-				label=label,
-				fieldname=fieldname,
-				fieldtype="Data",
-			)
-
-		if self.account_type == "Receivable":
-			self.add_column(
-				_("Customer Contact"),
-				fieldname="customer_primary_contact",
-				fieldtype="Link",
-				options="Contact",
-			)
-		if self.filters.party_type == "Customer":
-			self.add_column(
-				_("Customer Name"),
-				fieldname="customer_name",
-				fieldtype="Link",
-				options="Customer",
-			)
-		elif self.filters.party_type == "Supplier":
-			self.add_column(
-				_("Supplier Name"),
-				fieldname="supplier_name",
-				fieldtype="Link",
-				options="Supplier",
-			)
-
-		self.add_column(label=_("Cost Center"), fieldname="cost_center", fieldtype="Data")
 		self.add_column(label=_("Voucher Type"), fieldname="voucher_type", fieldtype="Data")
 		self.add_column(
 			label=_("Voucher No"),
@@ -1077,17 +1033,7 @@ class ReceivablePayableReport(object):
 			options="voucher_type",
 			width=180,
 		)
-
 		self.add_column(label="Due Date", fieldtype="Date")
-
-		if self.account_type == "Payable":
-			self.add_column(label=_("Bill No"), fieldname="bill_no", fieldtype="Data")
-			self.add_column(label=_("Bill Date"), fieldname="bill_date", fieldtype="Date")
-
-		if self.filters.based_on_payment_terms:
-			self.add_column(label=_("Payment Term"), fieldname="payment_term", fieldtype="Data")
-			self.add_column(label=_("Invoice Grand Total"), fieldname="invoice_grand_total")
-
 		self.add_column(_("Invoiced Amount"), fieldname="invoiced")
 		self.add_column(_("Paid Amount"), fieldname="paid")
 		if self.account_type == "Receivable":
@@ -1096,52 +1042,105 @@ class ReceivablePayableReport(object):
 			# note: fieldname is still `credit_note`
 			self.add_column(_("Debit Note"), fieldname="credit_note")
 		self.add_column(_("Outstanding Amount"), fieldname="outstanding")
-
 		self.setup_ageing_columns()
-
+		self.add_column(label=_("Territory"), fieldname="territory", fieldtype="Link", options="Territory")
 		self.add_column(
-			label=_("Currency"), fieldname="currency", fieldtype="Link", options="Currency", width=80
+			label=_("Customer Group"),
+			fieldname="customer_group",
+			fieldtype="Link",
+			options="Customer Group",
 		)
+		# self.add_column(
+		# 	label=self.account_type + " Account",
+		# 	fieldname="party_account",
+		# 	fieldtype="Link",
+		# 	options="Account",
+		# 	width=180,
+		# )
 
-		if self.filters.show_future_payments:
-			self.add_column(label=_("Future Payment Ref"), fieldname="future_ref", fieldtype="Data")
-			self.add_column(label=_("Future Payment Amount"), fieldname="future_amount")
-			self.add_column(label=_("Remaining Balance"), fieldname="remaining_balance")
+		# if self.party_naming_by == "Naming Series":
+		# 	if self.account_type == "Payable":
+		# 		label = "Supplier Name"
+		# 		fieldname = "supplier_name"
+		# 	else:
+		# 		label = "Customer Name"
+		# 		fieldname = "customer_name"
+		# 	self.add_column(
+		# 		label=label,
+		# 		fieldname=fieldname,
+		# 		fieldtype="Data",
+		# 	)
 
-		if self.filters.account_type == "Receivable":
-			self.add_column(label=_("Customer LPO"), fieldname="po_no", fieldtype="Data")
+		# if self.account_type == "Receivable":
+		# 	self.add_column(
+		# 		_("Customer Contact"),
+		# 		fieldname="customer_primary_contact",
+		# 		fieldtype="Link",
+		# 		options="Contact",
+		# 	)
+		# if self.filters.party_type == "Customer":
+		# 	self.add_column(
+		# 		_("Customer Name"),
+		# 		fieldname="customer_name",
+		# 		fieldtype="Link",
+		# 		options="Customer",
+		# 	)
+		# elif self.filters.party_type == "Supplier":
+		# 	self.add_column(
+		# 		_("Supplier Name"),
+		# 		fieldname="supplier_name",
+		# 		fieldtype="Link",
+		# 		options="Supplier",
+		# 	)
 
-			# comma separated list of linked delivery notes
-			if self.filters.show_delivery_notes:
-				self.add_column(label=_("Delivery Notes"), fieldname="delivery_notes", fieldtype="Data")
-			self.add_column(
-				label=_("Territory"), fieldname="territory", fieldtype="Link", options="Territory"
-			)
-			self.add_column(
-				label=_("Customer Group"),
-				fieldname="customer_group",
-				fieldtype="Link",
-				options="Customer Group",
-			)
-			if self.filters.show_sales_person:
-				self.add_column(label=_("Sales Person"), fieldname="sales_head", fieldtype="Data")
+		# self.add_column(label=_("Cost Center"), fieldname="cost_center", fieldtype="Data")
+		
+
+		
+
+		# if self.account_type == "Payable":
+		# 	self.add_column(label=_("Bill No"), fieldname="bill_no", fieldtype="Data")
+		# 	self.add_column(label=_("Bill Date"), fieldname="bill_date", fieldtype="Date")
+
+		# if self.filters.based_on_payment_terms:
+		# 	self.add_column(label=_("Payment Term"), fieldname="payment_term", fieldtype="Data")
+		# 	self.add_column(label=_("Invoice Grand Total"), fieldname="invoice_grand_total")
+
+		# self.add_column(
+		# 	label=_("Currency"), fieldname="currency", fieldtype="Link", options="Currency", width=80
+		# )
+
+		# if self.filters.show_future_payments:
+		# 	self.add_column(label=_("Future Payment Ref"), fieldname="future_ref", fieldtype="Data")
+		# 	self.add_column(label=_("Future Payment Amount"), fieldname="future_amount")
+		# 	self.add_column(label=_("Remaining Balance"), fieldname="remaining_balance")
+
+		# if self.filters.account_type == "Receivable":
+		# 	self.add_column(label=_("Customer LPO"), fieldname="po_no", fieldtype="Data")
+
+		# 	# comma separated list of linked delivery notes
+		# 	if self.filters.show_delivery_notes:
+		# 		self.add_column(label=_("Delivery Notes"), fieldname="delivery_notes", fieldtype="Data")
 			
-			self.add_column(label=_("Sales Head"), fieldname="sales_head", fieldtype="Data")
-			self.add_column(label=_("Sales Representative Central"), fieldname="sales_representative_central", fieldtype="Data")
+		# 	if self.filters.show_sales_person:
+		# 		self.add_column(label=_("Sales Person"), fieldname="sales_head", fieldtype="Data")
 			
-			if self.filters.sales_partner:
-				self.add_column(label=_("Sales Partner"), fieldname="default_sales_partner", fieldtype="Data")
+		# 	self.add_column(label=_("Sales Head"), fieldname="sales_head", fieldtype="Data")
+		# 	self.add_column(label=_("Sales Representative Central"), fieldname="sales_representative_central", fieldtype="Data")
+			
+		# 	if self.filters.sales_partner:
+		# 		self.add_column(label=_("Sales Partner"), fieldname="default_sales_partner", fieldtype="Data")
 
-		if self.filters.account_type == "Payable":
-			self.add_column(
-				label=_("Supplier Group"),
-				fieldname="supplier_group",
-				fieldtype="Link",
-				options="Supplier Group",
-			)
+		# if self.filters.account_type == "Payable":
+		# 	self.add_column(
+		# 		label=_("Supplier Group"),
+		# 		fieldname="supplier_group",
+		# 		fieldtype="Link",
+		# 		options="Supplier Group",
+		# 	)
 
-		if self.filters.show_remarks:
-			self.add_column(label=_("Remarks"), fieldname="remarks", fieldtype="Text", width=200),
+		# if self.filters.show_remarks:
+		# 	self.add_column(label=_("Remarks"), fieldname="remarks", fieldtype="Text", width=200),
 		
 	def add_column(self, label, fieldname=None, fieldtype="Currency", options=None, width=120):
 		if not fieldname:

@@ -127,9 +127,9 @@
   },
   {
    "fieldname": "purpose",
-   "fieldtype": "Link",
+   "fieldtype": "Select",
    "label": "Purpose",
-   "options": "Meeting Pourpose",
+   "options": "New Lead / Following Up Potential Customer\nPayment or Order Collected\nComplaint / Issue\nRegular Visit (Current Customer)\nOther",
    "reqd": 1
   },
   {
@@ -169,7 +169,7 @@
  "icon": "fa fa-handshake-o",
  "is_submittable": 1,
  "links": [],
- "modified": "2025-01-16 11:16:23.858436",
+ "modified": "2025-04-15 12:10:43.127864",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Meeting",

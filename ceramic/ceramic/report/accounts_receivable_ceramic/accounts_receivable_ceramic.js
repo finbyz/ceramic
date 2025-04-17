@@ -17,26 +17,26 @@ frappe.query_reports["Accounts Receivable Ceramic"] = {
 			"fieldtype": "Date",
 			"default": frappe.datetime.get_today()
 		},
-		{
-			"fieldname": "finance_book",
-			"label": __("Finance Book"),
-			"fieldtype": "Link",
-			"options": "Finance Book"
-		},
-		{
-			"fieldname": "cost_center",
-			"label": __("Cost Center"),
-			"fieldtype": "Link",
-			"options": "Cost Center",
-			get_query: () => {
-				var company = frappe.query_report.get_filter_value('company');
-				return {
-					filters: {
-						'company': company
-					}
-				};
-			}
-		},
+		// {
+		// 	"fieldname": "finance_book",
+		// 	"label": __("Finance Book"),
+		// 	"fieldtype": "Link",
+		// 	"options": "Finance Book"
+		// },
+		// {
+		// 	"fieldname": "cost_center",
+		// 	"label": __("Cost Center"),
+		// 	"fieldtype": "Link",
+		// 	"options": "Cost Center",
+		// 	get_query: () => {
+		// 		var company = frappe.query_report.get_filter_value('company');
+		// 		return {
+		// 			filters: {
+		// 				'company': company
+		// 			}
+		// 		};
+		// 	}
+		// },
 		{
 			"fieldname":"party_type",
 			"label": __("Party Type"),
@@ -60,22 +60,22 @@ frappe.query_reports["Accounts Receivable Ceramic"] = {
 				return frappe.db.get_link_options(party_type, txt);
 			},
 		},
-		{
-			"fieldname": "party_account",
-			"label": __("Receivable Account"),
-			"fieldtype": "Link",
-			"options": "Account",
-			get_query: () => {
-				var company = frappe.query_report.get_filter_value('company');
-				return {
-					filters: {
-						'company': company,
-						'account_type': 'Receivable',
-						'is_group': 0
-					}
-				};
-			}
-		},
+		// {
+		// 	"fieldname": "party_account",
+		// 	"label": __("Receivable Account"),
+		// 	"fieldtype": "Link",
+		// 	"options": "Account",
+		// 	get_query: () => {
+		// 		var company = frappe.query_report.get_filter_value('company');
+		// 		return {
+		// 			filters: {
+		// 				'company': company,
+		// 				'account_type': 'Receivable',
+		// 				'is_group': 0
+		// 			}
+		// 		};
+		// 	}
+		// },
 		{
 			"fieldname": "ageing_based_on",
 			"label": __("Ageing Based On"),
@@ -120,18 +120,18 @@ frappe.query_reports["Accounts Receivable Ceramic"] = {
 				return frappe.db.get_link_options('Customer Group', txt);
 			}
 		},
-		{
-			"fieldname": "payment_terms_template",
-			"label": __("Payment Terms Template"),
-			"fieldtype": "Link",
-			"options": "Payment Terms Template"
-		},
-		{
-			"fieldname": "sales_partner",
-			"label": __("Sales Partner"),
-			"fieldtype": "Link",
-			"options": "Sales Partner"
-		},
+		// {
+		// 	"fieldname": "payment_terms_template",
+		// 	"label": __("Payment Terms Template"),
+		// 	"fieldtype": "Link",
+		// 	"options": "Payment Terms Template"
+		// },
+		// {
+		// 	"fieldname": "sales_partner",
+		// 	"label": __("Sales Partner"),
+		// 	"fieldtype": "Link",
+		// 	"options": "Sales Partner"
+		// },
 		// {
 		// 	"fieldname": "sales_person",
 		// 	"label": __("Sales Person"),
@@ -170,21 +170,21 @@ frappe.query_reports["Accounts Receivable Ceramic"] = {
 			"label": __("Group By Customer"),
 			"fieldtype": "Check"
 		},
-		{
-			"fieldname": "based_on_payment_terms",
-			"label": __("Based On Payment Terms"),
-			"fieldtype": "Check",
-		},
-		{
-			"fieldname": "show_future_payments",
-			"label": __("Show Future Payments"),
-			"fieldtype": "Check",
-		},
-		{
-			"fieldname": "show_delivery_notes",
-			"label": __("Show Linked Delivery Notes"),
-			"fieldtype": "Check",
-		},
+		// {
+		// 	"fieldname": "based_on_payment_terms",
+		// 	"label": __("Based On Payment Terms"),
+		// 	"fieldtype": "Check",
+		// },
+		// {
+		// 	"fieldname": "show_future_payments",
+		// 	"label": __("Show Future Payments"),
+		// 	"fieldtype": "Check",
+		// },
+		// {
+		// 	"fieldname": "show_delivery_notes",
+		// 	"label": __("Show Linked Delivery Notes"),
+		// 	"fieldtype": "Check",
+		// },
 		// {
 		// 	"fieldname": "show_sales_person",
 		// 	"label": __("Show Sales Person"),
@@ -195,16 +195,16 @@ frappe.query_reports["Accounts Receivable Ceramic"] = {
 			"label": __("Show Remarks"),
 			"fieldtype": "Check",
 		},
-		{
-			"fieldname": "for_revaluation_journals",
-			"label": __("Revaluation Journals"),
-			"fieldtype": "Check",
-		},
-		{
-			"fieldname": "ignore_accounts",
-			"label": __("Group by Voucher"),
-			"fieldtype": "Check",
-		}
+		// {
+		// 	"fieldname": "for_revaluation_journals",
+		// 	"label": __("Revaluation Journals"),
+		// 	"fieldtype": "Check",
+		// },
+		// {
+		// 	"fieldname": "ignore_accounts",
+		// 	"label": __("Group by Voucher"),
+		// 	"fieldtype": "Check",
+		// }
 
 
 	],
@@ -223,6 +223,8 @@ frappe.query_reports["Accounts Receivable Ceramic"] = {
 			var filters = report.get_values();
 			frappe.set_route('query-report', 'Accounts Receivable Ceramic Summary', {company: filters.company});
 		});
+		$('[data-fieldname="sales_head"]').hide();
+		$('[data-fieldname="sales_representative_central"]').hide();
 	}
 }
 

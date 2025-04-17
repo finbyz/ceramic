@@ -370,7 +370,7 @@ def get_columns(additional_table_columns, filters):
         },
         {
             "label": _("Amount"),
-            "fieldname": "",
+            "fieldname": "amount",
             "fieldtype": "Currency",
             "options": "currency",
             "width": 100,
