@@ -259,9 +259,9 @@ def get_contact_by_mobile(phone):
 @frappe.whitelist(allow_guest=False, methods=["POST"])
 def meeting_create():
     data = frappe.local.form_dict
-    visit_start_data_time = data.get("visit_start_data_time")
-    meeting_date = datetime.strptime(visit_start_data_time, "%Y-%m-%d %H:%M:%S").strftime("%Y-%m-%d")
     try:
+        visit_start_data_time = data.get("visit_start_data_time")
+        meeting_date = datetime.strptime(visit_start_data_time, "%Y-%m-%d %H:%M:%S").strftime("%Y-%m-%d")
         meeting = frappe.get_doc({
             "doctype": "Meeting",
             "party_type": data.get("party_type"),
@@ -271,8 +271,8 @@ def meeting_create():
             "meeting_from": data.get("visit_start_data_time"),
             "meeting_to": data.get("visit_end_data_time"),
             "posting_date": now().split(" ")[0],
-            "contact_person": data.get("visit_by_name"),
-            "phone_no": data.get("visit_by_mobile_number"),
+            "contact_person": data.get("contact_person"),
+            "phone_no": data.get("contact_person_mobile_number"),
             "meeting_start_location": data.get("visit_start_location"),
             "longitude_start": data.get("visit_start_lng"),
             "longitude_end": data.get("visit_end_lng"),
@@ -294,6 +294,59 @@ def meeting_create():
         frappe.log_error(frappe.get_traceback(), "Create Meeting API")
         return {"status": "error", "message": str(e)}
 
+
+# from datetime import datetime
+# import frappe
+# from frappe import _
+
+# @frappe.whitelist(allow_guest=False, methods=["POST"])
+# def meeting_create():
+#     data = frappe.local.form_dict
+#     # visit_start_data_time = data.get("visit_start_data_time")
+#     # frappe.throw(str(visit_start_data_time))
+
+
+#     # if not visit_start_data_time:
+#     #     return {"status": "error", "message": _("Missing visit_start_data_time")}
+
+#     try:
+#         visit_start_data_time = data.get("visit_start_data_time")
+#         meeting_date = datetime.strptime(visit_start_data_time, "%Y-%m-%d %H:%M:%S")
+#         # frappe.throw(str(meeting_date))
+
+#         meeting = frappe.get_doc({
+#             "doctype": "Meeting",
+#             "party_type": data.get("party_type"),
+#             "party": data.get("retailer_id"),
+#             "purpose": data.get("purpose"),
+#             "meeting_date": meeting_date,
+#             "meeting_from": visit_start_data_time,
+#             "meeting_to": data.get("visit_end_data_time"),
+#             "posting_date": now().split(" ")[0],
+#             "contact_person": data.get("visit_by_name"),
+#             "phone_no": data.get("visit_by_mobile_number"),
+#             "meeting_start_location": data.get("visit_start_location"),
+#             "longitude_start": data.get("visit_start_lng"),
+#             "longitude_end": data.get("visit_end_lng"),
+#             "meeting_end_location": data.get("visit_end_location"),
+#             "latitude_start": data.get("visit_start_lat"),
+#             "latitude_end": data.get("visit_end_lat"),
+#             "discussion": data.get("discussion"),
+#         })
+
+#         employees = data.get("employees")
+#         if employees:
+#             for emp in employees:
+#                 meeting.append("meeting_company_representative", {"employee": emp})
+
+#         meeting.insert()
+#         frappe.db.commit()
+        
+#         return {"status": "success", "meeting_id": meeting.name}
+
+#     except Exception as e:
+#         frappe.log_error(frappe.get_traceback(), "Create Meeting API")
+#         return {"status": "error", "message": str(e)}
 
 
 @frappe.whitelist(allow_guest=False, methods=["POST"])
@@ -400,7 +453,7 @@ def lead_creation():
         if phone:
             contact.append("phone_nos", {
                 "phone": phone,
-                "is_primary_mobile_no": 0,
+                "is_primary_mobile_no": 1,
                 "is_primary_phone":1,
                 "whatsapp_no":1
             })
@@ -408,7 +461,7 @@ def lead_creation():
         if contact_mobile_number:
             contact.append("phone_nos",{
                 "phone": contact_mobile_number,
-                "is_primary_mobile_no": 1,
+                "is_primary_mobile_no": 0,
                 "is_primary_phone": 0,
                 "whatsapp_no": 0
             })
