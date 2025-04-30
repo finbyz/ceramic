@@ -32,14 +32,14 @@
   {
    "columns": 2,
    "fieldname": "payment_allocation",
-   "fieldtype": "Data",
+   "fieldtype": "Currency",
    "in_list_view": 1,
    "label": "Payment Allocation"
   },
   {
    "columns": 1,
    "fieldname": "credit_points",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
    "label": "Credit Points"
   },
@@ -62,7 +62,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-04-07 12:22:43.118700",
+ "modified": "2025-04-30 10:33:30.478356",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Payment Entry Item Customer Credit Points",

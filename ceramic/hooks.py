@@ -444,6 +444,7 @@ doc_events = {
 		"validate": "ceramic.ceramic.doc_events.payment_entry.validate",
 		"on_submit": "ceramic.ceramic.doc_events.payment_entry.on_submit",
 		"on_cancel": "ceramic.ceramic.doc_events.payment_entry.on_cancel",
+		"before_cancel": "ceramic.ceramic.doc_events.payment_entry.before_cancel",
 		"on_trash": "ceramic.ceramic.doc_events.payment_entry.on_trash",
 		"on_update_after_submit": "ceramic.ceramic.doc_events.payment_entry.on_update_after_submit",
 	},	
@@ -481,6 +482,9 @@ doc_events = {
 	},
 	"GL Entry": {
 		"validate": "ceramic.ceramic.doc_events.gl_entry.validate"
+	},
+	"Unreconcile Payment":{
+		"on_submit":"ceramic.ceramic.doc_events.unreconcile_payment.on_submit"
 	}
 }
 

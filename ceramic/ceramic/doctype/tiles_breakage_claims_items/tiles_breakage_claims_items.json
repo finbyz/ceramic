@@ -60,7 +60,7 @@
   {
    "columns": 1,
    "fieldname": "credit_point",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "in_list_view": 1,
    "label": "Credit Point"
   }
@@ -68,7 +68,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-04-07 14:58:29.732303",
+ "modified": "2025-04-30 10:37:13.239056",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Tiles Breakage Claims Items",

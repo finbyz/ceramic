@@ -14,7 +14,7 @@
  "fields": [
   {
    "fieldname": "transactions",
-   "fieldtype": "Data",
+   "fieldtype": "Int",
    "in_list_view": 1,
    "label": "Transactions"
   },
@@ -40,7 +40,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-04-01 10:28:55.375524",
+ "modified": "2025-04-11 14:57:57.023981",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Turnover Limit",

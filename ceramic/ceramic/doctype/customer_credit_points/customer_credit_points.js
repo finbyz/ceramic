@@ -40,6 +40,27 @@ frappe.ui.form.on('Customer Credit Points', {
         //   };
         // };
     },
+    delivery_note: function(frm) {
+        if (frm.doc.delivery_note) {
+            frappe.call({
+                method: "frappe.client.get",
+                args: {
+                    doctype: "Delivery Note",
+                    name: frm.doc.delivery_note
+                },
+                callback: function(r) {
+                    if (r.message) {
+                        // Example fields you might want to fetch
+                        frm.set_value("sales_head", r.message.sales_head || "");
+                        frm.set_value("customer_name", r.message.customer || "");
+                        frm.set_value("sales_representative", r.message.regional_sales_manager || "");
+                        
+                        // Add more fields as needed
+                    }
+                }
+            });
+        }
+    },
 });
 frappe.ui.form.on('Tiles Breakage Claims Items', {
     item_code: function(frm, cdt, cdn) {

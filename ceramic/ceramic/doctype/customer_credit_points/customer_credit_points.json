@@ -104,7 +104,7 @@
   },
   {
    "fieldname": "total_credit_points",
-   "fieldtype": "Float",
+   "fieldtype": "Currency",
    "label": "Total Credit Points"
   },
   {
@@ -168,14 +168,12 @@
    "label": "Tiles Breakage Claims"
   },
   {
-   "fetch_from": "customer_name.sales_head",
    "fieldname": "sales_head",
    "fieldtype": "Link",
    "label": "Sales Head",
    "options": "Sales Person"
   },
   {
-   "fetch_from": "customer_name.sales_representative",
    "fieldname": "sales_representative",
    "fieldtype": "Link",
    "label": "Sales Representative",
@@ -197,7 +195,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-04-10 11:11:40.100359",
+ "modified": "2025-04-30 10:34:45.138352",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Credit Points",
@@ -205,6 +203,8 @@
  "owner": "Administrator",
  "permissions": [
   {
+   "amend": 1,
+   "cancel": 1,
    "create": 1,
    "delete": 1,
    "email": 1,
@@ -213,7 +213,9 @@
    "read": 1,
    "report": 1,
    "role": "System Manager",
+   "select": 1,
    "share": 1,
+   "submit": 1,
    "write": 1
   },
   {

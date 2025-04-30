@@ -8,7 +8,10 @@
  "engine": "InnoDB",
  "field_order": [
   "payment_entry_based_discount_tab",
+  "enable_credit_points_calculation",
+  "submit_turnover_credit_entries",
   "payment_entry_based_discount_days_count",
+  "discount_if_paid_within_payment_terms",
   "breakage_allowance_based_discount_tab",
   "sales_invoice",
   "sales_invoice_item",
@@ -97,12 +100,29 @@
    "fieldtype": "Table",
    "label": "Turnover Limit List",
    "options": "Turnover Limit"
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_credit_points_calculation",
+   "fieldtype": "Check",
+   "label": "Enable Credit Points Calculation"
+  },
+  {
+   "default": "0",
+   "fieldname": "submit_turnover_credit_entries",
+   "fieldtype": "Check",
+   "label": "Submit Turnover Credit Entries"
+  },
+  {
+   "fieldname": "discount_if_paid_within_payment_terms",
+   "fieldtype": "Percent",
+   "label": "Discount %, if Paid Within Payment Terms"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-04-01 10:28:17.834987",
+ "modified": "2025-04-23 17:23:54.912175",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Credit Points Setting",
