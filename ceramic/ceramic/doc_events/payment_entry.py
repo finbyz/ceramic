@@ -841,12 +841,287 @@ def cancel_customer_credit_points(self, method):
         frappe.msgprint("❌ Linked Customer Credit Points entries have been cancelled.")
 
 
+# def get_discount_percent(days_between, discount_slabs, fallback_discount=None):
+#     for slab in discount_slabs:
+#         if days_between <= int(slab.days_in_range or 0):
+#             return float(slab.discount or 0)
+#     return float(fallback_discount or 0)
+
+
+# def customer_credit_points(doc, method):
+#     settings = frappe.get_single("Customer Credit Points Setting")
+#     if not settings.enable_credit_points_calculation:
+#         return
+
+#     discount_slabs = sorted(
+#         settings.payment_entry_based_discount_days_count,
+#         key=lambda d: int(d.days_in_range or 0)
+#     )
+
+#     payment_items = []
+#     total_credit_points = 0
+
+#     for ref in doc.references:
+#         if ref.reference_doctype == "Sales Invoice" and ref.reference_name:
+#             try:
+#                 sales_invoice = frappe.get_doc("Sales Invoice", ref.reference_name)
+#                 if not sales_invoice.get("promotional_scheme_applicable"):
+#                     continue
+#                 # if sales_invoice.status in ["Overdue", "Overdue and Discounted"]:
+#                 #     continue
+                
+#                 days_between = date_diff(doc.posting_date, sales_invoice.posting_date)
+#                 discount_percent = get_discount_percent(
+#                     days_between,
+#                     discount_slabs,
+#                     fallback_discount=settings.discount_if_paid_within_payment_terms
+#                 )
+
+#                 allocated_amount = ref.allocated_amount or 0
+#                 net_total = sales_invoice.net_total or 0
+#                 grand_total = sales_invoice.grand_total or 1
+
+#                 base_amount = (allocated_amount * net_total) / grand_total
+#                 credit_point = round((base_amount * discount_percent) / 100, 2)
+
+#                 total_credit_points += credit_point
+
+#                 payment_items.append({
+#                     "sales_invoice": ref.reference_name,
+#                     "date": doc.posting_date,
+#                     "payment_allocation": allocated_amount,
+#                     "age": days_between,
+#                     "discount": discount_percent,
+#                     "credit_points": credit_point
+#                 })
+
+#             except frappe.DoesNotExistError:
+#                 frappe.log_error(f"Sales Invoice {ref.reference_name} not found")
+
+#     if payment_items:
+#         try:
+#             cc_doc = frappe.new_doc("Customer Credit Points")
+#             cc_doc.credit_points_type = "Payment Terms Discount"
+#             cc_doc.customer_name = doc.party
+#             cc_doc.date = doc.posting_date
+#             cc_doc.voucher_type = doc.doctype
+#             cc_doc.voucher_no = doc.name
+#             cc_doc.paid_amount = doc.paid_amount
+
+#             first_invoice = frappe.get_doc("Sales Invoice", payment_items[0]["sales_invoice"])
+#             cc_doc.sales_head = first_invoice.sales_head
+#             cc_doc.sales_representative = first_invoice.dispatch_person
+#             cc_doc.place_of_supply = first_invoice.place_of_supply
+
+#             for item in payment_items:
+#                 cc_doc.append("payment_entry_items", item)
+
+#             cc_doc.total_credit_points = total_credit_points
+#             cc_doc.submit()
+#         except Exception as e:
+#             frappe.log_error(f"Error creating Customer Credit Points: {str(e)}")
+
+            
+# def reconcile_customer_credit_points(doc):
+#     if doc.docstatus != 1:
+#         return
+
+#     settings = frappe.get_single("Customer Credit Points Setting")
+#     if not settings.enable_credit_points_calculation:
+#         return
+
+#     discount_slabs = sorted(
+#         settings.payment_entry_based_discount_days_count,
+#         key=lambda d: int(d.days_in_range or 0)
+#     )
+
+#     expected_entries = []
+#     total_credit_points = 0
+
+#     for ref in doc.references:
+#         if ref.reference_doctype == "Sales Invoice" and ref.reference_name:
+#             try:
+#                 sales_invoice = frappe.get_doc("Sales Invoice", ref.reference_name)
+#                 if not sales_invoice.get("promotional_scheme_applicable"):
+#                     continue
+#                 # if sales_invoice.status in ["Overdue", "Overdue and Discounted"]:
+#                 #     continue
+
+#                 days_between = date_diff(doc.posting_date, sales_invoice.due_date)
+#                 discount_percent = get_discount_percent(days_between, discount_slabs)
+
+#                 allocated_amount = ref.allocated_amount or 0
+#                 net_total = sales_invoice.net_total or 0
+#                 grand_total = sales_invoice.grand_total or 1
+
+#                 base_amount = (allocated_amount * net_total) / grand_total
+#                 credit_point = round((base_amount * discount_percent) / 100, 2)
+#                 total_credit_points += credit_point
+
+#                 expected_entries.append({
+#                     "sales_invoice": ref.reference_name,
+#                     "date": doc.posting_date,
+#                     "payment_allocation": allocated_amount,
+#                     "age": days_between,
+#                     "discount": discount_percent,
+#                     "credit_points": credit_point
+#                 })
+
+#             except frappe.DoesNotExistError:
+#                 continue
+
+#     # Cancel all existing CCPs for this payment entry
+#     existing_docs = frappe.get_all(
+#         "Customer Credit Points",
+#         filters={
+#             "voucher_type": doc.doctype,
+#             "voucher_no": doc.name,
+#             "credit_points_type": "Payment Terms Discount"
+#         },
+#         fields=["name"]
+#     )
+#     for d in existing_docs:
+#         try:
+#             cc_doc = frappe.get_doc("Customer Credit Points", d.name)
+#             if cc_doc.docstatus == 1:
+#                 cc_doc.cancel(ignore_permissions=True )
+#                 # cc_doc.delete()
+#         except Exception as e:
+#             frappe.log_error(f"Error cancelling existing CCP: {str(e)}")
+
+#     # Create one new CCP document with all expected items
+#     if expected_entries:
+#         try:
+#             cc_doc = frappe.new_doc("Customer Credit Points")
+#             cc_doc.credit_points_type = "Payment Terms Discount"
+#             cc_doc.customer_name = doc.party
+#             cc_doc.date = doc.posting_date
+#             cc_doc.voucher_type = doc.doctype
+#             cc_doc.voucher_no = doc.name
+#             cc_doc.paid_amount = doc.paid_amount
+
+#             # Use first invoice to get sales head & dispatch person (if exists)
+#             first_invoice = frappe.get_doc("Sales Invoice", expected_entries[0]["sales_invoice"])
+#             cc_doc.sales_head = first_invoice.sales_head
+#             cc_doc.sales_representative = first_invoice.dispatch_person
+#             cc_doc.place_of_supply = first_invoice.place_of_supply
+
+#             for entry in expected_entries:
+#                 cc_doc.append("payment_entry_items", entry)
+
+#             cc_doc.total_credit_points = round(total_credit_points,2)
+#             cc_doc.submit()
+
+#             frappe.msgprint("✅ Customer Credit Points reconciled successfully.")
+#         except Exception as e:
+#             frappe.log_error(f"Error creating reconciled CCP: {str(e)}")
+
+# def unreconcile_customer_credit_points(doc):
+#     if doc.docstatus != 1:
+#         return
+
+#     settings = frappe.get_single("Customer Credit Points Setting")
+#     if not settings.enable_credit_points_calculation:
+#         return
+
+#     discount_slabs = sorted(
+#         settings.payment_entry_based_discount_days_count,
+#         key=lambda d: int(d.days_in_range or 0)
+#     )
+
+#     valid_entries = []
+#     total_credit_points = 0
+
+#     for ref in doc.references:
+#         if ref.reference_doctype == "Sales Invoice" and ref.reference_name:
+#             try:
+#                 sales_invoice = frappe.get_doc("Sales Invoice", ref.reference_name)
+
+#                 if not sales_invoice.get("promotional_scheme_applicable"):
+#                     continue
+#                 # if sales_invoice.status in ["Overdue", "Overdue and Discounted"]:
+#                 #     continue
+#                 days_between = date_diff(getdate(doc.creation), getdate(sales_invoice.due_date))
+#                 discount_percent = get_discount_percent(
+#                     days_between,
+#                     discount_slabs,
+#                     fallback_discount=settings.discount_if_paid_within_payment_terms
+#                 )
+
+#                 allocated_amount = ref.allocated_amount or 0
+#                 net_total = sales_invoice.net_total or 0
+#                 grand_total = sales_invoice.grand_total or 1
+
+#                 base_amount = (allocated_amount * net_total) / grand_total
+#                 credit_point = round((base_amount * discount_percent) / 100, 2)
+
+#                 total_credit_points += credit_point
+
+#                 valid_entries.append({
+#                     "sales_invoice": ref.reference_name,
+#                     "date": getdate(doc.creation),
+#                     "payment_allocation": allocated_amount,
+#                     "age": days_between,
+#                     "discount": discount_percent,
+#                     "credit_points": credit_point
+#                 })
+
+#             except frappe.DoesNotExistError:
+#                 continue
+
+#     # Cancel existing CCPs
+#     existing_ccps = frappe.get_all(
+#         "Customer Credit Points",
+#         filters={
+#             "voucher_type": doc.doctype,
+#             "voucher_no": doc.name,
+#             "credit_points_type": "Payment Terms Discount"
+#         },
+#         pluck="name"
+#     )
+
+#     for name in existing_ccps:
+#         try:
+#             cc_doc = frappe.get_doc("Customer Credit Points", name)
+#             if cc_doc.docstatus == 1:
+#                 cc_doc.cancel()
+#                 cc_doc.delete()
+#         except Exception as e:
+#             frappe.log_error(f"Error cancelling unreconciled CCP {name}: {str(e)}")
+
+#     # Recreate CCP only for still-linked invoices
+#     if valid_entries:
+#         try:
+#             cc_doc = frappe.new_doc("Customer Credit Points")
+#             cc_doc.credit_points_type = "Payment Terms Discount"
+#             cc_doc.customer_name = doc.party
+#             cc_doc.date = doc.posting_date
+#             cc_doc.voucher_type = doc.doctype
+#             cc_doc.voucher_no = doc.name
+#             cc_doc.paid_amount = doc.paid_amount
+
+#             first_invoice = frappe.get_doc("Sales Invoice", valid_entries[0]["sales_invoice"])
+#             cc_doc.sales_head = first_invoice.sales_head
+#             cc_doc.sales_representative = first_invoice.dispatch_person
+#             cc_doc.place_of_supply = first_invoice.place_of_supply
+
+#             for entry in valid_entries:
+#                 cc_doc.append("payment_entry_items", entry)
+
+#             cc_doc.total_credit_points = total_credit_points
+#             cc_doc.submit()
+
+#             frappe.msgprint("✅ Customer Credit Points updated after unreconcile.")
+#         except Exception as e:
+#             frappe.log_error(f"Error recreating CCP on unreconcile: {str(e)}")
+
+
+
 def get_discount_percent(days_between, discount_slabs, fallback_discount=None):
     for slab in discount_slabs:
         if days_between <= int(slab.days_in_range or 0):
             return float(slab.discount or 0)
     return float(fallback_discount or 0)
-
 
 def customer_credit_points(doc, method):
     settings = frappe.get_single("Customer Credit Points Setting")
@@ -867,22 +1142,16 @@ def customer_credit_points(doc, method):
                 sales_invoice = frappe.get_doc("Sales Invoice", ref.reference_name)
                 if not sales_invoice.get("promotional_scheme_applicable"):
                     continue
-                if sales_invoice.status in ["Overdue", "Overdue and Discounted"]:
-                    continue
-                
+
                 days_between = date_diff(doc.posting_date, sales_invoice.posting_date)
-                discount_percent = get_discount_percent(
-                    days_between,
-                    discount_slabs,
-                    fallback_discount=settings.discount_if_paid_within_payment_terms
-                )
+                discount_percent = get_discount_percent(days_between, discount_slabs)
 
                 allocated_amount = ref.allocated_amount or 0
                 net_total = sales_invoice.net_total or 0
                 grand_total = sales_invoice.grand_total or 1
 
                 base_amount = (allocated_amount * net_total) / grand_total
-                credit_point = round((base_amount * discount_percent) / 100, 2)
+                credit_point = (base_amount * discount_percent) / 100
 
                 total_credit_points += credit_point
 
@@ -908,6 +1177,7 @@ def customer_credit_points(doc, method):
             cc_doc.voucher_no = doc.name
             cc_doc.paid_amount = doc.paid_amount
 
+            # Get sales rep details from the first valid invoice
             first_invoice = frappe.get_doc("Sales Invoice", payment_items[0]["sales_invoice"])
             cc_doc.sales_head = first_invoice.sales_head
             cc_doc.sales_representative = first_invoice.dispatch_person
@@ -921,7 +1191,6 @@ def customer_credit_points(doc, method):
         except Exception as e:
             frappe.log_error(f"Error creating Customer Credit Points: {str(e)}")
 
-            
 def reconcile_customer_credit_points(doc):
     if doc.docstatus != 1:
         return
@@ -944,8 +1213,6 @@ def reconcile_customer_credit_points(doc):
                 sales_invoice = frappe.get_doc("Sales Invoice", ref.reference_name)
                 if not sales_invoice.get("promotional_scheme_applicable"):
                     continue
-                if sales_invoice.status in ["Overdue", "Overdue and Discounted"]:
-                    continue
 
                 days_between = date_diff(doc.posting_date, sales_invoice.posting_date)
                 discount_percent = get_discount_percent(days_between, discount_slabs)
@@ -955,7 +1222,7 @@ def reconcile_customer_credit_points(doc):
                 grand_total = sales_invoice.grand_total or 1
 
                 base_amount = (allocated_amount * net_total) / grand_total
-                credit_point = round((base_amount * discount_percent) / 100, 2)
+                credit_point = (base_amount * discount_percent) / 100
                 total_credit_points += credit_point
 
                 expected_entries.append({
@@ -1009,13 +1276,12 @@ def reconcile_customer_credit_points(doc):
             for entry in expected_entries:
                 cc_doc.append("payment_entry_items", entry)
 
-            cc_doc.total_credit_points = round(total_credit_points,2)
+            cc_doc.total_credit_points = total_credit_points
             cc_doc.submit()
 
             frappe.msgprint("✅ Customer Credit Points reconciled successfully.")
         except Exception as e:
             frappe.log_error(f"Error creating reconciled CCP: {str(e)}")
-
 def unreconcile_customer_credit_points(doc):
     if doc.docstatus != 1:
         return
@@ -1068,14 +1334,17 @@ def unreconcile_customer_credit_points(doc):
 
             except frappe.DoesNotExistError:
                 continue
+            except Exception as e:
+                frappe.log_error(f"[CCP Unreconcile] Error processing invoice {ref.reference_name}: {frappe.get_traceback()}")
 
-    # Cancel existing CCPs
+    # Cancel and delete existing CCPs
     existing_ccps = frappe.get_all(
         "Customer Credit Points",
         filters={
             "voucher_type": doc.doctype,
             "voucher_no": doc.name,
-            "credit_points_type": "Payment Terms Discount"
+            "credit_points_type": "Payment Terms Discount",
+            "docstatus": 1
         },
         pluck="name"
     )
@@ -1083,13 +1352,17 @@ def unreconcile_customer_credit_points(doc):
     for name in existing_ccps:
         try:
             cc_doc = frappe.get_doc("Customer Credit Points", name)
+
             if cc_doc.docstatus == 1:
                 cc_doc.cancel()
-                cc_doc.delete()
-        except Exception as e:
-            frappe.log_error(f"Error cancelling unreconciled CCP {name}: {str(e)}")
 
-    # Recreate CCP only for still-linked invoices
+            if cc_doc.docstatus == 2:
+                cc_doc.delete()
+
+        except Exception as e:
+            frappe.log_error(f"[CCP Unreconcile] Error cancelling/deleting CCP {name}: {frappe.get_traceback()}")
+
+    # Recreate new CCP entry if needed
     if valid_entries:
         try:
             cc_doc = frappe.new_doc("Customer Credit Points")
@@ -1113,4 +1386,4 @@ def unreconcile_customer_credit_points(doc):
 
             frappe.msgprint("✅ Customer Credit Points updated after unreconcile.")
         except Exception as e:
-            frappe.log_error(f"Error recreating CCP on unreconcile: {str(e)}")
+            frappe.log_error(f"[CCP Unreconcile] Error creating new CCP: {frappe.get_traceback()}")
