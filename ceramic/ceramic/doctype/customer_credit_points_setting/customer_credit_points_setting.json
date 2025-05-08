@@ -10,6 +10,9 @@
   "payment_entry_based_discount_tab",
   "enable_credit_points_calculation",
   "submit_turnover_credit_entries",
+  "column_break_ujd8z",
+  "net_total_percent_of_sales_invoice",
+  "section_break_cvz2w",
   "payment_entry_based_discount_days_count",
   "discount_if_paid_within_payment_terms",
   "breakage_allowance_based_discount_tab",
@@ -117,12 +120,25 @@
    "fieldname": "discount_if_paid_within_payment_terms",
    "fieldtype": "Percent",
    "label": "Discount %, if Paid Within Payment Terms"
+  },
+  {
+   "fieldname": "net_total_percent_of_sales_invoice",
+   "fieldtype": "Percent",
+   "label": "Net Total Percent of Sales Invoice %"
+  },
+  {
+   "fieldname": "column_break_ujd8z",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_cvz2w",
+   "fieldtype": "Section Break"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-04-23 17:23:54.912175",
+ "modified": "2025-04-30 15:51:52.545614",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Credit Points Setting",

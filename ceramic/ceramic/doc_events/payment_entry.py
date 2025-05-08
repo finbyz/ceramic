@@ -1116,6 +1116,7 @@ def cancel_customer_credit_points(self, method):
 #             frappe.log_error(f"Error recreating CCP on unreconcile: {str(e)}")
 
 
+#  new code working for sales invoice date 
 
 def get_discount_percent(days_between, discount_slabs, fallback_discount=None):
     for slab in discount_slabs:
@@ -1142,7 +1143,8 @@ def customer_credit_points(doc, method):
                 sales_invoice = frappe.get_doc("Sales Invoice", ref.reference_name)
                 if not sales_invoice.get("promotional_scheme_applicable"):
                     continue
-
+                if sales_invoice.status in ["Overdue", "Overdue and Discounted"]:
+                    continue
                 days_between = date_diff(doc.posting_date, sales_invoice.posting_date)
                 discount_percent = get_discount_percent(days_between, discount_slabs)
 
@@ -1213,7 +1215,8 @@ def reconcile_customer_credit_points(doc):
                 sales_invoice = frappe.get_doc("Sales Invoice", ref.reference_name)
                 if not sales_invoice.get("promotional_scheme_applicable"):
                     continue
-
+                if sales_invoice.status in ["Overdue", "Overdue and Discounted"]:
+                    continue
                 days_between = date_diff(doc.posting_date, sales_invoice.posting_date)
                 discount_percent = get_discount_percent(days_between, discount_slabs)
 
