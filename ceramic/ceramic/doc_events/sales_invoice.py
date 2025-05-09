@@ -336,6 +336,7 @@ def before_naming(self, method):
             self.naming_series = 'O' + self.naming_series
 
 def on_submit(self, test):
+    reedem_customer_credit_points(self)
     company_authorization(self)
     contract_status_validation(self)
     # cond=""
@@ -381,6 +382,7 @@ def on_submit(self, test):
             frappe.db.set_value("Sales Invoice",self.si_ref,"si_ref",self.name)
         elif si_ref != self.name:
             frappe.throw("Sales Invoice already generated for: {}".format(frappe.bold(self.si_ref)))
+    
 
 def before_update_after_submit(self, method):
     """On Update after Submit Custom Function for Sales Invoice"""
@@ -763,6 +765,7 @@ def validate(self, method):
     calculate_gst_taxable_value(self)
     calculate_area(self)
     calculate_sqm_area(self)
+    customer_credit_points_fetch(self)
     contract_no = frappe.get_value("Customer",self.customer,"contract_no")
     self.contract_no = contract_no
     # sales_person = frappe.get_value("Sales Person", self.regional_sales_manager, "employee")
@@ -1304,3 +1307,41 @@ def remove_contract_no_ref(self):
             update_modified=True
         )
     frappe.db.commit()
+
+
+
+def customer_credit_points_fetch(self):
+    if self.apply_for_customer_credit_point == 1:
+        results = frappe.db.sql("""
+            SELECT SUM(ccp.total_credit_points) AS total_points
+            FROM `tabCustomer Credit Points` ccp
+            WHERE ccp.customer_name = %s
+            AND ccp.docstatus = 1
+        """, (self.customer,), as_dict=True)
+
+        # Get the total, default to 0 if None
+        total_credit_points = results[0].total_points or 0
+        settings = frappe.get_single("Customer Credit Points Setting")
+        
+        discount = self.total / settings.net_total_percent_of_sales_invoice
+        
+        self.discount_amount = min(total_credit_points, discount)
+
+
+def reedem_customer_credit_points(self):
+    if self.apply_for_customer_credit_point == 1:
+        ccp_doc = frappe.new_doc("Customer Credit Points")
+        ccp_doc.credit_points_type = "Payment Terms Discount"
+        ccp_doc.customer_name = self.customer
+        ccp_doc.date = self.posting_date
+        ccp_doc.voucher_type = "Sales Invoice"
+        ccp_doc.voucher_no = self.name
+        ccp_doc.paid_amount = self.total
+        ccp_doc.sales_head = self.sales_head
+        ccp_doc.sales_representative = self.dispatch_person
+        ccp_doc.place_of_supply = self.place_of_supply
+        ccp_doc.append("payment_entry_items", {
+            "sales_invoice": self.name,
+            "credit_points": -1 * float(self.discount_amount)
+        })
+        ccp_doc.submit()
