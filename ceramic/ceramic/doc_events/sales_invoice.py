@@ -339,6 +339,7 @@ def before_naming(self, method):
 def on_submit(self, test):
     company_authorization(self)
     contract_status_validation(self)
+    check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)
     # cond=""
     # ig_dict = {}
     # for i in self.items:
@@ -765,7 +766,7 @@ def validate(self, method):
     calculate_area(self)
     calculate_sqm_area(self)
     contract_status_validate(self)
-    check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)
+    # check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)
 
     contract_no = frappe.get_value("Customer",self.customer,"contract_no")
     self.contract_no = contract_no
