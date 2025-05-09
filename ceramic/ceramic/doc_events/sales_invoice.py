@@ -17,6 +17,7 @@ import datetime
 from erpnext.stock.doctype.serial_no.serial_no import get_delivery_note_serial_no
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_received_items,validate_inter_company_transaction,get_inter_company_details,update_address,update_taxes,set_purchase_references
 
+
 def on_update_after_submit(self, method):
     update_gl_entry(self)
     update_invoice_status(self)
@@ -336,7 +337,6 @@ def before_naming(self, method):
             self.naming_series = 'O' + self.naming_series
 
 def on_submit(self, test):
-    reedem_customer_credit_points(self)
     company_authorization(self)
     contract_status_validation(self)
     # cond=""
@@ -382,7 +382,6 @@ def on_submit(self, test):
             frappe.db.set_value("Sales Invoice",self.si_ref,"si_ref",self.name)
         elif si_ref != self.name:
             frappe.throw("Sales Invoice already generated for: {}".format(frappe.bold(self.si_ref)))
-    
 
 def before_update_after_submit(self, method):
     """On Update after Submit Custom Function for Sales Invoice"""
@@ -765,7 +764,9 @@ def validate(self, method):
     calculate_gst_taxable_value(self)
     calculate_area(self)
     calculate_sqm_area(self)
-    customer_credit_points_fetch(self)
+    contract_status_validate(self)
+    check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)
+
     contract_no = frappe.get_value("Customer",self.customer,"contract_no")
     self.contract_no = contract_no
     # sales_person = frappe.get_value("Sales Person", self.regional_sales_manager, "employee")
@@ -1085,6 +1086,9 @@ def calculate_sqm_area(self):
     
 def custom_make_inter_company_purchase_invoice(customer_name,company,source_name, target_doc=None):
     #checking wether the customer is internal customer and company is authorized
+    sales_invoice = frappe.get_doc("Sales Invoice", source_name)
+    if sales_invoice.is_return:
+        return
     if customer_name and frappe.get_doc("Customer",customer_name).is_internal_customer and company and frappe.get_doc("Company",company).authority=="Authorized":
         sales_invoice_items=frappe.get_doc("Sales Invoice", source_name).items  
         for idx,item in enumerate(sales_invoice_items):
@@ -1097,6 +1101,7 @@ def custom_make_inter_company_purchase_invoice(customer_name,company,source_name
         # # Auto-increment the series
         # pi.name = make_autoname(pi.naming_series)
         # Save the changes
+        pi.posting_date = sales_invoice.posting_date
         pi.save()
         pi.submit()
         return pi
@@ -1286,6 +1291,25 @@ def get_received_items(reference_name, doctype, reference_fieldname):
 
     return received_items_map
 
+def contract_status_validate(self):
+    if self.submit_si_without_valid_contract == 0:
+        if not self.contract_no:
+            frappe.msgprint(f"""
+            <b>Customer Contract Check</b><br>
+            <span style='color:red; font-weight:bold;'>Please Select Valid Contract</span>
+        """)
+            # frappe.msgprint("Please Select Valid Contract")
+
+    if self.contract_no and self.submit_si_without_valid_contract == 0:
+        co = frappe.get_doc("Contract", self.contract_no)
+        
+        if not (co.contract_completion_status == "Completed" and co.status == "Active"):
+            frappe.msgprint(f"""
+                <b>Customer Contract Check</b><br>
+                <span style='color:red; font-weight:bold;'>Please select a contract that is 'Completed' and 'Active'.</span>
+            """)
+            # frappe.msgprint("Please select a contract that is 'Completed' and 'Active'.")
+
 def contract_status_validation(self):
     if self.submit_si_without_valid_contract == 0:
         if not self.contract_no:
@@ -1308,40 +1332,48 @@ def remove_contract_no_ref(self):
         )
     frappe.db.commit()
 
+import frappe
+from frappe.utils import nowdate, fmt_money
 
+def check_customer_credit_limit(customer, company, draft_value=0):
+    # Step 1: Get credit limit from 'credit_limit' child table
+    credit_limit = frappe.db.get_value(
+        "Customer Credit Limit",
+        filters={
+            "parent": customer,
+            "parenttype": "Customer",
+            "company": company
+        },
+        fieldname="credit_limit"
+    ) or 0
 
-def customer_credit_points_fetch(self):
-    if self.apply_for_customer_credit_point == 1:
-        results = frappe.db.sql("""
-            SELECT SUM(ccp.total_credit_points) AS total_points
-            FROM `tabCustomer Credit Points` ccp
-            WHERE ccp.customer_name = %s
-            AND ccp.docstatus = 1
-        """, (self.customer,), as_dict=True)
+    # Step 2: Get current GL balance (debit - credit)
+    gl_balance = frappe.db.sql("""
+        SELECT SUM(gle.debit - gle.credit)
+        FROM `tabGL Entry` AS gle
+        WHERE gle.is_cancelled = 0
+          AND gle.party_type = 'Customer'
+          AND gle.party = %(customer)s
+          AND gle.company = %(company)s
+    """, values={"customer": customer, "company": company})[0][0] or 0
 
-        # Get the total, default to 0 if None
-        total_credit_points = results[0].total_points or 0
-        settings = frappe.get_single("Customer Credit Points Setting")
-        
-        discount = self.total / settings.net_total_percent_of_sales_invoice
-        
-        self.discount_amount = min(total_credit_points, discount)
+    # Step 3: Calculate total outstanding
+    total_outstanding = draft_value + gl_balance
 
+    # Step 4: Prepare result
+    result = {
+        "date": nowdate(),
+        "total_outstanding": fmt_money(total_outstanding),
+        "credit_limit": fmt_money(credit_limit),
+        "within_limit": total_outstanding <= credit_limit
+    }
 
-def reedem_customer_credit_points(self):
-    if self.apply_for_customer_credit_point == 1:
-        ccp_doc = frappe.new_doc("Customer Credit Points")
-        ccp_doc.credit_points_type = "Payment Terms Discount"
-        ccp_doc.customer_name = self.customer
-        ccp_doc.date = self.posting_date
-        ccp_doc.voucher_type = "Sales Invoice"
-        ccp_doc.voucher_no = self.name
-        ccp_doc.paid_amount = self.total
-        ccp_doc.sales_head = self.sales_head
-        ccp_doc.sales_representative = self.dispatch_person
-        ccp_doc.place_of_supply = self.place_of_supply
-        ccp_doc.append("payment_entry_items", {
-            "sales_invoice": self.name,
-            "credit_points": -1 * float(self.discount_amount)
-        })
-        ccp_doc.submit()
+    # Step 5: Only show message if over the limit
+    if credit_limit:
+        if total_outstanding > credit_limit:
+            frappe.msgprint(f"""
+                <b>Customer Credit Check</b><br>
+                <span style='color:red; font-weight:bold;'>Over Limit ❌</span>
+            """)
+
+    return result
