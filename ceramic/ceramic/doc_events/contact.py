@@ -44,14 +44,14 @@ class ContactValidator:
     def validate_contact(self, doc) -> None:
         """Validate phone numbers in a contact."""
         if doc.get('phone_nos'):
-            # for contact in doc.phone_nos:
-            #     phone = contact.get('phone')
-            #     if phone and not self.validate_phone_format(phone):
-            #         frappe.throw(
-            #             self.get_invalid_phone_message(phone),
-            #             title=_('Invalid Phone Number')
-            #         )
-            pass
+            for contact in doc.phone_nos:
+                phone = contact.get('phone')
+                if phone and not self.validate_phone_format(phone):
+                    frappe.throw(
+                        self.get_invalid_phone_message(phone),
+                        title=_('Invalid Phone Number')
+                    )
+            
 
 def validate(doc, method):
     """Validate document."""

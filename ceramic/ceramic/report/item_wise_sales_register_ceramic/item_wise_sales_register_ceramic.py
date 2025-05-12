@@ -83,14 +83,15 @@ def _execute(filters=None, additional_table_columns=None, additional_conditions=
         row = {
             "item_code": d.item_code,
             "tile_product_category": d.tile_product_category,
+            "tile_quality":d.tile_quality,
             "item_name": d.si_item_name if d.si_item_name else d.i_item_name,
             "item_group": d.si_item_group if d.si_item_group else d.i_item_group,
             "description": d.description,
             "invoice": d.parent,
             "posting_date": d.posting_date,
             "customer": d.customer,
-            "customer_name": customer_record.customer_name,
-            "customer_group": customer_record.customer_group,
+            "customer_name": customer_record.customer_name if customer_record else "",
+            "customer_group": customer_record.customer_group if customer_record else "",
             **get_values_for_columns(additional_table_columns, d),
             "debit_to": d.debit_to,
             "mode_of_payment": ", ".join(mode_of_payments.get(d.parent, [])),
@@ -105,7 +106,11 @@ def _execute(filters=None, additional_table_columns=None, additional_conditions=
             "cost_center": d.cost_center,
             "stock_qty": d.stock_qty,
             "stock_uom": d.stock_uom,
-            "primary_customer" : sales_entry.get("primary_customer") or sales_entry.get('customer'),
+            "primary_customer": (
+                sales_entry.get("primary_customer") if sales_entry else ""
+            ) or (
+                sales_entry.get("customer") if sales_entry else ""
+            ),
             "primary_sales_representative_central":primary_sales_representative_central,
             "primary_sales_head":primary_sales_head,
             "palce_of_supply": d.place_of_supply,
@@ -191,6 +196,7 @@ def get_columns(additional_table_columns, filters):
         )
     columns.extend(
         [ 
+            {"label": _("Item Tile Quality"), "fieldname": "tile_quality", "fieldtype": "Data", "width": 120},
             {"label": _("Item Product Category"), "fieldname": "tile_product_category", "fieldtype": "Data", "width": 120},
         ])   
     if filters.get("group_by") not in ("Item", "Item Group"):
@@ -462,7 +468,7 @@ def get_items(filters, additional_query_columns, additional_conditions=None):
             `tabSales Invoice`.customer, `tabSales Invoice`.remarks,
             `tabSales Invoice`.territory, `tabSales Invoice`.company, `tabSales Invoice`.base_net_total,`tabSales Invoice`.regional_sales_manager,`tabSales Invoice`.sales_head,
             `tabSales Invoice Item`.project,
-            `tabSales Invoice Item`.item_code, `tabSales Invoice Item`.description,`tabSales Invoice Item`.tile_product_category,
+            `tabSales Invoice Item`.item_code, `tabSales Invoice Item`.description,`tabSales Invoice Item`.tile_product_category,`tabSales Invoice Item`.tile_quality,
             `tabSales Invoice Item`.`item_name`, `tabSales Invoice Item`.`item_group`,
             `tabSales Invoice Item`.`item_name` as si_item_name, `tabSales Invoice Item`.`item_group` as si_item_group,
             `tabItem`.`item_name` as i_item_name, `tabItem`.`item_group` as i_item_group,

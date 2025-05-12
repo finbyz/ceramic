@@ -94,6 +94,13 @@ from ceramic.stock_ledger_override import validate_negative_qty_in_future_sle
 stock_ledger.validate_negative_qty_in_future_sle = validate_negative_qty_in_future_sle
 
 
+import erpnext.crm.utils
+from ceramic.api import update_lead_phone_numbers as custom_update_lead_phone_numbers
+
+# Do the actual override
+erpnext.crm.utils.update_lead_phone_numbers = custom_update_lead_phone_numbers
+
+
 app_name = "ceramic"
 app_title = "Ceramic"
 app_publisher = "Finbyz"
@@ -483,7 +490,7 @@ doc_events = {
 	"GL Entry": {
 		"validate": "ceramic.ceramic.doc_events.gl_entry.validate"
 	},
-	"Unreconcile Payment":{
+	"Unreconcile Payments":{
 		"on_submit":"ceramic.ceramic.doc_events.unreconcile_payment.on_submit"
 	}
 }

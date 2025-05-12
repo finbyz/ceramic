@@ -52,16 +52,13 @@ frappe.ui.form.on('Customer', {
         }
     },
     onload: function (frm) {
-        // function hasrole(rl) {
-        //     if (typeof rl == "string") rl = [rl];
-        //     for (var i in rl) {
-        //         if ((frappe.boot ? frappe.boot.user.roles : ["Guest"]).indexOf(rl[i]) != -1)
-        //             return true;
-        //     }
-        // }
-        // if (!hasrole('Sr. Sales Manager')) {
-        //     frm.doc.__onload ={}
-        // }
+        if (frm.is_new()) {
+            // console.log("hiii")
+            let row = frm.add_child('credit_limits', {
+                company: 'Millennium Inframarket TBS Pvt Ltd',
+                credit_limit: 1
+            });
+        }
 
         frm.doc.sales_team.foreach(function(d){
             if(d.company_ && !d.company){

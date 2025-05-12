@@ -41,7 +41,24 @@ def on_submit(self, method):
 	#check_qty_rate(self)
 	update_order_rank(self)
 	check_verify_mobile_no(self)
+	contract_status_validation(self)
 
+def contract_status_validation(self):
+	if self.approve_so_without_valid_contract == 0:
+		customer_doc = frappe.get_doc("Customer", self.customer)
+		co = customer_doc.contract_no
+
+		if not co:
+			frappe.msgprint("Please select a valid contract.")
+		else:
+			try:
+				co_doc = frappe.get_doc("Contract", co)
+				# frappe.msgprint(f"Customer Contract No: {co_doc.name}")
+				
+				if not (co_doc.contract_completion_status == "Completed" and co_doc.status == "Active"):
+					frappe.msgprint("Please select a contract that is 'Completed' and 'Active'.")
+			except frappe.DoesNotExistError:
+				frappe.msgprint(f"Contract '{co}' not found.")
 
 #start
 def on_trash(self, method):

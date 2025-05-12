@@ -1001,3 +1001,7 @@ def get_conditions_total_qty(filters):
     conditions += " AND so.status not in ('On Hold', 'Completed' , 'Closed')"
     
     return conditions
+
+
+def update_lead_phone_numbers(contact, method):
+    pass 

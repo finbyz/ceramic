@@ -7,7 +7,9 @@
  "field_order": [
   "employee",
   "employee_name",
-  "emp_user_id"
+  "column_break_mrwaj",
+  "emp_user_id",
+  "sales_person"
  ],
  "fields": [
   {
@@ -33,11 +35,22 @@
    "in_list_view": 1,
    "label": "Emp User ID",
    "read_only": 1
+  },
+  {
+   "fieldname": "column_break_mrwaj",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sales_person",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Sales Person",
+   "options": "Sales Person"
   }
  ],
  "istable": 1,
  "links": [],
- "modified": "2025-01-13 16:32:38.970813",
+ "modified": "2025-05-08 10:31:16.360439",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Meeting Company Representative",

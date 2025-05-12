@@ -2,6 +2,13 @@
 // License: GNU General Public License v3. See license.txt
 
 frappe.query_reports["Accounts Receivable Ceramic Summary"] = {
+	formatter: function(value, row, column, data, default_formatter) {
+        value = default_formatter(value, row, column, data);
+        if (column.fieldname === "primary_sales_representative_central") {
+            return `<div style="text-align: left;">${value}</div>`;
+        }
+        return value;
+    },
 	"filters": [
 		{
 			"fieldname":"company",
@@ -21,7 +28,7 @@ frappe.query_reports["Accounts Receivable Ceramic Summary"] = {
 			"label": __("Ageing Based On"),
 			"fieldtype": "Select",
 			"options": 'Posting Date\nDue Date',
-			"default": "Posting Date"
+			"default": "Due Date"
 		},
 		{
 			"fieldname":"range1",
@@ -34,21 +41,21 @@ frappe.query_reports["Accounts Receivable Ceramic Summary"] = {
 			"fieldname":"range2",
 			"label": __("Ageing Range 2"),
 			"fieldtype": "Int",
-			"default": "45",
+			"default": "60",
 			"reqd": 1
 		},
 		{
 			"fieldname":"range3",
 			"label": __("Ageing Range 3"),
 			"fieldtype": "Int",
-			"default": "60",
+			"default": "90",
 			"reqd": 1
 		},
 		{
 			"fieldname":"range4",
 			"label": __("Ageing Range 4"),
 			"fieldtype": "Int",
-			"default": "90",
+			"default": "120",
 			"reqd": 1
 		},
 		// {

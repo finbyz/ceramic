@@ -58,8 +58,8 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 		party_list = list(self.party_total.keys())
 
 		sales_data = frappe.db.get_values("Customer", party_list, ["name", "sales_head", "sales_representative", "primary_customer", "name as customer"], as_dict=True)
-		primary_customer_list = [entry["primary_customer"] for entry in sales_data if entry.get("primary_customer")]
-		primary_customer_list = list(set(primary_customer_list))
+		primary_customer_list = [entry["primary_customer"] for entry in sales_data ]
+		primary_customer_list = list(set([*primary_customer_list,*party_list]))
 		primary_customer_data = frappe.db.get_values("Customer", primary_customer_list, ["name", "sales_head", "sales_representative", "name as customer"], as_dict=True)
 		sales_dict = {entry["name"]: entry for entry in sales_data}
 		primary_customers_dict = {entry["name"]: entry for entry in primary_customer_data}
@@ -100,7 +100,7 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 				row.sales_head = sales_entry.get("sales_head")
 				row.sales_representative_central = sales_entry.get("sales_representative")
 				row.primary_customer = sales_entry.get("primary_customer") or sales_entry.get('customer')
-				primary_customer = primary_customers_dict.get(sales_entry.get("primary_customer"))
+				primary_customer = primary_customers_dict.get(sales_entry.get("primary_customer") or sales_entry.get("customer"))
 				if primary_customer:
 					row.primary_sales_head = primary_customer.get('sales_head')
 					row.primary_sales_representative_central = primary_customer.get('sales_representative')

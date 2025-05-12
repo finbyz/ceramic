@@ -195,7 +195,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-04-30 10:34:45.138352",
+ "modified": "2025-05-10 12:09:18.505786",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Credit Points",
@@ -227,7 +227,9 @@
    "read": 1,
    "report": 1,
    "role": "Local Admin",
+   "select": 1,
    "share": 1,
+   "submit": 1,
    "write": 1
   }
  ],

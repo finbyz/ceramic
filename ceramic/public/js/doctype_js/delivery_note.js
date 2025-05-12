@@ -154,6 +154,9 @@ erpnext.stock.DeliveryNoteController = class DeliveryNoteController extends erpn
 	close_delivery_note(doc){
 		this.update_status("Closed")
 	}
+	reopen_delivery_note() {
+		this.update_status("Submitted")
+	}
 	update_status(status) {
 		var me = this;
 		frappe.ui.form.is_saving = true;

@@ -126,6 +126,9 @@ def set_batches(self, warehouse_field):
 				if batch_no:
 					row.batch_no = batch_no
 
+					if row.get("location"):
+						frappe.db.set_value("Batch", batch_no, "location", row.get("location"))
+
 			elif row.lot_no:
 				frappe.throw(_("Please clear Lot No for Item {} as it is not batch wise item in row {}".format(row.item_code, row.idx)))
 

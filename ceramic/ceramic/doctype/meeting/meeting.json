@@ -46,13 +46,15 @@
    "fieldtype": "Select",
    "in_standard_filter": 1,
    "label": "Party Type",
-   "options": "\nLead\nCustomer\nSupplier"
+   "options": "\nLead\nCustomer\nSupplier",
+   "reqd": 1
   },
   {
    "fieldname": "party",
    "fieldtype": "Dynamic Link",
    "label": "Party",
-   "options": "party_type"
+   "options": "party_type",
+   "reqd": 1
   },
   {
    "fieldname": "meeting_from",
@@ -129,7 +131,7 @@
    "fieldname": "purpose",
    "fieldtype": "Select",
    "label": "Purpose",
-   "options": "New Lead / Following Up Potential Customer\nPayment or Order Collected\nComplaint / Issue\nRegular Visit (Current Customer)\nOther",
+   "options": "New Lead / Following Up Potential Customer\nRegular Visit (Current Customer)\nPayment Collection\nComplaint Issue\nOther",
    "reqd": 1
   },
   {
@@ -150,12 +152,12 @@
   },
   {
    "fieldname": "meeting_start_location",
-   "fieldtype": "Data",
+   "fieldtype": "Small Text",
    "label": "Meeting Start Location"
   },
   {
    "fieldname": "meeting_end_location",
-   "fieldtype": "Data",
+   "fieldtype": "Small Text",
    "label": "Meeting End Location"
   },
   {
@@ -169,7 +171,7 @@
  "icon": "fa fa-handshake-o",
  "is_submittable": 1,
  "links": [],
- "modified": "2025-04-15 12:10:43.127864",
+ "modified": "2025-05-06 15:49:29.676221",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Meeting",

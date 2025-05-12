@@ -1316,6 +1316,13 @@ frappe.ui.form.on("Sales Invoice Item", {
         let row = locals[cdt][cdn];
 
         if (row.item_code) {
+			frappe.db.get_value('Item', row.item_code, 'tile_quality')
+				.then(r => {
+				if (r.message) {
+					frappe.model.set_value(cdt, cdn, 'tile_quality', r.message.tile_quality);
+				}
+				});
+			
             frappe.call({
                 method: "frappe.client.get_value",
                 args: {
