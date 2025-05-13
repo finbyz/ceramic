@@ -1020,6 +1020,20 @@ update_item_group_rate:function(frm){
         dialog.set_value('tax_paid_from_si', c.doc.tax_paid);
         dialog.set_value('payment_terms_si', c.doc.payment_terms_template);
 		dialog.show();
+		
+		// let original_taxes = frm.doc.taxes_and_charges;
+
+		// Step 1: Reset the field
+		// frm.set_value('taxes_and_charges', '');
+
+		// // Step 2: Restore it after a short delay (simulate a reset or re-trigger)
+		// setTimeout(() => {
+		// 	frm.set_value('taxes_and_charges', original_taxes);
+			
+		// 	// Step 3: Save the document
+		// 	frm.save();
+		// }, 500); // 500ms delay
+     
 					
 	},
 	refresh: function(frm,opts){

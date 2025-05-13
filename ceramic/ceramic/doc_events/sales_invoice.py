@@ -340,6 +340,7 @@ def on_submit(self, test):
     company_authorization(self)
     contract_status_validation(self)
     check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)
+    reedem_customer_credit_points(self)
     # cond=""
     # ig_dict = {}
     # for i in self.items:
@@ -383,6 +384,42 @@ def on_submit(self, test):
             frappe.db.set_value("Sales Invoice",self.si_ref,"si_ref",self.name)
         elif si_ref != self.name:
             frappe.throw("Sales Invoice already generated for: {}".format(frappe.bold(self.si_ref)))
+
+def customer_credit_points_fetch(self):
+    if self.apply_for_customer_credit_point == 1:
+        results = frappe.db.sql("""
+            SELECT SUM(ccp.total_credit_points) AS total_points
+            FROM `tabCustomer Credit Points` ccp
+            WHERE ccp.customer_name = %s
+            AND ccp.docstatus = 1
+        """, (self.customer,), as_dict=True)
+
+        # Get the total, default to 0 if None
+        total_credit_points = results[0].total_points or 0
+        settings = frappe.get_single("Customer Credit Points Setting")
+        
+        discount = self.total / settings.net_total_percent_of_sales_invoice
+        
+        self.discount_amount = min(total_credit_points, discount)
+
+
+def reedem_customer_credit_points(self):
+    if self.apply_for_customer_credit_point == 1:
+        ccp_doc = frappe.new_doc("Customer Credit Points")
+        ccp_doc.credit_points_type = "Payment Terms Discount"
+        ccp_doc.customer_name = self.customer
+        ccp_doc.date = self.posting_date
+        ccp_doc.voucher_type = "Sales Invoice"
+        ccp_doc.voucher_no = self.name
+        ccp_doc.paid_amount = self.total
+        ccp_doc.sales_head = self.sales_head
+        ccp_doc.sales_representative = self.dispatch_person
+        ccp_doc.place_of_supply = self.place_of_supply
+        ccp_doc.append("payment_entry_items", {
+            "sales_invoice": self.name,
+            "credit_points": -1 * float(self.discount_amount)
+        })
+        ccp_doc.submit()
 
 def before_update_after_submit(self, method):
     """On Update after Submit Custom Function for Sales Invoice"""
@@ -766,6 +803,7 @@ def validate(self, method):
     calculate_area(self)
     calculate_sqm_area(self)
     contract_status_validate(self)
+    customer_credit_points_fetch(self)
     # check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)
 
     contract_no = frappe.get_value("Customer",self.customer,"contract_no")

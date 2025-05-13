@@ -15,12 +15,6 @@
   "section_break_cvz2w",
   "payment_entry_based_discount_days_count",
   "discount_if_paid_within_payment_terms",
-  "breakage_allowance_based_discount_tab",
-  "sales_invoice",
-  "sales_invoice_item",
-  "column_break_xyw5k",
-  "delivery_note",
-  "delivery_note_item",
   "turnover_based_discount_tab",
   "discount_apply_on",
   "column_break_msuon",
@@ -39,39 +33,6 @@
    "fieldname": "payment_entry_based_discount_tab",
    "fieldtype": "Tab Break",
    "label": "Payment Entry Based Discount"
-  },
-  {
-   "fieldname": "breakage_allowance_based_discount_tab",
-   "fieldtype": "Tab Break",
-   "label": "Breakage Allowance Based Discount "
-  },
-  {
-   "fieldname": "sales_invoice",
-   "fieldtype": "Link",
-   "label": "Sales Invoice",
-   "options": "Sales Invoice"
-  },
-  {
-   "fieldname": "column_break_xyw5k",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "delivery_note",
-   "fieldtype": "Link",
-   "label": "Delivery Note",
-   "options": "Delivery Note"
-  },
-  {
-   "fieldname": "sales_invoice_item",
-   "fieldtype": "Table",
-   "label": "Sales Invoice Item",
-   "options": "Sales Invoice Item Discount Based"
-  },
-  {
-   "fieldname": "delivery_note_item",
-   "fieldtype": "Table",
-   "label": "Delivery Note Item",
-   "options": "Delivery Note Item Discount Based"
   },
   {
    "fieldname": "turnover_based_discount_tab",
@@ -138,7 +99,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-04-30 15:51:52.545614",
+ "modified": "2025-05-13 14:01:57.617195",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Credit Points Setting",

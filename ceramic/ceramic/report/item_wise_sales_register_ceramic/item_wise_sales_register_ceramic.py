@@ -83,6 +83,8 @@ def _execute(filters=None, additional_table_columns=None, additional_conditions=
         row = {
             "item_code": d.item_code,
             "tile_product_category": d.tile_product_category,
+            "sqf_rate":d.sqf_rate,
+            "area":d.area,
             "tile_quality":d.tile_quality,
             "item_name": d.si_item_name if d.si_item_name else d.i_item_name,
             "item_group": d.si_item_group if d.si_item_group else d.i_item_group,
@@ -360,6 +362,7 @@ def get_columns(additional_table_columns, filters):
             "width": 100,
         },
         {"label": _("Stock Qty"), "fieldname": "stock_qty", "fieldtype": "Float", "width": 100},
+        
         {
             "label": _("Stock UOM"),
             "fieldname": "stock_uom",
@@ -367,6 +370,8 @@ def get_columns(additional_table_columns, filters):
             "options": "UOM",
             "width": 100,
         },
+        {"label": _("Area in SQFT"), "fieldname": "area", "fieldtype": "Float","width": 100},
+        {"label": _("SQF Rate"), "fieldname": "sqf_rate", "fieldtype": "Float", "options": "currency","width": 100},
         {
             "label": _("Rate"),
             "fieldname": "rate",
@@ -468,7 +473,7 @@ def get_items(filters, additional_query_columns, additional_conditions=None):
             `tabSales Invoice`.customer, `tabSales Invoice`.remarks,
             `tabSales Invoice`.territory, `tabSales Invoice`.company, `tabSales Invoice`.base_net_total,`tabSales Invoice`.regional_sales_manager,`tabSales Invoice`.sales_head,
             `tabSales Invoice Item`.project,
-            `tabSales Invoice Item`.item_code, `tabSales Invoice Item`.description,`tabSales Invoice Item`.tile_product_category,`tabSales Invoice Item`.tile_quality,
+            `tabSales Invoice Item`.item_code, `tabSales Invoice Item`.description,`tabSales Invoice Item`.tile_product_category,`tabSales Invoice Item`.tile_quality,`tabSales Invoice Item`.sqf_rate,`tabSales Invoice Item`.area,
             `tabSales Invoice Item`.`item_name`, `tabSales Invoice Item`.`item_group`,
             `tabSales Invoice Item`.`item_name` as si_item_name, `tabSales Invoice Item`.`item_group` as si_item_group,
             `tabItem`.`item_name` as i_item_name, `tabItem`.`item_group` as i_item_group,
