@@ -19,22 +19,23 @@ class CustomerCreditPoints(Document):
             total += row1.credit_points or 0
         self.total_credit_points = round(total,2)
         for row2 in self.payment_entry_items:
+            row2.credit_points = row2.amount - row2.advance_payment
             total += row2.credit_points or 0
         self.total_credit_points = round(total,2)
             
 
-@frappe.whitelist()
-def get_delivery_note_items(doctype, txt, searchfield, start, page_len, filters):
-    delivery_note = filters.get("delivery_note")
-    if not delivery_note:
-        return []
+# @frappe.whitelist()
+# def get_delivery_note_items(doctype, txt, searchfield, start, page_len, filters):
+#     delivery_note = filters.get("delivery_note")
+#     if not delivery_note:
+#         return []
 
-    return frappe.db.sql("""
-        SELECT item_code, item_code
-        FROM `tabDelivery Note Item`
-        WHERE parent = %s AND item_code LIKE %s
-        LIMIT %s OFFSET %s
-    """, (delivery_note, f"%{txt}%", page_len, start))
+#     return frappe.db.sql("""
+#         SELECT item_code, item_code
+#         FROM `tabDelivery Note Item`
+#         WHERE parent = %s AND item_code LIKE %s
+#         LIMIT %s OFFSET %s
+#     """, (delivery_note, f"%{txt}%", page_len, start))
 
 @frappe.whitelist()
 def get_delivery_note_batches(doctype, txt, searchfield, start, page_len, filters):
@@ -200,7 +201,7 @@ def turnover_based_discount(from_date=None, to_date=None):
             "company": settings.company,
             "posting_date": ["between", [from_date, to_date]]
         },
-        fields=["name", "net_total", "customer"]
+        fields=["name", "total", "customer"]
     )
 
     # Step 4: Group invoices by customer
@@ -219,7 +220,7 @@ def turnover_based_discount(from_date=None, to_date=None):
 
     # Step 6: Loop through each customer
     for customer, inv_list in customer_invoices.items():
-        total_turnover = sum(inv.net_total for inv in inv_list)
+        total_turnover = sum(inv.total for inv in inv_list)
 
         # Match highest eligible turnover slab
         matched_row = None
@@ -244,7 +245,7 @@ def turnover_based_discount(from_date=None, to_date=None):
             credit_doc.voucher_no = inv.name
             credit_doc.customer_name = inv.customer
             credit_doc.date = full_invoice.posting_date
-            credit_doc.paid_amount = full_invoice.net_total
+            credit_doc.paid_amount = full_invoice.total
             credit_doc.sales_head = full_invoice.sales_head
             credit_doc.sales_representative = full_invoice.dispatch_person
             credit_doc.turnover_value = total_turnover
@@ -283,3 +284,16 @@ def turnover_based_discount(from_date=None, to_date=None):
             print(f"✅ Created Credit Points for Invoice {inv.name} | Slab: {matched_row.transactions}")
 
     frappe.db.commit()
+
+@frappe.whitelist()
+def get_delivery_note_items(delivery_note):
+    if not delivery_note:
+        return []
+
+    return frappe.get_all(
+        "Delivery Note Item",
+        filters={"parent": delivery_note},
+        fields=["item_code"],
+        limit_page_length=0,
+        ignore_permissions=True  # 👈 This bypasses all permission checks
+    )

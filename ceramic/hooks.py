@@ -355,7 +355,7 @@ doc_events = {
 		"before_cancel": "ceramic.ceramic.doc_events.sales_order.before_cancel",
 		"on_cancel": "ceramic.ceramic.doc_events.sales_order.on_cancel",
 		"on_trash": "ceramic.ceramic.doc_events.sales_order.on_trash",
-		"before_submit": "ceramic.ceramic.doc_events.sales_order.before_submit",
+		# "before_submit": "ceramic.ceramic.doc_events.sales_order.before_submit",
 
 	},
 	"Pick List": {

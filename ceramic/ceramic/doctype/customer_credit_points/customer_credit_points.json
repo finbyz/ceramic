@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 1,
- "autoname": "format:{credit_points_type}-{#####}",
+ "autoname": "format:CCP-{voucher_no}-{YY}{MM}-{####}",
  "creation": "2025-04-01 11:09:49.381001",
  "default_view": "List",
  "doctype": "DocType",
@@ -10,6 +10,7 @@
  "field_order": [
   "credit_points_type",
   "customer_name",
+  "posting_date",
   "date",
   "column_break_etc45",
   "voucher_type",
@@ -19,19 +20,17 @@
   "sales_head",
   "sales_representative",
   "place_of_supply",
+  "territory",
   "section_break_nmics",
   "payment_entry_items",
   "section_break_xmcqv",
   "turnover_items",
   "tiles_breakage_claims_section",
-  "sales_invoice",
   "material_received_date",
-  "column_break_35yxj",
-  "delivery_note",
-  "company",
   "section_break_vwsfl",
   "tiles_breakage_claims_items",
   "total_credit_points",
+  "breakage_cause",
   "amended_from"
  ],
  "fields": [
@@ -41,7 +40,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Credit Points Type",
-   "options": "Payment Terms Discount\nTurnover Discount\nTiles Breakage Claims"
+   "options": "Payment Terms Discount\nTurnover Discount\nTiles Breakage Claims\nRedeem Customer Credit Point"
   },
   {
    "fieldname": "amended_from",
@@ -61,14 +60,12 @@
    "options": "Customer"
   },
   {
-   "depends_on": "eval: doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
    "fieldname": "date",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "Date"
+   "label": "Voucher Posting Date"
   },
   {
-   "depends_on": "eval: doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
    "fieldname": "voucher_type",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -76,7 +73,6 @@
    "options": "DocType"
   },
   {
-   "depends_on": "eval: doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
    "fieldname": "voucher_no",
    "fieldtype": "Dynamic Link",
    "in_list_view": 1,
@@ -92,7 +88,7 @@
    "fieldtype": "Section Break"
   },
   {
-   "depends_on": "eval: doc.credit_points_type == \"Payment Terms Discount\"",
+   "depends_on": "eval: doc.credit_points_type === \"Redeem Customer Credit Point\" || doc.credit_points_type === \"Payment Terms Discount\"",
    "fieldname": "payment_entry_items",
    "fieldtype": "Table",
    "label": "Credit Point Payment References Items",
@@ -108,7 +104,7 @@
    "label": "Total Credit Points"
   },
   {
-   "depends_on": "eval: doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
+   "depends_on": "eval: doc.credit_points_type === \"Redeem Customer Credit Point\" || doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
    "fieldname": "paid_amount",
    "fieldtype": "Currency",
    "label": "Paid Amount"
@@ -128,27 +124,9 @@
   },
   {
    "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
-   "fieldname": "sales_invoice",
-   "fieldtype": "Link",
-   "label": "Sales Invoice",
-   "options": "Sales Invoice"
-  },
-  {
-   "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
    "fieldname": "material_received_date",
    "fieldtype": "Date",
    "label": "Material Received Date"
-  },
-  {
-   "fieldname": "column_break_35yxj",
-   "fieldtype": "Column Break"
-  },
-  {
-   "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
-   "fieldname": "delivery_note",
-   "fieldtype": "Link",
-   "label": "Delivery Note",
-   "options": "Delivery Note"
   },
   {
    "fieldname": "section_break_vwsfl",
@@ -180,22 +158,34 @@
    "options": "Sales Person"
   },
   {
-   "fetch_from": "delivery_note.company",
-   "fieldname": "company",
-   "fieldtype": "Link",
-   "label": "Company",
-   "options": "Company"
-  },
-  {
    "fieldname": "place_of_supply",
    "fieldtype": "Data",
    "label": "Place of Supply"
+  },
+  {
+   "default": "Today",
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Posting Date",
+   "options": "Today",
+   "read_only": 1
+  },
+  {
+   "fieldname": "breakage_cause",
+   "fieldtype": "Select",
+   "label": "Breakage Cause",
+   "options": "Transportation (assumed)"
+  },
+  {
+   "fieldname": "territory",
+   "fieldtype": "Data",
+   "label": "Territory"
   }
  ],
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-05-10 12:09:18.505786",
+ "modified": "2025-05-15 17:57:44.929332",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Credit Points",

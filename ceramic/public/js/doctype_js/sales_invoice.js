@@ -1344,6 +1344,21 @@ frappe.ui.form.on("Sales Invoice Item", {
         }
     }
 });
+frappe.ui.form.on('Sales Invoice', {
+    apply_for_customer_credit_point(frm) {
+		
+        if (frm.doc.apply_for_customer_credit_point === 0) {
+            frm.set_value('apply_for_customer_credit_point_amount', 0);
+			// frm.set_value('apply_discount_on', "");
+        }
+    },
+	apply_for_advance_payment_discount(frm){
+	if (frm.doc.apply_for_advance_payment_discount === 0) {
+            // frm.set_value('apply_discount_on', "Net Total");
+			frm.set_value('apply_for_advance_payment_discount_amount', 0);
+        }
+	}
+});
 
 // frappe.ui.form.on("Sales Invoice Item", {
 //     qty: function(frm, cdt, cdn) {

@@ -19,7 +19,7 @@
   },
   {
    "fieldname": "days_in_range",
-   "fieldtype": "Data",
+   "fieldtype": "Int",
    "in_list_view": 1,
    "label": "Days In Range"
   }
@@ -27,7 +27,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-03-31 12:31:07.754354",
+ "modified": "2025-05-14 14:41:45.058973",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Payment Entry Based Discount Days Count",

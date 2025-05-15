@@ -623,14 +623,14 @@ this.frm.cscript.onload = function (frm) {
 	});
 
 }
-// cur_frm.fields_dict.taxes_and_charges.fet_query = function (doc) {
-// 	return {
-// 		filters: {
-// 			"company": doc.company,
-// 			"tax_paid": doc.tax_paid || 0
-// 		}
-// 	}
-// };
+cur_frm.fields_dict.taxes_and_charges.fet_query = function (doc) {
+	return {
+		filters: {
+			"company": doc.company,
+			"tax_paid": doc.tax_paid || 0
+		}
+	}
+};
 
 cur_frm.fields_dict.items.grid.get_field("item_series").get_query = function (doc) {
 	return {
@@ -1020,21 +1020,7 @@ update_item_group_rate:function(frm){
         dialog.set_value('tax_paid_from_si', c.doc.tax_paid);
         dialog.set_value('payment_terms_si', c.doc.payment_terms_template);
 		dialog.show();
-		
-		// let original_taxes = frm.doc.taxes_and_charges;
 
-		// Step 1: Reset the field
-		// frm.set_value('taxes_and_charges', '');
-
-		// // Step 2: Restore it after a short delay (simulate a reset or re-trigger)
-		// setTimeout(() => {
-		// 	frm.set_value('taxes_and_charges', original_taxes);
-			
-		// 	// Step 3: Save the document
-		// 	frm.save();
-		// }, 500); // 500ms delay
-     
-					
 	},
 	refresh: function(frm,opts){
 		frm.trigger('set_filter_queries')
@@ -1275,35 +1261,35 @@ update_item_group_rate:function(frm){
 			cannot_add_row: false,
 		})
 	},
-	// tax_category: function (frm) {
-	// 	frm.trigger('get_taxes')
-	// },
-	// tax_paid: function (frm) {
-	// 	if (frm.doc.tax_category) {
-	// 		frm.trigger('get_taxes')
-	// 	}
-	// },
-	// get_taxes: function (frm) {
-	// 	frappe.call({
-	// 		method: "ceramic.ceramic.doc_events.sales_order.get_tax_template",
-	// 		args: {
-	// 			'tax_paid': frm.doc.tax_paid,
-	// 			'tax_category': frm.doc.tax_category,
-	// 			'company': frm.doc.company,
-	// 			'is_opening': frm.doc.is_opening
-	// 		},
-	// 		callback: function (r) {
-	// 			if (r.message) {
-	// 				frm.set_value('taxes_and_charges', r.message)
-	// 			}
-	// 			else {
-	// 				frm.set_value('taxes_and_charges', null)
-	// 				frm.set_value('taxes', [])
-	// 			}
-	// 			frm.refresh_field("taxes");
-	// 		}
-	// 	})
-	// },
+	tax_category: function (frm) {
+		frm.trigger('get_taxes')
+	},
+	tax_paid: function (frm) {
+		if (frm.doc.tax_category) {
+			frm.trigger('get_taxes')
+		}
+	},
+	get_taxes: function (frm) {
+		frappe.call({
+			method: "ceramic.ceramic.doc_events.sales_order.get_tax_template",
+			args: {
+				'tax_paid': frm.doc.tax_paid,
+				'tax_category': frm.doc.tax_category,
+				'company': frm.doc.company,
+				'is_opening': frm.doc.is_opening
+			},
+			callback: function (r) {
+				if (r.message) {
+					frm.set_value('taxes_and_charges', r.message)
+				}
+				else {
+					frm.set_value('taxes_and_charges', null)
+					frm.set_value('taxes', [])
+				}
+				frm.refresh_field("taxes");
+			}
+		})
+	},
 	transaction_date: function(frm){
 		frm.trigger('order_priority')
 	},

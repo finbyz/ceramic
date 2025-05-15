@@ -891,11 +891,13 @@ def customer_credit_points(doc, method):
                         continue
 
                 allocated_amount = ref.allocated_amount or 0
-                net_total = sales_invoice.net_total or 0
+                total = sales_invoice.total or 0
                 grand_total = sales_invoice.grand_total or 1  # avoid division by zero
 
-                base_amount = (allocated_amount * net_total) / grand_total
-                credit_point = (base_amount * discount_percent) / 100
+                base_amount = (allocated_amount * total) / grand_total
+                amount = (base_amount * discount_percent) / 100
+                advance_amount = sales_invoice.get("apply_for_advance_payment_discount_amount")
+                credit_point = round(amount - advance_amount,2)
 
                 total_credit_points += credit_point
 
@@ -905,6 +907,8 @@ def customer_credit_points(doc, method):
                     "payment_allocation": allocated_amount,
                     "age": days_between,
                     "discount": discount_percent,
+                    "advance_payment":advance_amount,
+                    "amount":amount,
                     "credit_points": credit_point
                 })
 
@@ -930,7 +934,11 @@ def customer_credit_points(doc, method):
                 cc_doc.append("payment_entry_items", item)
 
             cc_doc.total_credit_points = total_credit_points
-            cc_doc.submit()
+
+            if settings.submit_payment_credit_entries == 1:
+                cc_doc.submit()
+            else:
+                cc_doc.save(ignore_permissions=True)
         except Exception as e:
             frappe.log_error(f"Error creating Customer Credit Points: {str(e)}")
 
@@ -971,11 +979,13 @@ def reconcile_customer_credit_points(doc):
                         continue
 
                 allocated_amount = ref.allocated_amount or 0
-                net_total = sales_invoice.net_total or 0
+                total = sales_invoice.total or 0
                 grand_total = sales_invoice.grand_total or 1
 
-                base_amount = (allocated_amount * net_total) / grand_total
-                credit_point = (base_amount * discount_percent) / 100
+                base_amount = (allocated_amount * total) / grand_total
+                amount = (base_amount * discount_percent) / 100
+                advance_amount = sales_invoice.get("apply_for_advance_payment_discount_amount")
+                credit_point = round(amount - advance_amount,2)
                 total_credit_points += credit_point
 
                 expected_entries.append({
@@ -984,6 +994,8 @@ def reconcile_customer_credit_points(doc):
                     "payment_allocation": allocated_amount,
                     "age": days_between,
                     "discount": discount_percent,
+                    "advance_payment":advance_amount,
+                    "amount":amount,
                     "credit_points": credit_point
                 })
 
@@ -1027,7 +1039,10 @@ def reconcile_customer_credit_points(doc):
                 cc_doc.append("payment_entry_items", entry)
 
             cc_doc.total_credit_points = total_credit_points
-            cc_doc.submit()
+            if settings.submit_payment_credit_entries == 1:
+                cc_doc.submit()
+            else:
+                cc_doc.save(ignore_permissions=True)
 
             frappe.msgprint("✅ Customer Credit Points reconciled successfully.")
         except Exception as e:
@@ -1069,11 +1084,13 @@ def unreconcile_customer_credit_points(doc):
                         continue
 
                 allocated_amount = ref.allocated_amount or 0
-                net_total = sales_invoice.net_total or 0
+                total = sales_invoice.total or 0
                 grand_total = sales_invoice.grand_total or 1
 
-                base_amount = (allocated_amount * net_total) / grand_total
-                credit_point = round((base_amount * discount_percent) / 100, 2)
+                base_amount = (allocated_amount * total) / grand_total
+                amount = (base_amount * discount_percent) / 100
+                advance_amount = sales_invoice.get("apply_for_advance_payment_discount_amount")
+                credit_point = round(amount - advance_amount,2)
                 total_credit_points += credit_point
 
                 valid_entries.append({
@@ -1082,6 +1099,8 @@ def unreconcile_customer_credit_points(doc):
                     "payment_allocation": allocated_amount,
                     "age": days_between,
                     "discount": discount_percent,
+                    "advance_payment":advance_amount,
+                    "amount":amount,
                     "credit_points": credit_point
                 })
 
@@ -1127,7 +1146,10 @@ def unreconcile_customer_credit_points(doc):
                 cc_doc.append("payment_entry_items", entry)
 
             cc_doc.total_credit_points = total_credit_points
-            cc_doc.submit()
+            if settings.submit_payment_credit_entries == 1:
+                cc_doc.submit()
+            else:
+                cc_doc.save(ignore_permissions=True)
 
             frappe.msgprint("✅ Customer Credit Points updated after unreconcile.")
         except Exception:

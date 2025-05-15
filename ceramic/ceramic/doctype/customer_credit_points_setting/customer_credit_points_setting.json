@@ -9,13 +9,15 @@
  "field_order": [
   "payment_entry_based_discount_tab",
   "enable_credit_points_calculation",
-  "submit_turnover_credit_entries",
+  "submit_payment_credit_entries",
   "column_break_ujd8z",
   "net_total_percent_of_sales_invoice",
+  "advance_payment_discount_in_sales_invoice",
   "section_break_cvz2w",
   "payment_entry_based_discount_days_count",
   "discount_if_paid_within_payment_terms",
   "turnover_based_discount_tab",
+  "submit_turnover_credit_entries",
   "discount_apply_on",
   "column_break_msuon",
   "company",
@@ -94,12 +96,23 @@
   {
    "fieldname": "section_break_cvz2w",
    "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "advance_payment_discount_in_sales_invoice",
+   "fieldtype": "Percent",
+   "label": "Advance Payment Discount % in Sales Invoice"
+  },
+  {
+   "default": "0",
+   "fieldname": "submit_payment_credit_entries",
+   "fieldtype": "Check",
+   "label": "Submit Payment Credit Entries"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-05-13 14:01:57.617195",
+ "modified": "2025-05-15 14:35:27.596856",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Credit Points Setting",
