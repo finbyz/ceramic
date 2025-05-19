@@ -285,15 +285,43 @@ def turnover_based_discount(from_date=None, to_date=None):
 
     frappe.db.commit()
 
+# @frappe.whitelist()
+# def get_delivery_note_items(delivery_note):
+#     if not delivery_note:
+#         return []
+
+#     return frappe.get_all(
+#         "Delivery Note Item",
+#         filters={"parent": delivery_note},
+#         fields=["item_code"],
+#         limit_page_length=0,
+#         ignore_permissions=True  # 👈 This bypasses all permission checks
+#     )
+
 @frappe.whitelist()
 def get_delivery_note_items(delivery_note):
     if not delivery_note:
-        return []
+        return {"item_codes": [], "batch_nos": [], "qty_map": {}}
 
-    return frappe.get_all(
+    items = frappe.get_all(
         "Delivery Note Item",
         filters={"parent": delivery_note},
-        fields=["item_code"],
+        fields=["item_code", "batch_no", "qty"],
         limit_page_length=0,
-        ignore_permissions=True  # 👈 This bypasses all permission checks
+        ignore_permissions=True
     )
+
+    item_codes = list(set([item.item_code for item in items if item.item_code]))
+    batch_nos = list(set([item.batch_no for item in items if item.batch_no]))
+    
+    # Build a qty map by item_code
+    qty_map = {}
+    for item in items:
+        if item.item_code:
+            qty_map[item.item_code] = qty_map.get(item.item_code, 0) + item.qty
+
+    return {
+        "item_codes": item_codes,
+        "batch_nos": batch_nos,
+        "qty_map": qty_map
+    }

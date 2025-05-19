@@ -104,6 +104,7 @@ class TileItemCreationTool(Document):
                 item.item_group = self.item_group
                 item.is_stock_item = self.maintain_stock
                 item.stock_uom = self.uom
+                item.tile_product_category = self.tile_product_category
 
                 item.is_tile = 1
                 item.tile_body_composition = self.tile_body_composition
@@ -174,6 +175,7 @@ class TileItemCreationTool(Document):
                 item.item_creation_tool = self.name
                 item.item_group = self.item_group
                 item.stock_uom = self.uom
+                item.tile_product_category = self.tile_product_category
 
                 item.is_tile = 1
                 item.tile_body_composition = self.tile_body_composition

@@ -387,44 +387,72 @@ def on_submit(self, test):
             frappe.throw("Sales Invoice already generated for: {}".format(frappe.bold(self.si_ref)))
 
 
+# def customer_credit_points_fetch(self):
+#     discount = 0
+#     advance_discount = 0
+#     if self.apply_for_customer_credit_point == 1:
+#         results = frappe.db.sql("""
+#             SELECT SUM(ccp.total_credit_points) AS total_points
+#             FROM `tabCustomer Credit Points` ccp
+#             WHERE ccp.customer_name = %s
+#             AND ccp.docstatus = 1
+#         """, (self.customer,), as_dict=True)
+
+#         total_credit_points = results[0].total_points or 0
+#         settings = frappe.get_single("Customer Credit Points Setting")
+
+#         # Calculate maximum discount allowed based on net total and percentage
+#         self.apply_for_customer_credit_point_amount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
+#         max_discount = 0
+#         max_discount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
+#         discount =  min(total_credit_points, max_discount)
+    
+#     if self.apply_for_advance_payment_discount == 1:
+#         results = frappe.db.sql("""
+#             SELECT SUM(ccp.total_credit_points) AS total_points
+#             FROM `tabCustomer Credit Points` ccp
+#             WHERE ccp.customer_name = %s
+#             AND ccp.docstatus = 1
+#         """, (self.customer,), as_dict=True)
+
+#         total_credit_points = results[0].total_points or 0
+#         settings = frappe.get_single("Customer Credit Points Setting")
+
+#         # Calculate maximum discount allowed based on net total and percentage
+#         self.apply_for_advance_payment_discount_amount = (self.total * settings.advance_payment_discount_in_sales_invoice) / 100
+#         advance_max_discount = 0
+#         advance_max_discount = (self.total * settings.advance_payment_discount_in_sales_invoice) / 100
+#         advance_discount = min(total_credit_points,advance_max_discount)
+        
+#     self.discount_amount = discount + advance_discount
+
 def customer_credit_points_fetch(self):
     discount = 0
     advance_discount = 0
+    total_credit_points = 0
+    settings = frappe.get_single("Customer Credit Points Setting")
+
+    if self.apply_for_customer_credit_point == 1 or self.apply_for_advance_payment_discount == 1:
+        results = frappe.db.sql("""
+            SELECT SUM(ccp.total_credit_points) AS total_points
+            FROM `tabCustomer Credit Points` ccp
+            WHERE ccp.customer_name = %s
+            AND ccp.docstatus = 1
+        """, (self.customer,), as_dict=True)
+        total_credit_points = results[0].total_points or 0
+
     if self.apply_for_customer_credit_point == 1:
-        results = frappe.db.sql("""
-            SELECT SUM(ccp.total_credit_points) AS total_points
-            FROM `tabCustomer Credit Points` ccp
-            WHERE ccp.customer_name = %s
-            AND ccp.docstatus = 1
-        """, (self.customer,), as_dict=True)
 
-        total_credit_points = results[0].total_points or 0
-        settings = frappe.get_single("Customer Credit Points Setting")
-
-        # Calculate maximum discount allowed based on net total and percentage
         self.apply_for_customer_credit_point_amount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
-        max_discount = 0
-        max_discount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
-        discount =  min(total_credit_points, max_discount)
-    
+        discount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
+
     if self.apply_for_advance_payment_discount == 1:
-        results = frappe.db.sql("""
-            SELECT SUM(ccp.total_credit_points) AS total_points
-            FROM `tabCustomer Credit Points` ccp
-            WHERE ccp.customer_name = %s
-            AND ccp.docstatus = 1
-        """, (self.customer,), as_dict=True)
-
-        total_credit_points = results[0].total_points or 0
-        settings = frappe.get_single("Customer Credit Points Setting")
-
-        # Calculate maximum discount allowed based on net total and percentage
         self.apply_for_advance_payment_discount_amount = (self.total * settings.advance_payment_discount_in_sales_invoice) / 100
-        advance_max_discount = 0
-        advance_max_discount = (self.total * settings.advance_payment_discount_in_sales_invoice) / 100
-        advance_discount = min(total_credit_points,advance_max_discount)
-        
+        advance_discount = (self.total * settings.advance_payment_discount_in_sales_invoice) / 100
+
     self.discount_amount = discount + advance_discount
+    # frappe.msgprint(f"Set Discount Amount to: {self.discount_amount}")
+
 
 def reedem_customer_credit_points(self):
     if self.apply_for_customer_credit_point == 1:
