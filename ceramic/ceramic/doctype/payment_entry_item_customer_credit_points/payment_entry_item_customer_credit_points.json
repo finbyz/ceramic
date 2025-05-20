@@ -8,12 +8,10 @@
  "field_order": [
   "sales_invoice",
   "posting_date",
-  "advance_payment",
   "payment_allocation",
   "column_break_bodza",
   "age",
   "discount",
-  "amount",
   "credit_points"
  ],
  "fields": [
@@ -40,11 +38,11 @@
    "label": "Payment Allocation"
   },
   {
-   "columns": 1,
+   "columns": 2,
    "fieldname": "credit_points",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Net Credit Points"
+   "label": "Credit Points"
   },
   {
    "columns": 2,
@@ -62,20 +60,6 @@
    "label": "Age(Days)"
   },
   {
-   "columns": 1,
-   "fieldname": "advance_payment",
-   "fieldtype": "Currency",
-   "in_list_view": 1,
-   "label": "Advance Payment Discount"
-  },
-  {
-   "columns": 1,
-   "fieldname": "amount",
-   "fieldtype": "Currency",
-   "in_list_view": 1,
-   "label": "Credit Point"
-  },
-  {
    "fieldname": "column_break_bodza",
    "fieldtype": "Column Break"
   }
@@ -83,7 +67,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-05-15 16:39:54.250262",
+ "modified": "2025-05-20 10:08:24.770652",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Payment Entry Item Customer Credit Points",

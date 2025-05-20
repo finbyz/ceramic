@@ -6,17 +6,22 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
+  "delivery_note",
+  "company",
   "item_code",
   "item_category",
+  "item_series",
   "batch_number",
   "column_break_ya9ya",
   "total_purchased_qty",
-  "excess_broken_boxes",
+  "total_broken_boxes",
+  "excess_broken_boxe",
+  "rate",
   "credit_point"
  ],
  "fields": [
   {
-   "columns": 2,
+   "columns": 1,
    "fieldname": "item_code",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -24,7 +29,7 @@
    "options": "Item"
   },
   {
-   "columns": 2,
+   "columns": 1,
    "fetch_from": "item_code.tile_product_category",
    "fieldname": "item_category",
    "fieldtype": "Data",
@@ -46,29 +51,67 @@
   {
    "columns": 1,
    "fieldname": "total_purchased_qty",
-   "fieldtype": "Float",
+   "fieldtype": "Int",
    "in_list_view": 1,
    "label": "Total Purchased Qty"
   },
   {
    "columns": 1,
-   "fieldname": "excess_broken_boxes",
-   "fieldtype": "Data",
+   "fieldname": "credit_point",
+   "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "Excess Broken Boxes"
+   "label": "Credit Point",
+   "read_only": 1
   },
   {
    "columns": 1,
-   "fieldname": "credit_point",
+   "fieldname": "delivery_note",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Delivery Note",
+   "options": "Delivery Note"
+  },
+  {
+   "fetch_from": "delivery_note.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
+   "fetch_from": "item_code.item_series",
+   "fetch_if_empty": 1,
+   "fieldname": "item_series",
+   "fieldtype": "Data",
+   "label": "Item Series",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "total_broken_boxes",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Total Broken Boxes"
+  },
+  {
+   "columns": 1,
+   "fieldname": "rate",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Credit Point"
+   "label": "Rate"
+  },
+  {
+   "columns": 1,
+   "fieldname": "excess_broken_boxe",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Excess Broken Boxes"
   }
  ],
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-04-30 10:37:13.239056",
+ "modified": "2025-05-20 17:55:44.432238",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Tiles Breakage Claims Items",

@@ -896,8 +896,8 @@ def customer_credit_points(doc, method):
 
                 base_amount = (allocated_amount * total) / grand_total
                 amount = (base_amount * discount_percent) / 100
-                advance_amount = sales_invoice.get("apply_for_advance_payment_discount_amount")
-                credit_point = round(amount - advance_amount,2)
+                # advance_amount = sales_invoice.get("apply_for_advance_payment_discount_amount")
+                credit_point = round(amount,2)
 
                 total_credit_points += credit_point
 
@@ -907,7 +907,7 @@ def customer_credit_points(doc, method):
                     "payment_allocation": allocated_amount,
                     "age": days_between,
                     "discount": discount_percent,
-                    "advance_payment":advance_amount,
+                    # "advance_payment":advance_amount,
                     "amount":amount,
                     "credit_points": credit_point
                 })
@@ -984,8 +984,8 @@ def reconcile_customer_credit_points(doc):
 
                 base_amount = (allocated_amount * total) / grand_total
                 amount = (base_amount * discount_percent) / 100
-                advance_amount = sales_invoice.get("apply_for_advance_payment_discount_amount")
-                credit_point = round(amount - advance_amount,2)
+                # advance_amount = sales_invoice.get("apply_for_advance_payment_discount_amount")
+                credit_point = round(amount ,2)
                 total_credit_points += credit_point
 
                 expected_entries.append({
@@ -994,7 +994,7 @@ def reconcile_customer_credit_points(doc):
                     "payment_allocation": allocated_amount,
                     "age": days_between,
                     "discount": discount_percent,
-                    "advance_payment":advance_amount,
+                    # "advance_payment":advance_amount,
                     "amount":amount,
                     "credit_points": credit_point
                 })
@@ -1089,8 +1089,8 @@ def unreconcile_customer_credit_points(doc):
 
                 base_amount = (allocated_amount * total) / grand_total
                 amount = (base_amount * discount_percent) / 100
-                advance_amount = sales_invoice.get("apply_for_advance_payment_discount_amount")
-                credit_point = round(amount - advance_amount,2)
+                # advance_amount = sales_invoice.get("apply_for_advance_payment_discount_amount")
+                credit_point = round(amount ,2)
                 total_credit_points += credit_point
 
                 valid_entries.append({
@@ -1099,7 +1099,7 @@ def unreconcile_customer_credit_points(doc):
                     "payment_allocation": allocated_amount,
                     "age": days_between,
                     "discount": discount_percent,
-                    "advance_payment":advance_amount,
+                    # "advance_payment":advance_amount,
                     "amount":amount,
                     "credit_points": credit_point
                 })

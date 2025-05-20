@@ -119,6 +119,18 @@ frappe.ui.form.on('Customer Credit Points', {
 });
 
 frappe.ui.form.on('Tiles Breakage Claims Items', {
+    total_broken_boxes: function(frm, cdt, cdn) {
+        calculate_credit_point(frm, cdt, cdn);
+    },
+    total_purchased_qty: function(frm, cdt, cdn) {
+        calculate_credit_point(frm, cdt, cdn);
+    },
+    rate: function(frm, cdt, cdn) {
+        calculate_credit_point(frm, cdt, cdn);
+    },
+    item_category: function(frm, cdt, cdn) {
+        calculate_credit_point(frm, cdt, cdn);
+    },
     delivery_note: function(frm, cdt, cdn) {
         const row = locals[cdt][cdn];
 
@@ -175,3 +187,29 @@ frappe.ui.form.on('Tiles Breakage Claims Items', {
         frm.refresh_field('tiles_breakage_claims_items');
     }
 });
+
+
+function calculate_credit_point(frm, cdt, cdn) {
+    const row = locals[cdt][cdn];
+
+    if (
+        row.total_broken_boxes != null &&
+        row.total_purchased_qty != null &&
+        row.rate != null &&
+        row.item_category
+    ) {
+        let excess = 0;
+
+        if (row.item_category === 'P1') {
+            let allowed = Math.round(0.01 * row.total_purchased_qty);
+            excess = row.total_broken_boxes - allowed;
+        } else {
+            excess = row.total_broken_boxes;
+        }
+
+        if (excess < 0) excess = 0;
+
+        frappe.model.set_value(cdt, cdn, 'excess_broken_boxes', excess);
+        frappe.model.set_value(cdt, cdn, 'credit_point', row.rate * excess);
+    }
+}

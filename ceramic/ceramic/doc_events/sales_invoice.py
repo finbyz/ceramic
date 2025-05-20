@@ -21,6 +21,7 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_received_it
 def on_update_after_submit(self, method):
     update_gl_entry(self)
     update_invoice_status(self)
+    redeem_customer_credit_points(self)
 
 def update_gl_entry(self):
     gl_pc = frappe.db.get_value("GL Entry", {'voucher_no' : self.name, "primary_customer" : ['is', 'NOT NULL']}, 'primary_customer')
@@ -341,7 +342,7 @@ def on_submit(self, test):
     company_authorization(self)
     contract_status_validation(self)
     check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)
-    reedem_customer_credit_points(self)
+    redeem_customer_credit_points(self)
     # cond=""
     # ig_dict = {}
     # for i in self.items:
@@ -454,23 +455,51 @@ def customer_credit_points_fetch(self):
     # frappe.msgprint(f"Set Discount Amount to: {self.discount_amount}")
 
 
-def reedem_customer_credit_points(self):
+def redeem_customer_credit_points(self):
+    settings = frappe.get_single("Customer Credit Points Setting")
+    ccp_doc = frappe.new_doc("Customer Credit Points")
+    ccp_doc.credit_points_type = "Redeem Customer Credit Point"
+    ccp_doc.customer_name = self.customer
+    ccp_doc.date = self.posting_date
+    ccp_doc.voucher_type = "Sales Invoice"
+    ccp_doc.voucher_no = self.name
+    ccp_doc.paid_amount = self.total or 0
+    ccp_doc.sales_head = self.sales_head
+    ccp_doc.sales_representative = self.dispatch_person
+    ccp_doc.place_of_supply = self.place_of_supply
+
     if self.apply_for_customer_credit_point == 1:
-        ccp_doc = frappe.new_doc("Customer Credit Points")
-        ccp_doc.credit_points_type = "Redeem Customer Credit Point"
-        ccp_doc.customer_name = self.customer
-        ccp_doc.date = self.posting_date
-        ccp_doc.voucher_type = "Sales Invoice"
-        ccp_doc.voucher_no = self.name
-        ccp_doc.paid_amount = self.total
-        ccp_doc.sales_head = self.sales_head
-        ccp_doc.sales_representative = self.dispatch_person
-        ccp_doc.place_of_supply = self.place_of_supply
+        if not self.discount_amount:
+            frappe.throw("Discount amount is missing. Cannot redeem credit points.")
+        
+        discount_amount = flt(self.discount_amount)
+        if discount_amount <= 0:
+            frappe.throw("Discount amount must be greater than zero.")
+
         ccp_doc.append("payment_entry_items", {
             "sales_invoice": self.name,
-            "credit_points": -1 * float(self.discount_amount)
+            "credit_points": -1 * discount_amount
         })
-        ccp_doc.submit()
+
+    elif self.credit_note_redeem_points == 1:
+        if not self.get("items"):
+            frappe.throw("No turnover items found for credit point redemption.")
+
+        for item in self.items:
+            # category = item.get("item_category") or ""  # fallback if missing
+            ccp_doc.append("turnover_items", {
+                "item_code": item.item_code,
+                # "item_category": category,
+                # "net_rate": item.rate,
+                # "qty": item.qty,
+                # "amount": item.amount,
+                # "discount": item.get("discount", 0),
+                "credit_points": flt(item.amount)
+            })
+        if settings.submit_payment_credit_entries == 1:
+            ccp_doc.submit()
+        else:
+            ccp_doc.save(ignore_permissions=True)
 
 def before_update_after_submit(self, method):
     """On Update after Submit Custom Function for Sales Invoice"""

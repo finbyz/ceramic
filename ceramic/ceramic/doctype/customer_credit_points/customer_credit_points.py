@@ -5,6 +5,7 @@ import frappe
 from frappe.model.document import Document
 from collections import defaultdict
 from datetime import datetime, timedelta
+from frappe.utils import flt
 
 class CustomerCreditPoints(Document):
     def validate(self):
@@ -13,13 +14,12 @@ class CustomerCreditPoints(Document):
     def calculate_total_credit_points(self):
         total = 0
         for row in self.tiles_breakage_claims_items:
-            total += row.credit_point or 0
+            total += flt(row.credit_point)
         self.total_credit_points = round(total,2)
         for row1 in self.turnover_items:
             total += row1.credit_points or 0
         self.total_credit_points = round(total,2)
         for row2 in self.payment_entry_items:
-            row2.credit_points = row2.amount - row2.advance_payment
             total += row2.credit_points or 0
         self.total_credit_points = round(total,2)
             
