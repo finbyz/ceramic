@@ -120,16 +120,105 @@ frappe.ui.form.on('Customer Credit Points', {
 
 frappe.ui.form.on('Tiles Breakage Claims Items', {
     total_broken_boxes: function(frm, cdt, cdn) {
-        calculate_credit_point(frm, cdt, cdn);
+        console.log("1")
+        const row = locals[cdt][cdn];
+
+        if (
+            row.total_broken_boxes != null &&
+            row.total_purchased_qty != null &&
+            row.rate != null &&
+            row.item_category
+        ) {
+            let excess_broken = 0;
+
+            if (row.item_category === 'P1') {
+                console.log("2")
+                excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
+            } else {
+                excess_broken = row.total_broken_boxes;
+            }
+
+            if (excess_broken < 0) excess_broken = 0;
+
+            frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
+            frappe.model.set_value(cdt, cdn, 'credit_point', excess_broken * row.rate);
+        }
     },
+
     total_purchased_qty: function(frm, cdt, cdn) {
-        calculate_credit_point(frm, cdt, cdn);
+        const row = locals[cdt][cdn];
+        console.log("3")
+
+        if (
+            row.total_broken_boxes != null &&
+            row.total_purchased_qty != null &&
+            row.rate != null &&
+            row.item_category
+        ) {
+            let excess_broken = 0;
+
+            if (row.item_category === 'P1') {
+                console.log("4")
+                excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
+            } else {
+                excess_broken = row.total_broken_boxes;
+            }
+
+            if (excess_broken < 0) excess_broken = 0;
+
+            frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
+            frappe.model.set_value(cdt, cdn, 'credit_point', excess_broken * row.rate);
+        }
     },
     rate: function(frm, cdt, cdn) {
-        calculate_credit_point(frm, cdt, cdn);
+        console.log("5")
+        const row = locals[cdt][cdn];
+
+        if (
+            row.total_broken_boxes != null &&
+            row.total_purchased_qty != null &&
+            row.rate != null &&
+            row.item_category
+        ) {
+            let excess_broken = 0;
+            console.log("6")
+            if (row.item_category === 'P1') {
+                excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
+            } else {
+                excess_broken = row.total_broken_boxes;
+            }
+
+            if (excess_broken < 0) excess_broken = 0;
+
+            frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
+            frappe.model.set_value(cdt, cdn, 'credit_point', excess_broken * row.rate);
+        }
     },
+
     item_category: function(frm, cdt, cdn) {
-        calculate_credit_point(frm, cdt, cdn);
+        const row = locals[cdt][cdn];
+        console.log("7")
+
+        if (
+            row.total_broken_boxes != null &&
+            row.total_purchased_qty != null &&
+            row.rate != null &&
+            row.item_category
+        ) {
+            let excess_broken = 0;
+
+            if (row.item_category === 'P1') {
+                console.log("8")
+                excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
+            } else {
+                excess_broken = row.total_broken_boxes;
+            }
+
+            if (excess_broken < 0) excess_broken = 0;
+
+            frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
+            frappe.model.set_value(cdt, cdn, 'credit_point', excess_broken * row.rate);
+        }
     },
     delivery_note: function(frm, cdt, cdn) {
         const row = locals[cdt][cdn];
@@ -209,7 +298,7 @@ function calculate_credit_point(frm, cdt, cdn) {
 
         if (excess < 0) excess = 0;
 
-        frappe.model.set_value(cdt, cdn, 'excess_broken_boxes', excess);
+        frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess);
         frappe.model.set_value(cdt, cdn, 'credit_point', row.rate * excess);
     }
 }
