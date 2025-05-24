@@ -34,7 +34,8 @@
    "fieldname": "item_category",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Item Category"
+   "label": "Item Category",
+   "read_only": 1
   },
   {
    "columns": 1,
@@ -79,8 +80,6 @@
    "options": "Company"
   },
   {
-   "fetch_from": "item_code.item_series",
-   "fetch_if_empty": 1,
    "fieldname": "item_series",
    "fieldtype": "Data",
    "label": "Item Series",
@@ -91,27 +90,27 @@
    "fieldname": "total_broken_boxes",
    "fieldtype": "Int",
    "in_list_view": 1,
-   "label": "Total Broken Boxes"
+   "label": "Total Box with Issue"
   },
   {
    "columns": 1,
    "fieldname": "rate",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Rate"
+   "label": "Discount on Rate"
   },
   {
    "columns": 1,
    "fieldname": "excess_broken_boxe",
    "fieldtype": "Int",
    "in_list_view": 1,
-   "label": "Excess Broken Boxes"
+   "label": "Accepted Box with Issue"
   }
  ],
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-05-20 17:55:44.432238",
+ "modified": "2025-05-23 18:24:09.326895",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Tiles Breakage Claims Items",

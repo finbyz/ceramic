@@ -1047,39 +1047,39 @@ update_item_group_rate:function(frm){
 			cur_frm.set_df_property("tax_paid", "allow_on_submit", 0);
 			cur_frm.set_df_property("taxes_and_charges", "allow_on_submit", 0);
 		}
-		if (frm.doc.docstatus == 1) {
-			frm.add_custom_button(__("Change Customer"), function () {
-				let me = this;
-				let dialog = new frappe.ui.Dialog({
-					'title': 'Change Customer',
-					'fields': [
-						{ fieldtype: "Link", fieldname: "old_customer", label: __('Old Customer'), options: "Customer", default: frm.doc.customer, read_only: 1 },
-						{ fieldtype: "Link", fieldname: "new_customer", label: __('New Customer'), options: "Customer" },
-					],
-				});
-				dialog.show();
-				dialog.set_primary_action(__('Change'), function () {
-					var values = dialog.get_values();
-					frappe.call({
-						method: "ceramic.ceramic.doc_events.sales_order.change_customer",
-						args: {
-							customer: values.new_customer,
-							doc: frm.doc.name
-						},
-						callback: (r) => {
-							if (r.message) {
-								//frappe.msgprint('Customer changed successfully');
-								dialog.hide();
-								frm.reload_doc();
-							}
-						}
-					})
-				});
-				dialog.get_close_btn().on('click', () => {
-					dialog.hide();
-				});
-			});
-		}
+		// if (frm.doc.docstatus == 1) {
+		// 	frm.add_custom_button(__("Change Customer"), function () {
+		// 		let me = this;
+		// 		let dialog = new frappe.ui.Dialog({
+		// 			'title': 'Change Customer',
+		// 			'fields': [
+		// 				{ fieldtype: "Link", fieldname: "old_customer", label: __('Old Customer'), options: "Customer", default: frm.doc.customer, read_only: 1 },
+		// 				{ fieldtype: "Link", fieldname: "new_customer", label: __('New Customer'), options: "Customer" },
+		// 			],
+		// 		});
+		// 		dialog.show();
+		// 		dialog.set_primary_action(__('Change'), function () {
+		// 			var values = dialog.get_values();
+		// 			frappe.call({
+		// 				method: "ceramic.ceramic.doc_events.sales_order.change_customer",
+		// 				args: {
+		// 					customer: values.new_customer,
+		// 					doc: frm.doc.name
+		// 				},
+		// 				callback: (r) => {
+		// 					if (r.message) {
+		// 						//frappe.msgprint('Customer changed successfully');
+		// 						dialog.hide();
+		// 						frm.reload_doc();
+		// 					}
+		// 				}
+		// 			})
+		// 		});
+		// 		dialog.get_close_btn().on('click', () => {
+		// 			dialog.hide();
+		// 		});
+		// 	});
+		// }
 	},
 	customer: function (frm) {
 		if (frm.doc.customer) {

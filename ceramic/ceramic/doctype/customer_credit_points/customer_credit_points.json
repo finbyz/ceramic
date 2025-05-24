@@ -27,8 +27,10 @@
   "turnover_items",
   "tiles_breakage_claims_section",
   "material_received_date",
+  "remarks",
   "column_break_j2f12",
   "breakage_cause",
+  "quality_issue_type",
   "section_break_vwsfl",
   "tiles_breakage_claims_items",
   "total_credit_points",
@@ -41,7 +43,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Credit Points Type",
-   "options": "Payment Terms Discount\nTurnover Discount\nTiles Breakage Claims\nRedeem Customer Credit Point"
+   "options": "Payment Terms Discount\nTurnover Discount\nTiles Quality Issue\nRedeem Customer Credit Point\nSales Commission"
   },
   {
    "fieldname": "amended_from",
@@ -105,7 +107,7 @@
    "label": "Total Credit Points"
   },
   {
-   "depends_on": "eval: doc.credit_points_type === \"Redeem Customer Credit Point\" || doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\"",
+   "depends_on": "eval: doc.credit_points_type === \"Redeem Customer Credit Point\" || doc.credit_points_type === \"Payment Terms Discount\" || doc.credit_points_type === \"Turnover Discount\" || doc.credit_points_type === \"Sales Commission\"",
    "fieldname": "paid_amount",
    "fieldtype": "Currency",
    "label": "Paid Amount"
@@ -117,14 +119,14 @@
    "label": "Turnover Slab"
   },
   {
-   "depends_on": "eval: doc.credit_points_type == \"Turnover Discount\" || doc.credit_points_type == \"Redeem Customer Credit Point\" ",
+   "depends_on": "eval: doc.credit_points_type == \"Turnover Discount\" || doc.credit_points_type == \"Redeem Customer Credit Point\" || doc.credit_points_type == \"Sales Commission\" ",
    "fieldname": "turnover_items",
    "fieldtype": "Table",
    "label": "Credit Point Sales Invoice Items",
    "options": "Turnover Customer Credit Points"
   },
   {
-   "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
+   "depends_on": "eval: doc.credit_points_type == \"Tiles Quality Issue\"",
    "fieldname": "material_received_date",
    "fieldtype": "Date",
    "label": "Material Received Date"
@@ -134,14 +136,14 @@
    "fieldtype": "Section Break"
   },
   {
-   "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
+   "depends_on": "eval: doc.credit_points_type == \"Tiles Quality Issue\"",
    "fieldname": "tiles_breakage_claims_items",
    "fieldtype": "Table",
    "label": "Credit Point Breakage Claims Items",
    "options": "Tiles Breakage Claims Items"
   },
   {
-   "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
+   "depends_on": "eval: doc.credit_points_type == \"Tiles Quality Issue\"",
    "fieldname": "tiles_breakage_claims_section",
    "fieldtype": "Section Break",
    "label": "Tiles Breakage Claims"
@@ -172,11 +174,11 @@
    "read_only": 1
   },
   {
-   "depends_on": "eval: doc.credit_points_type == \"Tiles Breakage Claims\"",
+   "depends_on": "eval: doc.credit_points_type == \"Tiles Quality Issue\"",
    "fieldname": "breakage_cause",
    "fieldtype": "Select",
-   "label": "Breakage Cause",
-   "options": "Transportation (assumed)"
+   "label": "Quality Issue Reason",
+   "options": "\nLoading Supervisor\nKiln Problem\nGlaze Problem\nBody Problem\nDesigner Mistake\nDigital Printing Machine\nSizing Machine Issue\nSorting Mistake\nPacking Mistake\nLoading Boxer Issue\nUnloading Issue\nTransportation (assumed)"
   },
   {
    "fieldname": "territory",
@@ -186,12 +188,24 @@
   {
    "fieldname": "column_break_j2f12",
    "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type == \"Tiles Quality Issue\"",
+   "fieldname": "quality_issue_type",
+   "fieldtype": "Select",
+   "label": "Quality Issue Type",
+   "options": "\nBreakage\nWrong Design Supplied\nBox Qty Shortage\nBending Issue\nShade Variation in Single Batch\nMajor Tone Variation in Different Batches\nSurface Issue\nSize Variation\nGeometric Printing Variation\nWater Stain on Surface"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
   }
  ],
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-05-20 16:30:34.211572",
+ "modified": "2025-05-24 12:51:05.347853",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Credit Points",

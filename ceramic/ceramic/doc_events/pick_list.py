@@ -45,10 +45,12 @@ def before_submit(self, method):
 	self.sales_order_item = []
 
 def on_submit(self, method):
+	frappe.flags.pick_list_submitted = True
 	check_item_qty(self)
 	update_item_so_qty(self)
 	update_sales_order(self, "submit")
 	update_status_sales_order(self)
+	frappe.flags.pick_list_submitted = False
 
 def before_update_after_submit(self,method):
 	validate_item_qty(self)

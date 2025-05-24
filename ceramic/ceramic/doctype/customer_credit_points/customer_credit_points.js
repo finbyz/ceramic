@@ -119,82 +119,109 @@ frappe.ui.form.on('Customer Credit Points', {
 });
 
 frappe.ui.form.on('Tiles Breakage Claims Items', {
+    // total_broken_boxes: function(frm, cdt, cdn) {
+    //     console.log("1")
+    //     const row = locals[cdt][cdn];
+
+    //     if (
+    //         row.total_broken_boxes != null &&
+    //         row.total_purchased_qty != null &&
+    //         row.rate != null &&
+    //         row.item_category
+    //     ) {
+    //         let excess_broken = 0;
+
+    //         if (row.item_category === 'P1') {
+    //             console.log("2")
+    //             excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
+    //         } else {
+    //             excess_broken = row.total_broken_boxes;
+    //         }
+
+    //         if (excess_broken < 0) excess_broken = 0;
+
+    //         frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
+    //         frappe.model.set_value(cdt, cdn, 'credit_point', excess_broken * row.rate);
+    //     }
+    // },
+
+    // total_purchased_qty: function(frm, cdt, cdn) {
+    //     const row = locals[cdt][cdn];
+    //     console.log("3")
+
+    //     if (
+    //         row.total_broken_boxes != null &&
+    //         row.total_purchased_qty != null &&
+    //         row.rate != null &&
+    //         row.item_category
+    //     ) {
+    //         let excess_broken = 0;
+
+    //         if (row.item_category === 'P1') {
+    //             console.log("4")
+    //             excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
+    //         } else {
+    //             excess_broken = row.total_broken_boxes;
+    //         }
+
+    //         if (excess_broken < 0) excess_broken = 0;
+
+    //         frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
+    //         frappe.model.set_value(cdt, cdn, 'credit_point', excess_broken * row.rate);
+    //     }
+    // },
+    // rate: function(frm, cdt, cdn) {
+    //     console.log("5")
+    //     const row = locals[cdt][cdn];
+
+    //     if (
+    //         row.total_broken_boxes != null &&
+    //         row.total_purchased_qty != null &&
+    //         row.rate != null &&
+    //         row.item_category
+    //     ) {
+    //         let excess_broken = 0;
+    //         console.log("6")
+    //         if (row.item_category === 'P1') {
+    //             excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
+    //         } else {
+    //             excess_broken = row.total_broken_boxes;
+    //         }
+
+    //         if (excess_broken < 0) excess_broken = 0;
+
+    //         frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
+    //         frappe.model.set_value(cdt, cdn, 'credit_point', excess_broken * row.rate);
+    //     }
+    // },
     total_broken_boxes: function(frm, cdt, cdn) {
-        console.log("1")
         const row = locals[cdt][cdn];
-
-        if (
-            row.total_broken_boxes != null &&
-            row.total_purchased_qty != null &&
-            row.rate != null &&
-            row.item_category
-        ) {
-            let excess_broken = 0;
-
-            if (row.item_category === 'P1') {
-                console.log("2")
-                excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
-            } else {
-                excess_broken = row.total_broken_boxes;
-            }
-
-            if (excess_broken < 0) excess_broken = 0;
-
-            frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
-            frappe.model.set_value(cdt, cdn, 'credit_point', excess_broken * row.rate);
-        }
+        const { excess_broken, credit_point } = calculate_excess_and_credit(row);
+        frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
+        frappe.model.set_value(cdt, cdn, 'credit_point', credit_point);
     },
 
     total_purchased_qty: function(frm, cdt, cdn) {
         const row = locals[cdt][cdn];
-        console.log("3")
-
-        if (
-            row.total_broken_boxes != null &&
-            row.total_purchased_qty != null &&
-            row.rate != null &&
-            row.item_category
-        ) {
-            let excess_broken = 0;
-
-            if (row.item_category === 'P1') {
-                console.log("4")
-                excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
-            } else {
-                excess_broken = row.total_broken_boxes;
-            }
-
-            if (excess_broken < 0) excess_broken = 0;
-
-            frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
-            frappe.model.set_value(cdt, cdn, 'credit_point', excess_broken * row.rate);
-        }
+        const { excess_broken, credit_point } = calculate_excess_and_credit(row);
+        frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
+        frappe.model.set_value(cdt, cdn, 'credit_point', credit_point);
     },
+
     rate: function(frm, cdt, cdn) {
-        console.log("5")
         const row = locals[cdt][cdn];
-
-        if (
-            row.total_broken_boxes != null &&
-            row.total_purchased_qty != null &&
-            row.rate != null &&
-            row.item_category
-        ) {
-            let excess_broken = 0;
-            console.log("6")
-            if (row.item_category === 'P1') {
-                excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
-            } else {
-                excess_broken = row.total_broken_boxes;
-            }
-
-            if (excess_broken < 0) excess_broken = 0;
-
-            frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
-            frappe.model.set_value(cdt, cdn, 'credit_point', excess_broken * row.rate);
-        }
+        const { excess_broken, credit_point } = calculate_excess_and_credit(row);
+        frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
+        frappe.model.set_value(cdt, cdn, 'credit_point', credit_point);
     },
 
+    excess_broken_boxe: function(frm, cdt, cdn) {
+        const row = locals[cdt][cdn];
+        // Manual override case — use current excess_broken_boxe and rate
+        if (row.excess_broken_boxe != null && row.rate != null) {
+            frappe.model.set_value(cdt, cdn, 'credit_point', row.excess_broken_boxe * row.rate);
+        }
+    },
     item_category: function(frm, cdt, cdn) {
         const row = locals[cdt][cdn];
         console.log("7")
@@ -274,9 +301,69 @@ frappe.ui.form.on('Tiles Breakage Claims Items', {
         }
 
         frm.refresh_field('tiles_breakage_claims_items');
+    },
+    item_code: function(frm, cdt, cdn) {
+        const row = locals[cdt][cdn];
+
+        // If item_code is cleared, reset item_series
+        if (!row.item_code) {
+            frappe.model.set_value(cdt, cdn, 'item_series', null);
+            return;
+        }
+
+        // Step 1: Get the Item doc
+        frappe.db.get_doc('Item', row.item_code).then(item_doc => {
+            const tile_quality = item_doc.tile_quality;
+            const item_group = item_doc.item_group;
+
+            if (!tile_quality || !item_group) return;
+
+            // Step 2: Get the Item Group doc
+            frappe.db.get_doc('Item Group', item_group).then(group_doc => {
+                const tile_quality_items = group_doc.tile_quality_item || [];
+
+                // Step 3: Match tile_quality
+                const match = tile_quality_items.find(d => d.tile_quality === tile_quality);
+
+                // Step 4: Set item_series if match found
+                if (match && match.item_series) {
+                    frappe.model.set_value(cdt, cdn, 'item_series', match.item_series);
+                } else {
+                    frappe.model.set_value(cdt, cdn, 'item_series', null);
+                }
+            });
+        });
     }
 });
 
+function calculate_excess_and_credit(row) {
+    let excess_broken = 0;
+
+    if (
+        row.total_broken_boxes != null &&
+        row.total_purchased_qty != null &&
+        row.rate != null &&
+        row.item_category
+    ) {
+        if (row.item_category === 'P1') {
+            excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
+        } else {
+            excess_broken = row.total_broken_boxes;
+        }
+
+        if (excess_broken < 0) excess_broken = 0;
+
+        return {
+            excess_broken: excess_broken,
+            credit_point: excess_broken * row.rate
+        };
+    }
+
+    return {
+        excess_broken: 0,
+        credit_point: 0
+    };
+}
 
 function calculate_credit_point(frm, cdt, cdn) {
     const row = locals[cdt][cdn];
