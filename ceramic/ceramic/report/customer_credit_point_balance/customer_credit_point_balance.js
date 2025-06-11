@@ -5,20 +5,29 @@
 frappe.query_reports["Customer Credit Point Balance"] = {
 	"filters": [
     {
-        "fieldname": "customer_name",
-        "label": "Customer",
+        "fieldname": "company",
+        "label": "Company",
         "fieldtype": "Link",
-        "options": "Customer"
+        "options": "Company",
     },
     {
         "fieldname": "from_date",
         "label": "From Date",
-        "fieldtype": "Date"
+        "fieldtype": "Date",
+        "default": frappe.datetime.month_start()
     },
     {
         "fieldname": "to_date",
         "label": "To Date",
-        "fieldtype": "Date"
+        "fieldtype": "Date",
+        "default": frappe.datetime.month_end()
+    },
+     {
+        "fieldname": "customer_name",
+        "label": "Customer",
+        "fieldtype": "Link",
+        "options": "Customer",
+        "reqd": 1,
     },
     {
         "fieldname": "print_with_item",

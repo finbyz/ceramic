@@ -21,7 +21,7 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_received_it
 def on_update_after_submit(self, method):
     update_gl_entry(self)
     update_invoice_status(self)
-    redeem_customer_credit_points(self)
+    # redeem_customer_credit_points(self)
 
 def update_gl_entry(self):
     gl_pc = frappe.db.get_value("GL Entry", {'voucher_no' : self.name, "primary_customer" : ['is', 'NOT NULL']}, 'primary_customer')
@@ -438,25 +438,187 @@ def customer_credit_points_fetch(self):
             SELECT SUM(ccp.total_credit_points) AS total_points
             FROM `tabCustomer Credit Points` ccp
             WHERE ccp.customer_name = %s
-            AND ccp.docstatus = 1
+            
         """, (self.customer,), as_dict=True)
         total_credit_points = results[0].total_points or 0
-
+# AND ccp.docstatus = 1
     if self.apply_for_customer_credit_point == 1:
+        # Calculate of total (or whatever is defined in settings)
+        eligible_discount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
 
-        self.apply_for_customer_credit_point_amount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
-        discount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
+        # Apply minimum of eligible discount or available credit points
+        discount = min(eligible_discount, total_credit_points)
+
+        self.apply_for_customer_credit_point_amount = discount
 
     if self.apply_for_advance_payment_discount == 1:
-        self.apply_for_advance_payment_discount_amount = (self.total * settings.advance_payment_discount_in_sales_invoice) / 100
         advance_discount = (self.total * settings.advance_payment_discount_in_sales_invoice) / 100
+        self.apply_for_advance_payment_discount_amount = advance_discount
 
     self.discount_amount = discount + advance_discount
+
     # frappe.msgprint(f"Set Discount Amount to: {self.discount_amount}")
 
 
+# def redeem_customer_credit_points(self):
+#     settings = frappe.get_single("Customer Credit Points Setting")
+#     ccp_doc = frappe.new_doc("Customer Credit Points")
+#     ccp_doc.credit_points_type = "Redeem Customer Credit Point"
+#     ccp_doc.customer_name = self.customer
+#     ccp_doc.date = self.posting_date
+#     ccp_doc.voucher_type = "Sales Invoice"
+#     ccp_doc.voucher_no = self.name
+#     ccp_doc.paid_amount = self.total or 0
+#     ccp_doc.sales_head = self.sales_head
+#     ccp_doc.sales_representative = self.dispatch_person
+#     ccp_doc.place_of_supply = self.place_of_supply
+#     ccp_doc.territory = self.territory
+
+#     if self.apply_for_customer_credit_point == 1:
+#         if not self.discount_amount:
+#             frappe.throw("Discount amount is missing. Cannot redeem credit points.")
+        
+#         discount_amount = flt(self.discount_amount)
+#         if discount_amount <= 0:
+#             frappe.throw("Discount amount must be greater than zero.")
+
+#         ccp_doc.append("payment_entry_items", {
+#             "sales_invoice": self.name,
+#             "credit_points": -1 * discount_amount
+#         })
+
+#     elif self.credit_note_redeem_points == 1:
+#         if not self.get("items"):
+#             frappe.throw("No turnover items found for credit point redemption.")
+
+#         for item in self.items:
+#             # category = item.get("item_category") or ""  # fallback if missing
+#             ccp_doc.append("turnover_items", {
+#                 "item_code": item.item_code,
+#                 # "item_category": category,
+#                 # "net_rate": item.rate,
+#                 # "qty": item.qty,
+#                 # "amount": item.amount,
+#                 # "discount": item.get("discount", 0),
+#                 "credit_points": flt(item.amount)
+#             })
+#         if settings.submit_payment_credit_entries == 1:
+#             ccp_doc.submit()
+#         else:
+#             ccp_doc.save(ignore_permissions=True)
+
+# def redeem_customer_credit_points(self):
+#     settings = frappe.get_single("Customer Credit Points Setting")
+#     ccp_doc = frappe.new_doc("Customer Credit Points")
+#     ccp_doc.credit_points_type = "Redeem Customer Credit Point"
+#     ccp_doc.customer_name = self.customer
+#     ccp_doc.date = self.posting_date
+#     ccp_doc.voucher_type = "Sales Invoice"
+#     ccp_doc.voucher_no = self.name
+#     ccp_doc.paid_amount = self.total or 0
+#     ccp_doc.sales_head = self.sales_head
+#     ccp_doc.sales_representative = self.dispatch_person
+#     ccp_doc.place_of_supply = self.place_of_supply
+#     ccp_doc.territory = self.territory
+
+#     if self.apply_for_customer_credit_point == 1:
+#         if not self.discount_amount:
+#             frappe.throw("Discount amount is missing. Cannot redeem credit points.")
+        
+#         discount_amount = flt(self.discount_amount)
+#         if discount_amount <= 0:
+#             frappe.throw("Discount amount must be greater than zero.")
+
+#         ccp_doc.append("payment_entry_items", {
+#             "sales_invoice": self.name,
+#             "credit_points": -1 * discount_amount
+#         })
+
+#     elif self.credit_note_redeem_points == 1:
+#         if not self.get("items"):
+#             frappe.throw("No turnover items found for credit point redemption.")
+
+#         for item in self.items:
+#             ccp_doc.append("turnover_items", {
+#                 "item_code": item.item_code,
+#                 "credit_points": flt(item.amount)
+#             })
+
+
+#     # Final step: Save or submit only if data added
+#     if ccp_doc.payment_entry_items or ccp_doc.turnover_items:
+#         if settings.submit_payment_credit_entries == 1:
+#             ccp_doc.submit()
+#         else:
+#             ccp_doc.save(ignore_permissions=True)
+
+# def redeem_customer_credit_points(self):
+#     settings = frappe.get_single("Customer Credit Points Setting")
+
+#     # Exit if none of the checkboxes are selected
+#     if not (
+#         self.apply_for_customer_credit_point
+#         or self.apply_for_advance_payment_discount
+#         or self.credit_note_redeem_points
+#     ):
+#         return
+
+#     # Create the main Customer Credit Points document
+#     ccp_doc = frappe.new_doc("Customer Credit Points")
+#     ccp_doc.credit_points_type = "Redeem Customer Credit Point"
+#     ccp_doc.customer_name = self.customer
+#     ccp_doc.date = self.posting_date
+#     ccp_doc.voucher_type = "Sales Invoice"
+#     ccp_doc.voucher_no = self.name
+#     ccp_doc.paid_amount = self.total or 0
+#     ccp_doc.sales_head = self.sales_head
+#     ccp_doc.sales_representative = self.dispatch_person
+#     ccp_doc.place_of_supply = self.place_of_supply
+#     ccp_doc.territory = self.territory
+
+#     # 1️⃣ Add redeem_customer_credit_point_item if applicable
+#     if self.apply_for_customer_credit_point == 1:
+#         if settings.redeem_customer_credit_point_item:
+#             ccp_doc.append("turnover_items", {
+#                 "item_code": settings.redeem_customer_credit_point_item,
+#                 "credit_points": -1 * flt(self.apply_for_customer_credit_point_amount)
+#             })
+
+#     # 2️⃣ Add advance_payment_discount_item if applicable
+#     if self.apply_for_advance_payment_discount == 1:
+#         if settings.advance_payment_discount_item:
+#             ccp_doc.append("turnover_items", {
+#                 "item_code": settings.advance_payment_discount_item,
+#                 "credit_points": -1 * flt(self.apply_for_advance_payment_discount_amount)
+#             })
+
+#     # 3️⃣ Add items from Sales Invoice if credit_note_redeem_points is checked
+#     if self.credit_note_redeem_points == 1:
+#         for item in self.items:
+#             ccp_doc.append("turnover_items", {
+#                 "item_code": item.item_code,
+#                 "credit_points": -1 * flt(self.total)
+#             })
+
+#     # Submit or save the document only if at least one item was added
+#     if ccp_doc.turnover_items:
+#         if settings.submit_redeem_credit_points_entries == 1:
+#             ccp_doc.submit()
+#         else:
+#             ccp_doc.save(ignore_permissions=True)
+
 def redeem_customer_credit_points(self):
     settings = frappe.get_single("Customer Credit Points Setting")
+
+    # Exit if none of the checkboxes are selected
+    if not (
+        self.apply_for_customer_credit_point
+        or self.apply_for_advance_payment_discount
+        or self.credit_note_redeem_points
+    ):
+        return
+
+    # Create the main Customer Credit Points document
     ccp_doc = frappe.new_doc("Customer Credit Points")
     ccp_doc.credit_points_type = "Redeem Customer Credit Point"
     ccp_doc.customer_name = self.customer
@@ -467,39 +629,39 @@ def redeem_customer_credit_points(self):
     ccp_doc.sales_head = self.sales_head
     ccp_doc.sales_representative = self.dispatch_person
     ccp_doc.place_of_supply = self.place_of_supply
+    ccp_doc.territory = self.territory
 
+    # 1️⃣ Add redeem_customer_credit_point_item if applicable
     if self.apply_for_customer_credit_point == 1:
-        if not self.discount_amount:
-            frappe.throw("Discount amount is missing. Cannot redeem credit points.")
-        
-        discount_amount = flt(self.discount_amount)
-        if discount_amount <= 0:
-            frappe.throw("Discount amount must be greater than zero.")
+        if settings.redeem_customer_credit_point_item:
+            ccp_doc.append("turnover_items", {
+                "item_code": settings.redeem_customer_credit_point_item,
+                "credit_points": -1 * flt(self.apply_for_customer_credit_point_amount)
+            })
 
-        ccp_doc.append("payment_entry_items", {
-            "sales_invoice": self.name,
-            "credit_points": -1 * discount_amount
-        })
+    # 2️⃣ Add advance_payment_discount_item if applicable
+    if self.apply_for_advance_payment_discount == 1:
+        if settings.advance_payment_discount_item:
+            ccp_doc.append("turnover_items", {
+                "item_code": settings.advance_payment_discount_item,
+                "credit_points": -1 * flt(self.apply_for_advance_payment_discount_amount)
+            })
 
-    elif self.credit_note_redeem_points == 1:
-        if not self.get("items"):
-            frappe.throw("No turnover items found for credit point redemption.")
-
+    # 3️⃣ Add items from Sales Invoice if credit_note_redeem_points is checked
+    if self.credit_note_redeem_points == 1:
         for item in self.items:
-            # category = item.get("item_category") or ""  # fallback if missing
             ccp_doc.append("turnover_items", {
                 "item_code": item.item_code,
-                # "item_category": category,
-                # "net_rate": item.rate,
-                # "qty": item.qty,
-                # "amount": item.amount,
-                # "discount": item.get("discount", 0),
-                "credit_points": flt(item.amount)
+                "credit_points": -1 * flt(self.total)
             })
-        if settings.submit_payment_credit_entries == 1:
+
+    # Submit or save the document only if at least one item was added
+    if ccp_doc.turnover_items:
+        if settings.submit_redeem_credit_points_entries == 1:
             ccp_doc.submit()
         else:
             ccp_doc.save(ignore_permissions=True)
+
 
 def before_update_after_submit(self, method):
     """On Update after Submit Custom Function for Sales Invoice"""
@@ -883,6 +1045,7 @@ def validate(self, method):
     calculate_area(self)
     calculate_sqm_area(self)
     contract_status_validate(self)
+    # redeem_customer_credit_points(self)
     # customer_credit_points_fetch(self)
     # check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)
 

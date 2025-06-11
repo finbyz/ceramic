@@ -4,6 +4,8 @@
 import frappe
 from frappe import _, scrub
 from frappe.utils import cint, flt,add_months,today
+from frappe.query_builder import DocType
+from frappe.query_builder.functions import Sum
 
 from erpnext.accounts.party import get_partywise_advanced_payment_amount
 from erpnext.accounts.report.accounts_receivable.accounts_receivable import ReceivablePayableReport
@@ -31,6 +33,24 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 		self.get_data(args)
 		return self.columns, self.data
 
+	def get_ccp_balance_map(self, party_list,report_date):
+		CCP = DocType("Customer Credit Points")
+
+		query = (
+			frappe.qb.from_(CCP)
+			.select(
+				CCP.customer,
+				Sum(CCP.total_credit_points).as_("total_credit_points"),
+			)
+			.where((CCP.docstatus != 2) & (CCP.customer.isin(party_list)) & (CCP.posting_date <= report_date))
+			.groupby(CCP.customer)
+		)
+
+		result = query.run(as_dict=True)
+
+		# Return a dictionary: {customer: total_credit_points}
+		return {row["customer"]: row["total_credit_points"] for row in result}
+
 	def get_data(self, args):
 		self.data = []
 		self.receivables = ReceivablePayableReport(self.filters).run(args)[1]
@@ -56,6 +76,9 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 		if self.filters.show_gl_balance:
 			gl_balance_map = get_gl_balance(self.filters.report_date, self.filters.company)
 		party_list = list(self.party_total.keys())
+		
+		report_date = self.filters.get("report_date")
+		ccp_balance_map = self.get_ccp_balance_map(party_list,report_date)
 
 		sales_data = frappe.db.get_values("Customer", party_list, ["name", "sales_head", "sales_representative", "primary_customer", "name as customer"], as_dict=True)
 		primary_customer_list = [entry["primary_customer"] for entry in sales_data ]
@@ -70,6 +93,7 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 			row = frappe._dict()
 
 			row.party = party
+			row.customer_name = frappe.get_cached_value("Customer", party, "customer_name")
 			if self.party_naming_by == "Naming Series":
 				if self.account_type == "Payable":
 					doctype = "Supplier"
@@ -94,7 +118,8 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 
 			if self.filters.show_future_payments:
 				row.remaining_balance = flt(row.outstanding) - flt(row.future_amount)
-	
+			row.ccp_balance = ccp_balance_map.get(row.party, 0.0)
+			row.expected_outstanding = flt(row.outstanding) - flt(row.ccp_balance)
 			sales_entry = sales_dict.get(row.party)
 			if sales_entry:
 				row.sales_head = sales_entry.get("sales_head")
@@ -188,11 +213,26 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 			options="party_type",
 			width=180,
 		)
+		
+		self.add_column(
+			_("Party Name"),
+			fieldname="customer_name",
+			fieldtype="Link",
+			options="Customer",
+		)
+		
 		self.add_column(
 			label=_("Primary Customer"),
 			fieldname="primary_customer",
 			fieldtype="Dynamic Link",
 			options="party_type",
+			width=180,
+		)
+		self.add_column(
+			label="Primary Customer Name",
+			fieldname="customer_name",
+			fieldtype="Link",
+			options="Customer",
 			width=180,
 		)
 		self.add_column(label=_("Primary Sales Head"), fieldname="primary_sales_head", fieldtype="Link",options='Sales Person')
@@ -204,6 +244,8 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 				fieldtype="Data",
 			)
 		self.add_column(_("Outstanding Amount"), fieldname="outstanding")
+		self.add_column(_("Credit Point Balance"), fieldname="ccp_balance")
+		self.add_column(_("Expected Outstanding Amount"), fieldname="expected_outstanding")
 		self.setup_ageing_columns()
 		
 

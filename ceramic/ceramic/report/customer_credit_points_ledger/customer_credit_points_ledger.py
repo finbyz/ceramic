@@ -1,191 +1,315 @@
+
 # import frappe
-# from frappe.utils import getdate, today, add_days
+# from frappe.utils import flt
 
 # def execute(filters=None):
-#     if not filters:
-#         filters = {}
-
-#     from_date = filters.get("from_date") or add_days(today(), -7)
-#     to_date = filters.get("to_date") or today()
-#     customer_name = filters.get("customer_name")
-#     credit_points_type = filters.get("credit_points_type")
-
 #     columns = get_columns()
-#     data = []
-
-#     # Build SQL conditions
-#     conditions = "ccp.date BETWEEN %(from_date)s AND %(to_date)s"
-#     if customer_name:
-#         conditions += " AND ccp.customer_name = %(customer_name)s"
-#     if credit_points_type:
-#         conditions += " AND ccp.credit_points_type = %(credit_points_type)s"
-
-#     # Fetch parent documents
-#     parent_docs = frappe.db.sql("""
-#         SELECT 
-#             name, date, customer_name, credit_points_type,
-#             COALESCE(total_credit_points, 0) AS total_credit_points
-#         FROM `tabCustomer Credit Points` ccp
-#         WHERE {conditions}
-#         ORDER BY ccp.date ASC
-#     """.format(conditions=conditions), {
-#         "from_date": from_date,
-#         "to_date": to_date,
-#         "customer_name": customer_name,
-#         "credit_points_type": credit_points_type
-#     }, as_dict=True)
-
-#     # Track totals
-#     total_credit = 0
-#     # total_redeemed = 0
-#     # total_net = 0
-
-#     for doc in parent_docs:
-#         data.append([
-#             doc.name,
-#             doc.date,
-#             doc.customer_name,
-#             doc.credit_points_type,
-#             doc.total_credit_points,
-#             # doc.redeemed_cn_amount,
-#             # doc.net_credit_points
-#         ])
-
-#         total_credit += doc.total_credit_points
-#         # total_redeemed += doc.redeemed_cn_amount
-#         # total_net += doc.net_credit_points
-
-#     # Add totals row
-#     data.append([
-#         "", "", "", "<b>Total</b>",
-#         total_credit,
-#         # total_redeemed,
-#         # total_net
-#     ])
-
+#     data = get_data(filters)
 #     return columns, data
 
 # def get_columns():
 #     return [
-#         {"label": "Document", "fieldname": "document", "fieldtype": "Link", "options": "Customer Credit Points", "width": 140},
-#         {"label": "Date", "fieldname": "date", "fieldtype": "Date", "width": 100},
+#         {"label": "Posting Date", "fieldname": "posting_date", "fieldtype": "Date", "width": 100},
+#         {"label": "Voucher No", "fieldname": "voucher_no", "fieldtype": "Dynamic Link", "options": "voucher_type", "width": 150},
+#         {"label": "Voucher Type", "fieldname": "voucher_type", "fieldtype": "Data", "width": 120},
+#         {"label": "Credit Type", "fieldname": "credit_points_type", "fieldtype": "Data", "width": 150},
 #         {"label": "Customer", "fieldname": "customer_name", "fieldtype": "Link", "options": "Customer", "width": 180},
-#         {"label": "Entry Type", "fieldname": "credit_points_type", "fieldtype": "Data", "width": 160},
-#         {"label": "Total Credit Points", "fieldname": "total_credit_points", "fieldtype": "Float", "width": 150},
-#         # {"label": "Redeemed CN Amount", "fieldname": "redeemed_cn_amount", "fieldtype": "Currency", "width": 160},
-#         # {"label": "Net Credit Points", "fieldname": "net_credit_points", "fieldtype": "Float", "width": 150},
+#         {"label": "In", "fieldname": "credit_in", "fieldtype": "Float", "width": 80},
+#         {"label": "Out", "fieldname": "credit_out", "fieldtype": "Float", "width": 80},
+#         {"label": "Running Balance", "fieldname": "running_balance", "fieldtype": "Float", "width": 120},
+#         {"label": "Status", "fieldname": "status", "fieldtype": "Data", "width": 100},
+#         {"label": "Sales Head", "fieldname": "sales_head", "fieldtype": "Link", "options": "Sales Person", "width": 150},
+#         {"label": "Territory", "fieldname": "territory", "fieldtype": "Data", "width": 120},
 #     ]
 
+# def get_data(filters):
+#     customer_filter = f" AND ccp.customer_name = '{filters['customer_name']}'" if filters.get("customer_name") else ""
+#     company_filter = f" AND ccp.company = '{filters['company']}'" if filters.get("company") else ""
+#     from_date = filters.get("from_date")
+#     to_date = filters.get("to_date")
+
+#     result = []
+#     running_balances = {}
+
+#     # --------- Opening Balance ----------
+#     opening_entries = frappe.db.sql(f"""
+#         SELECT ccp.customer_name, ccp.credit_points_type, ccp.total_credit_points
+#         FROM `tabCustomer Credit Points` ccp
+#         WHERE ccp.posting_date < %s AND ccp.docstatus < 2 {customer_filter}
+#     """, (from_date,), as_dict=True)
+
+#     opening_balance_map = {}
+
+#     for d in opening_entries:
+#         customer = d.customer_name
+#         credit_in = 0
+#         credit_out = 0
+#         if d.credit_points_type == "Redeem Customer Credit Point":
+#             credit_out = abs(flt(d.total_credit_points))
+#         else:
+#             credit_in = flt(d.total_credit_points)
+
+#         opening_balance_map.setdefault(customer, 0)
+#         opening_balance_map[customer] += (credit_in - credit_out)
+
+#     for customer, opening_balance in opening_balance_map.items():
+#         running_balances[customer] = opening_balance
+#         result.append({
+#             "posting_date": "",
+#             "voucher_no": "",
+#             "voucher_type": "",
+#             "credit_points_type": "",
+#             "customer_name": customer,
+#             "credit_in": 0,
+#             "credit_out": 0,
+#             "running_balance": opening_balance,
+#             "status": "Opening Balance",
+#             "sales_head": "",
+#             "territory": ""
+#         })
+
+#     # --------- Main Entries ----------
+#     main_entries = frappe.db.sql(f"""
+#         SELECT 
+#             ccp.posting_date, ccp.voucher_no, ccp.voucher_type, ccp.credit_points_type,
+#             ccp.customer_name, ccp.total_credit_points, ccp.docstatus,
+#             ccp.sales_head, ccp.territory, pecp.sales_invoice, pecp.posting_date as sales_invoice_date,
+#             pecp.payment_allocation, pecp.age, pecp.discount as payment_entry_discount,
+#             pecp.credit_points as payment_entry_credit_points,
+#             tccp.item_code as turnover_item_code, tccp.item_category as turnover_item_category,
+#             tccp.qty as turnover_quantity, tccp.net_rate as turnover_net_rate,
+#             tccp.amount as turnover_amount, tccp.discount as turnover_discount,
+#             tccp.credit_points as turnover_credit_points,
+#             tbci.delivery_note as tiles_breakage_delivery_note, tbci.company as tiles_breakage_company,
+#             tbci.item_code as tiles_breakage_item_code, tbci.batch_number as tiles_breakage_batch_number,
+#             tbci.total_purchased_qty as tiles_breakage_total_purchased_qty,
+#             tbci.total_broken_boxes as tiles_breakage_total_broken_boxes,
+#             tbci.excess_broken_boxe as tiles_breakage_excess_broken_boxe,
+#             tbci.rate as tiles_breakage_rate, tbci.credit_point as tiles_breakage_credit_point
+#         FROM `tabCustomer Credit Points` ccp
+#         LEFT JOIN `tabPayment Entry Item Customer Credit Points` pecp ON ccp.name = pecp.parent
+#         LEFT JOIN `tabTurnover Customer Credit Points` tccp ON ccp.name = tccp.parent
+#         LEFT JOIN `tabTiles Breakage Claims Items` tbci ON ccp.name = tbci.parent
+#         WHERE ccp.posting_date BETWEEN %s AND %s AND ccp.docstatus < 2 {customer_filter} {company_filter}
+        
+#         """, (from_date, to_date), as_dict=True)
+# # ORDER BY ccp.customer_name, ccp.posting_date, ccp.creation
+#     for d in main_entries:
+#         customer = d.customer_name
+#         credit_in = 0
+#         credit_out = 0
+
+#         if d.credit_points_type == "Redeem Customer Credit Point":
+#             credit_out = abs(flt(d.total_credit_points))
+#         else:
+#             credit_in = flt(d.total_credit_points)
+
+#         running_balances.setdefault(customer, 0)
+#         running_balances[customer] += (credit_in - credit_out)
+
+#         status = "Draft" if d.docstatus == 0 else "Submitted" if d.docstatus == 1 else "Cancelled"
+
+#         row = {
+#             "posting_date": d.posting_date,
+#             "voucher_no": d.voucher_no,
+#             "voucher_type": d.voucher_type,
+#             "credit_points_type": d.credit_points_type,
+#             "customer_name": customer,
+#             "credit_in": credit_in,
+#             "credit_out": credit_out,
+#             "running_balance": running_balances[customer],
+#             "status": status,
+#             "sales_head": d.sales_head,
+#             "territory": d.territory
+#         }
+
+#         # Include all child fields 
+#         row.update({
+#             "sales_invoice": d.sales_invoice,
+#             "sales_invoice_date": d.sales_invoice_date,
+#             "payment_allocation": d.payment_allocation,
+#             "age": d.age,
+#             "payment_entry_discount": d.payment_entry_discount,
+#             "payment_entry_credit_points": d.payment_entry_credit_points,
+#             "turnover_item_code": d.turnover_item_code,
+#             "turnover_item_category": d.turnover_item_category,
+#             "turnover_quantity": d.turnover_quantity,
+#             "turnover_net_rate": d.turnover_net_rate,
+#             "turnover_amount": d.turnover_amount,
+#             "turnover_discount": d.turnover_discount,
+#             "turnover_credit_points": d.turnover_credit_points,
+#             "tiles_breakage_delivery_note": d.tiles_breakage_delivery_note,
+#             "tiles_breakage_company": d.tiles_breakage_company,
+#             "tiles_breakage_item_code": d.tiles_breakage_item_code,
+#             "tiles_breakage_batch_number": d.tiles_breakage_batch_number,
+#             "tiles_breakage_total_purchased_qty": d.tiles_breakage_total_purchased_qty,
+#             "tiles_breakage_total_broken_boxes": d.tiles_breakage_total_broken_boxes,
+#             "tiles_breakage_excess_broken_boxe": d.tiles_breakage_excess_broken_boxe,
+#             "tiles_breakage_rate": d.tiles_breakage_rate,
+#             "tiles_breakage_credit_point": d.tiles_breakage_credit_point
+#         })
+
+#         result.append(row)
+
+#     # --------- Closing Balance ----------
+#     for customer, balance in running_balances.items():
+#         result.append({
+#             "posting_date": "",
+#             "voucher_no": "",
+#             "voucher_type": "",
+#             "credit_points_type": "",
+#             "customer_name": customer,
+#             "credit_in": 0,
+#             "credit_out": 0,
+#             "running_balance": balance,
+#             "status": "Closing Balance",
+#             "sales_head": "",
+#             "territory": ""
+#         })
+#     # frappe.msgprint(str(result))
+#     return result
 
 import frappe
+from frappe.utils import flt, getdate
+from datetime import date
 
 def execute(filters=None):
     columns = get_columns()
-    data = get_data(filters or {})
-    totals = get_totals(data)
-    if totals:
-        data.append(totals)
+    data = get_data(filters)
     return columns, data
 
 def get_columns():
     return [
-        {"fieldname": "posting_date", "label": "Posting Date", "fieldtype": "Date", "width": 100},
-        {"fieldname": "customer_name", "label": "Customer", "fieldtype": "Link", "options": "Customer", "width": 200},
-        {"fieldname": "voucher_type", "label": "Voucher Type", "fieldtype": "Data", "width": 150},
-        {"fieldname": "voucher_no", "label": "Voucher No", "fieldtype": "Dynamic Link", "options": "voucher_type", "width": 180},
-        {"fieldname": "sales_invoice", "label": "Sales Invoice / Ref", "fieldtype": "Link", "options": "Sales Invoice", "width": 180},
-        {"fieldname": "paid_amount", "label": "Paid Amount", "fieldtype": "Currency", "width": 120},
-        {"fieldname": "discount", "label": "Discount %", "fieldtype": "Float", "width": 100},
-        {"fieldname": "credit_points", "label": "Credit Points", "fieldtype": "Float", "width": 130},
-        # {"fieldname": "total_credit_points", "label": "Total Credit Points", "fieldtype": "Float", "width": 150},
+        # {"label": "", "fieldname": "name", "fieldtype": "Data", "width": 200},
+        {"label": "Custome Credit Point ID", "fieldname": "name", "fieldtype": "Link", "options": "Customer Credit Points", "width": 100},
+        {"label": "Posting Date", "fieldname": "posting_date", "fieldtype": "Date", "width": 100},
+        {"label": "Voucher Posting Date", "fieldname": "date", "fieldtype": "Date", "width": 120},
+        {"label": "Voucher No", "fieldname": "voucher_no", "fieldtype": "Dynamic Link", "options": "voucher_type", "width": 150},
+        {"label": "Voucher Type", "fieldname": "voucher_type", "fieldtype": "Data", "width": 120},
+        {"label": "Credit Type", "fieldname": "credit_points_type", "fieldtype": "Data", "width": 150},
+        {"label": "Customer", "fieldname": "customer_name", "fieldtype": "Link", "options": "Customer", "width": 180},
+        {"label": "In", "fieldname": "credit_in", "fieldtype": "Float", "width": 80},
+        {"label": "Out", "fieldname": "credit_out", "fieldtype": "Float", "width": 80},
+        {"label": "Running Balance", "fieldname": "running_balance", "fieldtype": "Float", "width": 120},
+        {"label": "Status", "fieldname": "status", "fieldtype": "Data", "width": 100},
+        {"label": "Sales Head", "fieldname": "sales_head", "fieldtype": "Link", "options": "Sales Person", "width": 150},
+        {"label": "Territory", "fieldname": "territory", "fieldtype": "Data", "width": 120},
     ]
-
 def get_data(filters):
-    conditions = {}
+    customer_filter = f" AND ccp.customer_name = '{filters['customer_name']}'" if filters.get("customer_name") else ""
+    company_filter = f" AND ccp.company = '{filters['company']}'" if filters.get("company") else ""
+    from_date = getdate(filters.get("from_date"))
+    to_date = getdate(filters.get("to_date"))
 
-    if filters.get("from_date") and filters.get("to_date"):
-        conditions["posting_date"] = ["between", [filters["from_date"], filters["to_date"]]]
-    elif filters.get("from_date"):
-        conditions["posting_date"] = [">=", filters["from_date"]]
-    elif filters.get("to_date"):
-        conditions["posting_date"] = ["<=", filters["to_date"]]
+    running_balances = {}
 
-    if filters.get("customer_name"):
-        conditions["customer_name"] = filters["customer_name"]
+    opening_rows = []
+    main_rows = []
+    closing_rows = []
 
-    if filters.get("credit_points_type"):
-        conditions["credit_points_type"] = filters["credit_points_type"]
+    # --------- Opening Balance ----------
+    opening_entries = frappe.db.sql(f"""
+        SELECT ccp.customer_name, ccp.credit_points_type, ccp.total_credit_points, ccp.posting_date
+        FROM `tabCustomer Credit Points` ccp
+        WHERE ccp.docstatus < 2 {customer_filter} {company_filter}
+    """, as_dict=True)
 
-    credit_docs = frappe.get_all(
-        "Customer Credit Points", 
-        filters=conditions,
-        fields=["name", "posting_date", "customer_name", "credit_points_type", "voucher_type", "voucher_no", "paid_amount", "total_credit_points"]
-    )
+    opening_balance_map = {}
 
-    data = []
+    for d in opening_entries:
+        if getdate(d.posting_date) < from_date:
+            customer = d.customer_name
+            credit_in = 0
+            credit_out = 0
+            if d.credit_points_type == "Redeem Customer Credit Point":
+                credit_out = abs(flt(d.total_credit_points))
+            else:
+                credit_in = flt(d.total_credit_points)
 
-    for doc in credit_docs:
-        child_entries = []
+            opening_balance_map.setdefault(customer, 0)
+            opening_balance_map[customer] += (credit_in - credit_out)
 
-        if doc.credit_points_type == "Payment Terms Discount":
-            child_entries = frappe.get_all(
-                "Payment Entry Item Customer Credit Points", 
-                filters={"parent": doc.name}, 
-                fields=["sales_invoice", "discount", "credit_points"]
-            )
-        elif doc.credit_points_type == "Turnover Discount":
-            child_entries = frappe.get_all(
-                "Turnover Customer Credit Points", 
-                filters={"parent": doc.name}, 
-                fields=["item_code as sales_invoice", "discount", "credit_points"]
-            )
-        elif doc.credit_points_type == "Tiles Breakage Claims":
-            child_entries = frappe.get_all(
-                "Tiles Breakage Claims Items", 
-                filters={"parent": doc.name}, 
-                fields=["delivery_note as sales_invoice", "credit_point as credit_points"]
-            )
+    for customer, opening_balance in opening_balance_map.items():
+        running_balances[customer] = opening_balance
+        opening_rows.append({
+            "name": "",
+            "posting_date": "",
+            "date": "",
+            "voucher_no": "",
+            "voucher_type": "",
+            "credit_points_type": "",
+            "customer_name": customer,
+            "credit_in": 0,
+            "credit_out": 0,
+            "running_balance": opening_balance,
+            "status": "Opening Balance",
+            "sales_head": "",
+            "territory": ""
+        })
+
+    # --------- Main Entries ----------
+    order_by = "ccp.posting_date, ccp.date" if filters.get("sorting_with_voucher_posting_date") else "ccp.date"
+    
+    main_entries = frappe.db.sql(f"""
+        SELECT 
+            ccp.posting_date, ccp.voucher_no, ccp.voucher_type, ccp.credit_points_type,
+            ccp.customer_name, ccp.total_credit_points, ccp.docstatus, ccp.date, ccp.name,
+            ccp.sales_head, ccp.territory
+        FROM `tabCustomer Credit Points` ccp
+        WHERE ccp.posting_date BETWEEN %s AND %s AND ccp.docstatus < 2 {customer_filter} {company_filter}
+        ORDER BY {order_by}
+    """, (from_date, to_date), as_dict=True)
+
+    for d in main_entries:
+        customer = d.customer_name
+        credit_in = 0
+        credit_out = 0
+
+        if d.credit_points_type == "Redeem Customer Credit Point":
+            credit_out = abs(flt(d.total_credit_points))
         else:
-            # Redeem or unknown
-            child_entries = [{
-                "sales_invoice": None,
-                "discount": 0,
-                "credit_points": doc.total_credit_points or 0
-            }]
+            credit_in = flt(d.total_credit_points)
 
-        for child in child_entries:
-            data.append({
-                "posting_date": doc.posting_date,
-                "customer_name": doc.customer_name,
-                "credit_points_type": doc.credit_points_type,
-                "voucher_type": doc.voucher_type,
-                "voucher_no": doc.voucher_no,
-                "sales_invoice": child.get("sales_invoice"),
-                "paid_amount": doc.paid_amount,
-                "discount": child.get("discount", 0),
-                "credit_points": child.get("credit_points", 0),
-                "total_credit_points": doc.total_credit_points
-            })
+        running_balances.setdefault(customer, 0)
+        running_balances[customer] += (credit_in - credit_out)
 
-    return data
+        status = "Draft" if d.docstatus == 0 else "Submitted" if d.docstatus == 1 else "Cancelled"
 
-def get_totals(data):
-    if not data:
-        return None
+        main_rows.append({
+            "name": d.name,
+            "posting_date": d.posting_date,
+            "date": d.date,
+            "voucher_no": d.voucher_no,
+            "voucher_type": d.voucher_type,
+            "credit_points_type": d.credit_points_type,
+            "customer_name": customer,
+            "credit_in": credit_in,
+            "credit_out": credit_out,
+            "running_balance": running_balances[customer],
+            "status": status,
+            "sales_head": d.sales_head,
+            "territory": d.territory,
+        })
 
-    total_paid = sum(row.get("paid_amount", 0) or 0 for row in data)
-    total_cp = sum(row.get("credit_points", 0) or 0 for row in data)
-    # total_total_cp = sum(row.get("total_credit_points", 0) or 0 for row in data)
+    # --------- Closing Balance ----------
+    for customer, balance in running_balances.items():
+        closing_rows.append({
+            "name": "",
+            "posting_date": "",
+            "date": "",
+            "voucher_no": "",
+            "voucher_type": "",
+            "credit_points_type": "",
+            "customer_name": customer,
+            "credit_in": 0,
+            "credit_out": 0,
+            "running_balance": balance,
+            "status": "Closing Balance",
+            "sales_head": "",
+            "territory": ""
+        })
 
-    return {
-        "posting_date": "",
-        "customer_name": "Grand Total",
-        "credit_points_type": "",
-        "voucher_type": "",
-        "voucher_no": "",
-        "sales_invoice": "",
-        "paid_amount": total_paid,
-        "discount": "",
-        "credit_points": total_cp,
-        # "total_credit_points": total_total_cp
-    }
+    # Combine all rows: Opening → Main → Closing
+    result = opening_rows + main_rows + closing_rows
+
+    return result

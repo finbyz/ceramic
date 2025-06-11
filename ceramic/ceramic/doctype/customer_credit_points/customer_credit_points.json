@@ -1,7 +1,7 @@
 {
  "actions": [],
  "allow_rename": 1,
- "autoname": "format:CCP-{voucher_no}-{YY}{MM}-{####}",
+ "autoname": "format:CCP-{voucher_no}-{####}",
  "creation": "2025-04-01 11:09:49.381001",
  "default_view": "List",
  "doctype": "DocType",
@@ -10,8 +10,10 @@
  "field_order": [
   "credit_points_type",
   "customer_name",
+  "customer",
   "posting_date",
   "date",
+  "company",
   "column_break_etc45",
   "voucher_type",
   "voucher_no",
@@ -29,8 +31,8 @@
   "material_received_date",
   "remarks",
   "column_break_j2f12",
-  "breakage_cause",
   "quality_issue_type",
+  "breakage_cause",
   "section_break_vwsfl",
   "tiles_breakage_claims_items",
   "total_credit_points",
@@ -43,7 +45,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Credit Points Type",
-   "options": "Payment Terms Discount\nTurnover Discount\nTiles Quality Issue\nRedeem Customer Credit Point\nSales Commission"
+   "options": "Payment Terms Discount\nTurnover Discount\nTiles Quality Issue\nRedeem Customer Credit Point\nSales Commission\nOther Discount"
   },
   {
    "fieldname": "amended_from",
@@ -59,7 +61,7 @@
    "fieldname": "customer_name",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "Customer Name",
+   "label": "Customer",
    "options": "Customer"
   },
   {
@@ -143,10 +145,8 @@
    "options": "Tiles Breakage Claims Items"
   },
   {
-   "depends_on": "eval: doc.credit_points_type == \"Tiles Quality Issue\"",
    "fieldname": "tiles_breakage_claims_section",
-   "fieldtype": "Section Break",
-   "label": "Tiles Breakage Claims"
+   "fieldtype": "Section Break"
   },
   {
    "fieldname": "sales_head",
@@ -170,8 +170,14 @@
    "fieldname": "posting_date",
    "fieldtype": "Date",
    "label": "Posting Date",
-   "options": "Today",
-   "read_only": 1
+   "options": "Today"
+  },
+  {
+   "depends_on": "eval: doc.credit_points_type == \"Tiles Quality Issue\"",
+   "fieldname": "quality_issue_type",
+   "fieldtype": "Select",
+   "label": "Quality Issue Type",
+   "options": "\nBreakage\nWrong Design Supplied\nBox Qty Shortage\nBending Issue\nShade Variation in Single Batch\nMajor Tone Variation in Different Batches\nSurface Issue\nSize Variation\nGeometric Printing Variation\nWater Stain on Surface"
   },
   {
    "depends_on": "eval: doc.credit_points_type == \"Tiles Quality Issue\"",
@@ -190,22 +196,28 @@
    "fieldtype": "Column Break"
   },
   {
-   "depends_on": "eval: doc.credit_points_type == \"Tiles Quality Issue\"",
-   "fieldname": "quality_issue_type",
-   "fieldtype": "Select",
-   "label": "Quality Issue Type",
-   "options": "\nBreakage\nWrong Design Supplied\nBox Qty Shortage\nBending Issue\nShade Variation in Single Batch\nMajor Tone Variation in Different Batches\nSurface Issue\nSize Variation\nGeometric Printing Variation\nWater Stain on Surface"
-  },
-  {
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Remarks"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
+   "fetch_from": "customer_name.customer_name",
+   "fieldname": "customer",
+   "fieldtype": "Data",
+   "label": "Customer Name",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-05-24 12:51:05.347853",
+ "modified": "2025-06-09 18:19:11.077830",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Credit Points",

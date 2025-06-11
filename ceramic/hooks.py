@@ -492,7 +492,10 @@ doc_events = {
 	},
 	"Unreconcile Payments":{
 		"on_submit":"ceramic.ceramic.doc_events.unreconcile_payment.on_submit"
-	}
+	},
+    # "WhatsApp Message": {
+    #     "after_save": "ceramic.ceramic.doc_events.whatsapp_message.after_save"
+    # }
 }
 
 

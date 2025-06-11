@@ -217,7 +217,7 @@ def meeting_create():
             # else: no matching employee, so do not add any rows
 
         meeting.insert()
-        # meeting.submit()
+        meeting.submit()
         frappe.db.commit()
         return {"status": "success", "meeting_id": meeting.name}
     

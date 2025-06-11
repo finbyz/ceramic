@@ -1016,9 +1016,31 @@ class ReceivablePayableReport(object):
 			options="party_type",
 			width=180,
 		)
+		if self.filters.party_type == "Customer":
+			self.add_column(
+				_("Party Name"),
+				fieldname="customer_name",
+				fieldtype="Link",
+				options="Customer",
+			)
+		elif self.filters.party_type == "Supplier":
+			self.add_column(
+				_("Party Name"),
+				fieldname="supplier_name",
+				fieldtype="Link",
+				options="Supplier",
+			)
+		
 		self.add_column(
 			label="Primary Customer",
 			fieldname="primary_customer",
+			fieldtype="Link",
+			options="Customer",
+			width=180,
+		)
+		self.add_column(
+			label="Primary Customer Name",
+			fieldname="customer_name",
 			fieldtype="Link",
 			options="Customer",
 			width=180,
@@ -1078,20 +1100,7 @@ class ReceivablePayableReport(object):
 		# 		fieldtype="Link",
 		# 		options="Contact",
 		# 	)
-		# if self.filters.party_type == "Customer":
-		# 	self.add_column(
-		# 		_("Customer Name"),
-		# 		fieldname="customer_name",
-		# 		fieldtype="Link",
-		# 		options="Customer",
-		# 	)
-		# elif self.filters.party_type == "Supplier":
-		# 	self.add_column(
-		# 		_("Supplier Name"),
-		# 		fieldname="supplier_name",
-		# 		fieldtype="Link",
-		# 		options="Supplier",
-		# 	)
+	
 
 		# self.add_column(label=_("Cost Center"), fieldname="cost_center", fieldtype="Data")
 		

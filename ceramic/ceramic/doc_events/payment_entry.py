@@ -921,6 +921,7 @@ def customer_credit_points(doc, method):
             cc_doc.credit_points_type = "Payment Terms Discount"
             cc_doc.customer_name = doc.party
             cc_doc.date = getdate(doc.posting_date)
+            cc_doc.posting_date = getdate(doc.posting_date)
             cc_doc.voucher_type = doc.doctype
             cc_doc.voucher_no = doc.name
             cc_doc.paid_amount = doc.paid_amount
@@ -929,6 +930,7 @@ def customer_credit_points(doc, method):
             cc_doc.sales_head = first_invoice.sales_head
             cc_doc.sales_representative = first_invoice.dispatch_person
             cc_doc.place_of_supply = first_invoice.place_of_supply
+            cc_doc.territory = first_invoice.territory
 
             for item in payment_items:
                 cc_doc.append("payment_entry_items", item)
@@ -1026,6 +1028,7 @@ def reconcile_customer_credit_points(doc):
             cc_doc.credit_points_type = "Payment Terms Discount"
             cc_doc.customer_name = doc.party
             cc_doc.date = getdate(doc.posting_date)
+            cc_doc.posting_date = getdate(doc.posting_date)
             cc_doc.voucher_type = doc.doctype
             cc_doc.voucher_no = doc.name
             cc_doc.paid_amount = doc.paid_amount
@@ -1034,6 +1037,7 @@ def reconcile_customer_credit_points(doc):
             cc_doc.sales_head = first_invoice.sales_head
             cc_doc.sales_representative = first_invoice.dispatch_person
             cc_doc.place_of_supply = first_invoice.place_of_supply
+            cc_doc.territory = first_invoice.territory
 
             for entry in expected_entries:
                 cc_doc.append("payment_entry_items", entry)
@@ -1133,6 +1137,7 @@ def unreconcile_customer_credit_points(doc):
             cc_doc.credit_points_type = "Payment Terms Discount"
             cc_doc.customer_name = doc.party
             cc_doc.date = getdate(doc.posting_date)
+            cc_doc.posting_date = getdate(doc.posting_date)
             cc_doc.voucher_type = doc.doctype
             cc_doc.voucher_no = doc.name
             cc_doc.paid_amount = doc.paid_amount
@@ -1141,6 +1146,7 @@ def unreconcile_customer_credit_points(doc):
             cc_doc.sales_head = first_invoice.sales_head
             cc_doc.sales_representative = first_invoice.dispatch_person
             cc_doc.place_of_supply = first_invoice.place_of_supply
+            cc_doc.territory = first_invoice.territory
 
             for entry in valid_entries:
                 cc_doc.append("payment_entry_items", entry)

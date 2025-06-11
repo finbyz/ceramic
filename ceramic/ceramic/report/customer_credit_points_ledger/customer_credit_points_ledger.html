@@ -1,0 +1,72 @@
+<h3 style="text-align: center;">Customer Credit Points Report</h3>
+<table class="table table-bordered">
+  <thead>
+    <tr>
+      <th>Posting Date</th>
+      <th>Voucher No</th>
+      <th>Voucher Type</th>
+      <th>Credit Type</th>
+      <th>Customer</th>
+      <th>In</th>
+      <th>Out</th>
+      <th>Running Balance</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in data %}
+    <tr>
+      <td>{{ row.posting_date }}</td>
+      <td>{{ row.voucher_no }}</td>
+      <td>{{ row.voucher_type }}</td>
+      <td>{{ row.credit_points_type }}</td>
+      <td>{{ row.customer_name }}<br>
+        {% if row.credit_points_type == "Payment Terms Discount" %}
+            <b>Sales Invoice:</b> {{ row.sales_invoice }}<br>
+            <b>Date:</b> {{ row.sales_invoice_date }}<br>
+            <b>Payment Allocation:</b> {{ row.payment_allocation }}<br>
+            <b>Days:</b> {{ row.age }}<br>
+            <b>Discount:</b> {{ row.payment_entry_discount }} <br>
+            <b>Credit POints:</b> {{row.payment_entry_credit_points}}
+        {% endif %}
+        {% if row.credit_points_type == "Redeem Customer Credit Point" %}
+            <b>Sales Invoice:</b> {{ row.sales_invoice }}<br>
+           <b> Date:</b> {{ row.sales_invoice_date }}<br>
+            <b>Payment Allocation:</b> {{ row.payment_allocation }}<br>
+           <b> Days:</b> {{ row.age }}<br>
+            <b>Discount:</b> {{ row.payment_entry_discount }} <br>
+            <b>Credit POints:</b> {{row.payment_entry_credit_points}}
+        {% endif %}
+        {% if row.credit_points_type == "Turnover Discount" %}
+            <b>Item Code:</b> {{ row.turnover_item_code }}<br>
+            <b>Item Category:</b> {{ row.turnover_item_category }}<br>
+            <b>Qty: </b>{{ row.turnover_quantity }}<br>
+            <b>Net Rate: </b>{{ row.turnover_net_rate }}<br>
+            <b>Net Amount:</b> {{row.turnover_amount}} <br>
+            <b>Discount: </b>{{ row.turnover_discount }} <br>
+            <b>Credit POints:</b> {{row.turnover_credit_points}}
+        {% endif %}
+        
+        {% if row.credit_points_type == "Tiles Quality Issue" %}
+           <b> Delivery Note:</b> {{row.tiles_breakage_delivery_note}}<br>
+            <b>Company:</b> {{row.tiles_breakage_company}} <br>
+            <b>Item Code:</b> {{ row.tiles_breakage_item_code }}<br>
+            
+            <b>Batch Number: </b>{{row.tiles_breakage_batch_number}} <br>
+            <b>Total Purchased Qty:</b> {{row.tiles_breakage_total_purchased_qty}} <br>
+            <b>Total Box with Issue: </b>{{row.tiles_breakage_total_broken_boxes}} <br>
+            <b>Accepted Box with Issue:</b> {{row.tiles_breakage_excess_broken_boxe}} <br>
+            <b>Discount on Rate:</b> {{row.tiles_breakage_rate}} <br>
+            <b>Credit Point:</b> {{row.tiles_breakage_credit_point}}
+
+        {% endif %}
+
+
+        </td>
+      <td>{{ row.credit_in }}</td>
+      <td>{{ row.credit_out }}</td>
+      <td>{{ row.running_balance }}</td>
+      
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>

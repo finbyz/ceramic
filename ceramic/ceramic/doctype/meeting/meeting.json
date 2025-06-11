@@ -12,6 +12,8 @@
   "party_type",
   "party",
   "purpose",
+  "territory",
+  "sales_person",
   "meeting_from",
   "meeting_to",
   "posting_date",
@@ -165,13 +167,26 @@
    "fieldname": "phone_no",
    "fieldtype": "Data",
    "label": "Phone No",
+   "options": "Phone",
    "read_only": 1
+  },
+  {
+   "fieldname": "territory",
+   "fieldtype": "Link",
+   "label": "Territory",
+   "options": "Territory"
+  },
+  {
+   "fieldname": "sales_person",
+   "fieldtype": "Link",
+   "label": "Sales Person",
+   "options": "Sales Person"
   }
  ],
  "icon": "fa fa-handshake-o",
  "is_submittable": 1,
  "links": [],
- "modified": "2025-05-06 15:49:29.676221",
+ "modified": "2025-05-29 16:48:36.570200",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Meeting",

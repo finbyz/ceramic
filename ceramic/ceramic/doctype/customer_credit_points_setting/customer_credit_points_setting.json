@@ -11,18 +11,37 @@
   "enable_credit_points_calculation",
   "submit_payment_credit_entries",
   "column_break_ujd8z",
-  "net_total_percent_of_sales_invoice",
   "advance_payment_discount_in_sales_invoice",
   "section_break_cvz2w",
   "payment_entry_based_discount_days_count",
   "discount_if_paid_within_payment_terms",
+  "section_break_rz0gf",
+  "create_payment_entry_discount",
+  "payment_from_date",
+  "column_break_tifis",
+  "payment_to_date",
+  "payment_customer",
   "turnover_based_discount_tab",
   "submit_turnover_credit_entries",
   "discount_apply_on",
   "column_break_msuon",
   "company",
   "section_break_2suid",
-  "turnover_limit"
+  "turnover_limit",
+  "section_break_rq9b6",
+  "create_turnover_entries",
+  "from_date",
+  "customer",
+  "column_break_w3adx",
+  "to_date",
+  "posting_date",
+  "redeem_customer_credit_point_setting_tab",
+  "submit_redeem_credit_points_entries",
+  "net_total_percent_of_sales_invoice",
+  "advance_payment_discount_item",
+  "column_break_afv8a",
+  "credit_note_redeem_point",
+  "redeem_customer_credit_point_item"
  ],
  "fields": [
   {
@@ -87,7 +106,7 @@
   {
    "fieldname": "net_total_percent_of_sales_invoice",
    "fieldtype": "Percent",
-   "label": "Net Total Percent of Sales Invoice %"
+   "label": "Net Total Percent of Sales Invoice % for Redeem Point"
   },
   {
    "fieldname": "column_break_ujd8z",
@@ -107,12 +126,114 @@
    "fieldname": "submit_payment_credit_entries",
    "fieldtype": "Check",
    "label": "Submit Payment Credit Entries"
+  },
+  {
+   "fieldname": "section_break_rq9b6",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "hidden": 1,
+   "label": "From Date"
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "hidden": 1,
+   "label": "To Date"
+  },
+  {
+   "fieldname": "column_break_w3adx",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Customer",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "section_break_rz0gf",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "payment_from_date",
+   "fieldtype": "Date",
+   "hidden": 1,
+   "label": "From Date"
+  },
+  {
+   "fieldname": "payment_to_date",
+   "fieldtype": "Date",
+   "hidden": 1,
+   "label": "To Date"
+  },
+  {
+   "fieldname": "column_break_tifis",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "payment_customer",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Customer",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "hidden": 1,
+   "label": "Posting Date"
+  },
+  {
+   "fieldname": "create_payment_entry_discount",
+   "fieldtype": "Button",
+   "label": "Create Payment Entry Discount"
+  },
+  {
+   "fieldname": "create_turnover_entries",
+   "fieldtype": "Button",
+   "label": "Create Turnover Entries"
+  },
+  {
+   "fieldname": "redeem_customer_credit_point_setting_tab",
+   "fieldtype": "Tab Break",
+   "label": "Redeem Customer Credit Point Setting"
+  },
+  {
+   "fieldname": "column_break_afv8a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "credit_note_redeem_point",
+   "fieldtype": "Button",
+   "label": "Credit Note Redeem Point"
+  },
+  {
+   "fieldname": "advance_payment_discount_item",
+   "fieldtype": "Link",
+   "label": "Advance Payment Discount Item",
+   "options": "Item"
+  },
+  {
+   "fieldname": "redeem_customer_credit_point_item",
+   "fieldtype": "Link",
+   "label": "Redeem Customer Credit Point Item",
+   "options": "Item"
+  },
+  {
+   "default": "0",
+   "fieldname": "submit_redeem_credit_points_entries",
+   "fieldtype": "Check",
+   "label": "Submit Redeem Credit Points Entries"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-05-15 14:35:27.596856",
+ "modified": "2025-06-10 13:45:09.045807",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Customer Credit Points Setting",

@@ -1,68 +1,4 @@
 frappe.ui.form.on('Customer Credit Points', {
-    // refresh:function(frm){
-    //     // Filter item_code based on selected delivery note
-    //     frm.fields_dict.tiles_breakage_claims_items.grid.update_docfield_property('item_code', 'get_query', function (doc, cdt, cdn) {
-    //         if (!frm.doc.delivery_note) {
-    //             frappe.msgprint("Please select a Delivery Note first.");
-    //             return {};
-    //         }
-
-    //         return {
-    //             query: "ceramic.ceramic.doctype.customer_credit_points.customer_credit_points.get_delivery_note_items",
-    //             filters: {
-    //                 delivery_note: frm.doc.delivery_note
-    //             }
-    //         };
-    //     });
-    //     frm.fields_dict.tiles_breakage_claims_items.grid.update_docfield_property('batch_number', 'get_query', function (doc, cdt, cdn) {
-    //         if (!frm.doc.delivery_note) {
-    //             frappe.msgprint("Please select a Delivery Note first.");
-    //             return {};
-    //         }
-        
-    //         return {
-    //             query: "ceramic.ceramic.doctype.customer_credit_points.customer_credit_points.get_delivery_note_batches",
-    //             filters: {
-    //                 delivery_note: frm.doc.delivery_note
-    //             }
-    //         };
-    //     });
-    //     // frm.clear_table("tiles_breakage_claims_items");
-    //     // frm.refresh_field("tiles_breakage_claims_items");
-    // },
-    // onload: function(frm) {
-    //     // frm.fields_dict['tiles_breakage_claims_items'].grid.get_field('batch_number').get_query = function (doc, cdt, cdn) {
-    //     //   let child = locals[cdt][cdn];
-    //     //   return {
-    //     //     filters: {
-    //     //       item: child.item_code
-    //     //     }
-    //     //   };
-    //     // };
-    // },
-    // delivery_note: function(frm) {
-    //     if (frm.doc.delivery_note) {
-    //         frappe.call({
-    //             method: "frappe.client.get",
-    //             args: {
-    //                 doctype: "Delivery Note",
-    //                 name: frm.doc.delivery_note
-    //             },
-    //             callback: function(r) {
-    //                 if (r.message) {
-    //                     // Example fields you might want to fetch
-    //                     frm.set_value("sales_head", r.message.sales_head || "");
-    //                     frm.set_value("customer_name", r.message.customer || "");
-    //                     frm.set_value("sales_representative", r.message.regional_sales_manager || "");
-                        
-    //                     // Add more fields as needed
-    //                 }
-    //             }
-    //         });
-    //     }
-    // },
-});
-frappe.ui.form.on('Customer Credit Points', {
     customer_name: function(frm) {
         if (frm.doc.customer_name) {
             frappe.db.get_value("Customer", frm.doc.customer_name, ["sales_head", "sales_representative"])
@@ -77,6 +13,14 @@ frappe.ui.form.on('Customer Credit Points', {
     },
 
     voucher_no: function(frm) {
+        if (frm.doc.voucher_type && frm.doc.voucher_no) {
+            frappe.db.get_value(frm.doc.voucher_type, frm.doc.voucher_no, 'company')
+                .then(r => {
+                    if (r && r.message) {
+                        frm.set_value('company', r.message.company);
+                    }
+                });
+        }
         if (frm.doc.voucher_type == "Sales Invoice") {
             frappe.db.get_value("Sales Invoice", frm.doc.voucher_no, ["place_of_supply", "territory", "posting_date"])
                 .then(r => {
@@ -194,12 +138,12 @@ frappe.ui.form.on('Tiles Breakage Claims Items', {
     //         frappe.model.set_value(cdt, cdn, 'credit_point', excess_broken * row.rate);
     //     }
     // },
-    total_broken_boxes: function(frm, cdt, cdn) {
-        const row = locals[cdt][cdn];
-        const { excess_broken, credit_point } = calculate_excess_and_credit(row);
-        frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
-        frappe.model.set_value(cdt, cdn, 'credit_point', credit_point);
-    },
+    // total_broken_boxes: function(frm, cdt, cdn) {
+    //     const row = locals[cdt][cdn];
+    //     const { excess_broken, credit_point } = calculate_excess_and_credit(row);
+    //     frappe.model.set_value(cdt, cdn, 'excess_broken_boxe', excess_broken);
+    //     frappe.model.set_value(cdt, cdn, 'credit_point', credit_point);
+    // },
 
     total_purchased_qty: function(frm, cdt, cdn) {
         const row = locals[cdt][cdn];
@@ -345,11 +289,11 @@ function calculate_excess_and_credit(row) {
         row.rate != null &&
         row.item_category
     ) {
-        if (row.item_category === 'P1') {
-            excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
-        } else {
-            excess_broken = row.total_broken_boxes;
-        }
+        // if (row.item_category === 'P1') {
+        //     excess_broken = row.total_broken_boxes - Math.round(0.01 * row.total_purchased_qty);
+        // } else {
+        //     excess_broken = row.total_broken_boxes;
+        // }
 
         if (excess_broken < 0) excess_broken = 0;
 
@@ -376,12 +320,12 @@ function calculate_credit_point(frm, cdt, cdn) {
     ) {
         let excess = 0;
 
-        if (row.item_category === 'P1') {
-            let allowed = Math.round(0.01 * row.total_purchased_qty);
-            excess = row.total_broken_boxes - allowed;
-        } else {
-            excess = row.total_broken_boxes;
-        }
+        // if (row.item_category === 'P1') {
+        //     let allowed = Math.round(0.01 * row.total_purchased_qty);
+        //     excess = row.total_broken_boxes - allowed;
+        // } else {
+        //     excess = row.total_broken_boxes;
+        // }
 
         if (excess < 0) excess = 0;
 

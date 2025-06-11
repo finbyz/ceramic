@@ -547,9 +547,10 @@ def update_child_price_delivery_note(tax_paid, tax_paid_from_si, parent_doctype,
 
 
 @frappe.whitelist()
-def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, child_docname="items"):
+def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, child_docname="items",from_js=None):
     data = json.loads(trans_items)
-
+    if from_js:
+        frappe.flags.ignore_contract_status_submit = True
     sales_doctypes = ['Sales Order', 'Sales Invoice', 'Delivery Note', 'Quotation']
     parent = frappe.get_doc(parent_doctype, parent_doctype_name)
 
