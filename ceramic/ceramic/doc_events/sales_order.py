@@ -11,6 +11,7 @@ from erpnext.accounts.party import get_party_details
 import math
 import datetime
 from frappe.utils.background_jobs import enqueue, get_jobs
+from frappe.utils import fmt_money
 
 def before_submit(self, method):
 	pass
@@ -47,263 +48,125 @@ def on_submit(self, method):
 	#check_qty_rate(self)
 	update_order_rank(self)
 	check_verify_mobile_no(self)
-	customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
-	self.db_set("title", customer_name)
+	# customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
+	# self.db_set("title", customer_name)
 	self.pending_order_qty = self.total_qty - self.total_delivered_qty
 	
 
-# def contract_status_validation(self):
-# 	if self.approve_so_without_valid_contract == 0:
-# 		customer_doc = frappe.get_doc("Customer", self.customer)
-# 		co = customer_doc.contract_no
-
-# 		if not co:
-# 			frappe.msgprint("Please select a valid contract in Customer")
-# 		else:
-# 			try:
-# 				co_doc = frappe.get_doc("Contract", co)
-# 				# frappe.msgprint(f"Customer Contract No: {co_doc.name}")
-				
-# 				if not (co_doc.contract_completion_status == "Completed" and co_doc.status == "Active"):
-# 					frappe.msgprint("Please select a contract that is 'Completed' and 'Active'.")
-# 			except frappe.DoesNotExistError:
-# 				frappe.msgprint(f"Contract '{co}' not found.")
-		
-# 		credit_limit = 0
-# 		for row in customer_doc.credit_limits or []:
-# 			if row.company == "Millennium Inframarket TBS Pvt Ltd":
-# 				credit_limit = row.credit_limit
-# 				break
-
-# 		if credit_limit == 0:
-# 			frappe.msgprint("Please set a credit limit for the customer in 'Customer Credit Limit' child table.")
-
-# 		# 3. Check all items have rate set
-# 		items_missing_rate = [item.item_code for item in self.items if not item.rate or item.rate == 0]
-# 		if items_missing_rate:
-# 			frappe.msgprint(f"Please set Rate in Items")
-		
-# 		# 4. Check credit limit using helper
-# 		check_customer_credit_limit(self.customer, "Millennium Inframarket TBS Pvt Ltd", draft_value=self.grand_total)
-
-def contract_status_submit(self):
-	if self.docstatus == 1:
-		previous_doc = self.get_doc_before_save()
-		prev_state = previous_doc.workflow_state if previous_doc else None
-		curr_state = self.workflow_state
-
-		if prev_state == "Applied" and curr_state == "Approved" and self.approve_so_without_valid_contract == 0:
-			errors = []
-			success_msgs = []
-
-			customer_doc = frappe.get_doc("Customer", self.customer)
-			contract_no = customer_doc.contract_no
-
-			if customer_doc.submit_si_without_valid_contract == 0:
-				# 1. Validate contract
-				if not contract_no:
-					errors.append("""
-						<b>Customer Dealership Validation</b><br>
-						<span style='color:red; font-weight:bold;'>❌ We cannot find a valid dealership form for this customer.</span>
-					""")
-				else:
-					try:
-						contract_doc = frappe.get_doc("Contract", contract_no)
-						if contract_doc.contract_completion_status != "Completed" or contract_doc.status != "Active":
-							errors.append("""
-								<b>Customer Dealership Status</b><br>
-								<span style='color:red; font-weight:bold;'>❌ Please select a Customer Dealership that is 'Completed' and 'Active'.</span>
-							""")
-						else:
-							success_msgs.append("""
-								<b>Customer Dealership Status</b><br>
-								<span style='color:green; font-weight:bold;'>✅ Valid Customer Dealership is selected and status is correct.</span>
-							""")
-					except frappe.DoesNotExistError:
-						errors.append(f"""
-							<b>Customer Dealership Lookup</b><br>
-							<span style='color:red; font-weight:bold;'>❌ Customer Dealership '{contract_no}' not found.</span>
-						""")
-
-			# 2. Check credit limit and item rate (with bypass flag)
-			credit_limit = 0
-			bypass_check = False
-
-			for row in customer_doc.credit_limits or []:
-				if row.company == "Millennium Inframarket TBS Pvt Ltd":
-					credit_limit = row.credit_limit or 0
-					bypass_check = row.bypass_credit_limit_check == 1
-					break
-
-			if bypass_check:
-				success_msgs.append("""
-					<b>Bypass Flag Detected</b><br>
-					<span style='color:green; font-weight:bold;'>✅ Credit Limit and Item Rate Check Bypassed.</span>
-				""")
-			else:
-				# Credit Limit Check
-				if credit_limit == 0:
-					errors.append("""
-						<b>Credit Limit Check</b><br>
-						<span style='color:red; font-weight:bold;'>❌ Please set a credit limit in Customer.</span>
-					""")
-				else:
-					success_msgs.append(f"""
-						<b>Credit Limit Check</b><br>
-						<span style='color:green; font-weight:bold;'>✅ Credit Limit Set: {credit_limit}</span>
-					""")
-
-				# Item Rate Check
-				items_missing_rate = [item.item_code for item in (self.items or []) if not item.rate or item.rate == 0]
-				if items_missing_rate:
-					errors.append("""
-						<b>Item Rate Check</b><br>
-						<span style='color:red; font-weight:bold;'>❌ Please set rate for all items in the table.</span>
-					""")
-				else:
-					success_msgs.append("""
-						<b>Item Rate Check</b><br>
-						<span style='color:green; font-weight:bold;'>✅ All items have rates set.</span>
-					""")
-
-			# Throw all errors if any
-			if errors:
-				frappe.throw("<br><br>".join(errors))
-
-			# 4. Final credit limit evaluation
-			check_customer_credit_limit(self.customer, "Millennium Inframarket TBS Pvt Ltd", draft_value=self.grand_total)
-
-
-# def contract_status_validation(self):
-# 	if self.approve_so_without_valid_contract == 0:
-# 		customer_doc = frappe.get_doc("Customer", self.customer)
-# 		contract_no = customer_doc.contract_no
-
-# 		# 1. Validate contract
-# 		if not contract_no:
-# 			frappe.msgprint("""
-# 				<b>Customer Dealership Status</b><br>
-# 				<span style='color:red; font-weight:bold;'>❌ We can not find a valid dealership form for this customer.</span>
-# 			""", indicator='red')
-# 		else:
-# 			try:
-# 				contract_doc = frappe.get_doc("Contract", contract_no)
-# 				if not (contract_doc.contract_completion_status == "Completed" and contract_doc.status == "Active"):
-# 					frappe.msgprint("""
-# 						<b>Customer Dealership Status</b><br>
-# 						<span style='color:red; font-weight:bold;'>❌ Please select a Customer Dealership that is 'Completed' and 'Active'.</span>
-# 					""", indicator='red')
-# 				else:
-# 					frappe.msgprint("""
-# 						<b>Customer Dealership Status</b><br>
-# 						<span style='color:green; font-weight:bold;'>✅ Valid Customer Dealership is selected and status is correct.</span>
-# 					""", indicator='green')
-# 			except frappe.DoesNotExistError:
-# 				frappe.msgprint(f"""
-# 					<b>Customer Dealership Lookup</b><br>
-# 					<span style='color:red; font-weight:bold;'>❌ Customer Dealership '{contract_no}' not found.</span>
-# 				""", indicator='red')
-
-# 		# 2. Check credit limit for the selected company
-# 		credit_limit = 0
-# 		for row in customer_doc.credit_limits or []:
-# 			if row.company == "Millennium Inframarket TBS Pvt Ltd":
-# 				credit_limit = row.credit_limit
-# 				break
-
-# 		if credit_limit == 0:
-# 			frappe.msgprint("""
-# 				<b>Credit Limit Check</b><br>
-# 				<span style='color:red; font-weight:bold;'>❌ Please set a credit limit in Customer.</span>
-# 			""", indicator='red')
-# 		else:
-# 			frappe.msgprint(f"""
-# 				<b>Credit Limit Check</b><br>
-# 				<span style='color:green; font-weight:bold;'>✅ Credit Limit Set: {credit_limit}</span>
-# 			""", indicator='green')
-
-# 		# 3. Check all items have rate
-# 		items_missing_rate = [item.item_code for item in self.items if not item.rate or item.rate == 0]
-# 		if items_missing_rate:
-# 			frappe.msgprint(f"""
-# 				<b>Item Rate Check</b><br>
-# 				<span style='color:red; font-weight:bold;'>❌ Please set rate in Items Table</span>
-# 			""", indicator='red')
-# 		else:
-# 			frappe.msgprint("""
-# 				<b>Item Rate Check</b><br>
-# 				<span style='color:green; font-weight:bold;'>✅ All items have rates set.</span>
-# 			""", indicator='green')
-
-# 		# 4. Check credit limit status using helper
-# 		check_customer_credit_limit(self.customer, "Millennium Inframarket TBS Pvt Ltd", draft_value=self.grand_total)
-
 # def contract_status_submit(self):
-# 	if self.approve_so_without_valid_contract == 0:
-		
-# 		customer_doc = frappe.get_doc("Customer", self.customer)
-# 		contract_no = customer_doc.contract_no
+# 	if self.docstatus == 1:
+# 		previous_doc = self.get_doc_before_save()
+# 		prev_state = previous_doc.workflow_state if previous_doc else None
+# 		curr_state = self.workflow_state
 
-# 		# 1. Validate contract
-# 		if not contract_no:
-# 			frappe.throw("""
-# 				<b>Customer Dealership Validation</b><br>
-# 				<span style='color:red; font-weight:bold;'>❌ We cannot find a valid dealership form for this customer.</span>
-# 			""",)
+# 		if prev_state == "Applied" and curr_state == "Approved" and self.approve_so_without_valid_contract == 0:
+# 			customer = frappe.get_doc("Customer", self.customer)
 
-# 		try:
-# 			contract_doc = frappe.get_doc("Contract", contract_no)
-# 			if contract_doc.contract_completion_status != "Completed" or contract_doc.status != "Active":
-# 				frappe.throw("""
-# 					<b>Customer Dealership Status</b><br>
-# 					<span style='color:red; font-weight:bold;'>❌ Please select a Customer Dealership that is 'Completed' and 'Active'.</span>
-# 				""",)
+# 			credit_limit = 0
+# 			for row in customer.credit_limits or []:
+# 				if row.company == self.company:
+# 					credit_limit = row.credit_limit or 0
+# 					break
+
+# 			# Add data to response
+# 			frappe.local.response["_show_contract_dialog"] = True
+# 			frappe.local.response["_contract_data"] = {
+# 				"customer_name": self.customer_name,
+# 				"primary_customer": customer.primary_customer if hasattr(customer, "primary_customer") else "",
+# 				"customer_group": customer.customer_group,
+# 				"sales_representative": customer.sales_representative if hasattr(customer, "sales_representative") else "",
+# 				"promotional_scheme_applicable": self.promotional_scheme_applicable,
+# 				"contract_no": customer.contract_no,
+# 				"payment_terms_template": self.payment_terms_template,
+# 				"credit_limit": credit_limit
+# 			}
+# 			total_qty = sum([item.qty for item in self.items or []])  # 🧮 Calculate total quantity
+
+# 			# if total_qty > 20:  # ✅ Only run logic if total quantity > 20
+# 			errors = []
+# 			success_msgs = []
+
+# 			customer_doc = frappe.get_doc("Customer", self.customer)
+# 			contract_no = customer_doc.contract_no
+
+# 			if customer_doc.submit_si_without_valid_contract == 0:
+# 				# 1. Validate contract
+# 				if not contract_no:
+# 					errors.append("""
+# 						<b>Customer Dealership Validation</b><br>
+# 						<span style='color:red; font-weight:bold;'>❌ We cannot find a valid dealership form for this customer.</span>
+# 					""")
+# 				else:
+# 					try:
+# 						contract_doc = frappe.get_doc("Contract", contract_no)
+# 						if contract_doc.contract_completion_status != "Completed" or contract_doc.status != "Active":
+# 							errors.append("""
+# 								<b>Customer Dealership Status</b><br>
+# 								<span style='color:red; font-weight:bold;'>❌ Please select a Customer Dealership that is 'Completed' and 'Active'.</span>
+# 							""")
+# 						else:
+# 							success_msgs.append("""
+# 								<b>Customer Dealership Status</b><br>
+# 								<span style='color:green; font-weight:bold;'>✅ Valid Customer Dealership is selected and status is correct.</span>
+# 							""")
+# 					except frappe.DoesNotExistError:
+# 						errors.append(f"""
+# 							<b>Customer Dealership Lookup</b><br>
+# 							<span style='color:red; font-weight:bold;'>❌ Customer Dealership '{contract_no}' not found.</span>
+# 						""")
+
+# 			# 2. Check credit limit and item rate (with bypass flag)
+# 			credit_limit = 0
+# 			bypass_check = False
+
+# 			for row in customer_doc.credit_limits or []:
+# 				if row.company == "Millennium Inframarket TBS Pvt Ltd":
+# 					credit_limit = row.credit_limit or 0
+# 					bypass_check = row.bypass_credit_limit_check == 1
+# 					break
+
+# 			if bypass_check:
+# 				success_msgs.append("""
+# 					<b>Bypass Flag Detected</b><br>
+# 					<span style='color:green; font-weight:bold;'>✅ Credit Limit and Item Rate Check Bypassed.</span>
+# 				""")
 # 			else:
-# 				frappe.msgprint("""
-# 					<b>Customer Dealership Status</b><br>
-# 					<span style='color:green; font-weight:bold;'>✅ Valid Customer Dealership is selected and status is correct.</span>
-# 				""", indicator='green')
+# 				# Credit Limit Check
+# 				if credit_limit == 0:
+# 					errors.append("""
+# 						<b>Credit Limit Check</b><br>
+# 						<span style='color:red; font-weight:bold;'>❌ Please set a credit limit in Customer.</span>
+# 					""")
+# 				else:
+# 					success_msgs.append(f"""
+# 						<b>Credit Limit Check</b><br>
+# 						<span style='color:green; font-weight:bold;'>✅ Credit Limit Set: {credit_limit}</span>
+# 					""")
 
-# 		except frappe.DoesNotFoundError:
-# 			frappe.throw(f"""
-# 				<b>Customer Dealership Lookup</b><br>
-# 				<span style='color:red; font-weight:bold;'>❌ Customer Dealership '{contract_no}' not found.</span>
-# 			""",)
+# 				# Item Rate Check
+# 				items_missing_rate = [item.item_code for item in (self.items or []) if not item.rate or item.rate == 0]
+# 				if items_missing_rate:
+# 					errors.append("""
+# 						<b>Item Rate Check</b><br>
+# 						<span style='color:red; font-weight:bold;'>❌ Please set rate for all items in the table.</span>
+# 					""")
+# 				else:
+# 					success_msgs.append("""
+# 						<b>Item Rate Check</b><br>
+# 						<span style='color:green; font-weight:bold;'>✅ All items have rates set.</span>
+# 					""")
 
-# 		# 2. Check credit limit for the selected company
-# 		credit_limit = 0
-# 		for row in customer_doc.credit_limits or []:
-# 			if row.company == "Millennium Inframarket TBS Pvt Ltd":
-# 				credit_limit = row.credit_limit or 0
-# 				break
+# 			# Throw all errors if any
+# 			if errors and not self.contract_approval_remarks:
+# 				frappe.local.response["_show_contract_dialog"] = True
+# 				frappe.local.response["_contract_data"]["errors"] = errors
+# 				frappe.local.response["_contract_data"]["success_msgs"] = success_msgs
+# 				frappe.response.docs = [self]
+# 				frappe.local.response["__unsaved"] = True
+# 				raise frappe.ValidationError(_("Contract cannot be approved:<br><br>{0}").format("<br>".join(errors)))
 
-# 		if credit_limit == 0:
-# 			frappe.throw("""
-# 				<b>Credit Limit Check</b><br>
-# 				<span style='color:red; font-weight:bold;'>❌ Please set a credit limit in Customer.</span>
-# 			""", )
-# 		else:
-# 			frappe.msgprint(f"""
-# 				<b>Credit Limit Check</b><br>
-# 				<span style='color:green; font-weight:bold;'>✅ Credit Limit Set: {credit_limit}</span>
-# 			""", indicator='green')
-
-# 		# 3. Check all items have rate
-# 		items_missing_rate = [item.item_code for item in (self.items or []) if not item.rate or item.rate == 0]
-# 		if items_missing_rate:
-# 			frappe.throw(f"""
-# 				<b>Item Rate Check</b><br>
-# 				<span style='color:red; font-weight:bold;'>❌ Please set rate for the items Table</span>
-# 			""", )
-# 		else:
-# 			frappe.msgprint("""
-# 				<b>Item Rate Check</b><br>
-# 				<span style='color:green; font-weight:bold;'>✅ All items have rates set.</span>
-# 			""", indicator='green')
-
-# 		# 4. Check credit limit status using helper
-# 		check_customer_credit_limit(self.customer, "Millennium Inframarket TBS Pvt Ltd", draft_value=self.grand_total)
-
+# 			# 4. Final credit limit evaluation
+# 			check_customer_credit_limit(self.customer, "Millennium Inframarket TBS Pvt Ltd", draft_value=self.grand_total)
 
 def contract_status_submit(self):
 	if self.docstatus == 1:
@@ -312,131 +175,159 @@ def contract_status_submit(self):
 		curr_state = self.workflow_state
 
 		if prev_state == "Applied" and curr_state == "Approved" and self.approve_so_without_valid_contract == 0:
+			customer = frappe.get_doc("Customer", self.customer)
+
+			company_name = "Millennium Inframarket TBS Pvt Ltd"
+			credit_limit = 0
+			for row in customer.credit_limits or []:
+				if row.company == company_name:
+					credit_limit = row.credit_limit or 0
+					break
+
+			total_qty = sum([item.qty for item in self.items or []])
 			errors = []
 			success_msgs = []
 
-			customer_doc = frappe.get_doc("Customer", self.customer)
-			contract_no = customer_doc.contract_no
-
-			if customer_doc.submit_si_without_valid_contract == 0:
-				# 1. Validate contract
+			# 🔍 Contract Check
+			contract_no = customer.contract_no
+			if customer.submit_si_without_valid_contract == 0:
 				if not contract_no:
 					errors.append("""
-						<b>Customer Dealership Validation</b><br>
-						<span style='color:red; font-weight:bold;'>❌ We cannot find a valid dealership form for this customer.</span>
+						
+						<span style='color:red; font-weight:bold;'>Dealership Form Missing Reason: </span>
 					""")
 				else:
 					try:
 						contract_doc = frappe.get_doc("Contract", contract_no)
 						if contract_doc.contract_completion_status != "Completed" or contract_doc.status != "Active":
 							errors.append("""
-								<b>Customer Dealership Status</b><br>
-								<span style='color:red; font-weight:bold;'>❌ Please select a Customer Dealership that is 'Completed' and 'Active'.</span>
+								
+								<span style='color:red; font-weight:bold;'>Please select a Customer Dealership that is 'Completed' and 'Active'.</span>
 							""")
 						else:
 							success_msgs.append("""
-								<b>Customer Dealership Status</b><br>
+								
 								<span style='color:green; font-weight:bold;'>✅ Valid Customer Dealership is selected and status is correct.</span>
 							""")
 					except frappe.DoesNotExistError:
 						errors.append(f"""
-							<b>Customer Dealership Lookup</b><br>
+							
 							<span style='color:red; font-weight:bold;'>❌ Customer Dealership '{contract_no}' not found.</span>
 						""")
 
-			# 2. Check credit limit and item rate (with bypass flag)
-			credit_limit = 0
-			bypass_check = False
-
-			for row in customer_doc.credit_limits or []:
-				if row.company == "Millennium Inframarket TBS Pvt Ltd":
-					credit_limit = row.credit_limit or 0
-					bypass_check = row.bypass_credit_limit_check == 1
-					break
-
-			if bypass_check:
-				success_msgs.append("""
-					<b>Bypass Flag Detected</b><br>
-					<span style='color:green; font-weight:bold;'>✅ Credit Limit and Item Rate Check Bypassed.</span>
+			# Credit Limit Check
+			# items_missing_rate = [item.item_code for item in (self.items or []) if not item.rate or item.rate == 0]
+			if not self.payment_terms_template:
+				errors.append("""
+				
+					<span style='color:red; font-weight:bold;'>Payment Terms Missing Reason: </span>
 				""")
 			else:
-				# Credit Limit Check
-				if credit_limit == 0:
-					errors.append("""
-						<b>Credit Limit Check</b><br>
-						<span style='color:red; font-weight:bold;'>❌ Please set a credit limit in Customer.</span>
-					""")
+				success_msgs.append(f"""
+					
+					<span style='color:green; font-weight:bold;'>Payment Term is set: {self.payment_terms_template}</span>
+				""")
+			if credit_limit == 0:
+				errors.append("""
+				
+					<span style='color:red; font-weight:bold;'>Credit Limit Missing Reason: </span>
+				""")
+			else:
+				success_msgs.append(f"""
+					
+					<span style='color:green; font-weight:bold;'>Credit Limit Set: {fmt_money(credit_limit, currency=frappe.defaults.get_global_default("currency") or "INR")}</span>
+				""")
+
+			# if items_missing_rate:
+			# 	errors.append("""
+			# 		<b>Item Rate Check</b><br>
+			# 		<span style='color:red; font-weight:bold;'>❌ Please set rate for all items in the table.</span>
+			# 	""")
+			# else:
+			# 	success_msgs.append("""
+			# 		<b>Item Rate Check</b><br>
+			# 		<span style='color:green; font-weight:bold;'>✅ All items have rates set.</span>
+			# 	""")
+
+			# ✅ Always send dialog data
+			frappe.local.response["_show_contract_dialog"] = True
+			frappe.local.response["_contract_data"] = {
+				"customer_name": self.customer_name,
+				"primary_customer": customer.primary_customer if hasattr(customer, "primary_customer") else "",
+				"customer_group": customer.customer_group,
+				"sales_representative": customer.sales_representative if hasattr(customer, "sales_representative") else "",
+				"promotional_scheme_applicable": self.promotional_scheme_applicable,
+				"contract_no": customer.contract_no,
+				"payment_terms_template": self.payment_terms_template,
+				"credit_limit": credit_limit,
+				"errors": errors,
+				"success_msgs": success_msgs
+			}
+			frappe.response.docs = [self]
+			frappe.local.response["__unsaved"] = True
+
+			if errors and not self.contract_approval_remarks:
+				raise frappe.ValidationError(_("Contract cannot be approved:<br><br>{0}").format("<br>".join(errors)))
+
+@frappe.whitelist()
+def fetch_contract_dialog_data(name):
+	doc = frappe.get_doc("Sales Order", name)
+	company_name = "Millennium Inframarket TBS Pvt Ltd"
+	customer = frappe.get_doc("Customer", doc.customer)
+
+	credit_limit = 0
+	for row in customer.credit_limits or []:
+		if row.company == company_name:
+			credit_limit = row.credit_limit or 0
+			break
+
+	errors = []
+	success_msgs = []
+
+	contract_no = customer.contract_no
+	if customer.submit_si_without_valid_contract == 0:
+		if not contract_no:
+			errors.append("Dealership Form Missing Reason:")
+		else:
+			try:
+				contract_doc = frappe.get_doc("Contract", contract_no)
+				if contract_doc.contract_completion_status != "Completed" or contract_doc.status != "Active":
+					errors.append("Please select a Customer Dealership that is 'Completed' and 'Active'.")
 				else:
-					success_msgs.append(f"""
-						<b>Credit Limit Check</b><br>
-						<span style='color:green; font-weight:bold;'>✅ Credit Limit Set: {credit_limit}</span>
-					""")
+					success_msgs.append("✅ Valid Customer Dealership is selected and status is correct.")
+			except frappe.DoesNotExistError:
+				errors.append(f"❌ Customer Dealership '{contract_no}' not found.")
 
-				# Item Rate Check
-				items_missing_rate = [item.item_code for item in (self.items or []) if not item.rate or item.rate == 0]
-				if items_missing_rate:
-					errors.append("""
-						<b>Item Rate Check</b><br>
-						<span style='color:red; font-weight:bold;'>❌ Please set rate for all items in the table.</span>
-					""")
-				else:
-					success_msgs.append("""
-						<b>Item Rate Check</b><br>
-						<span style='color:green; font-weight:bold;'>✅ All items have rates set.</span>
-					""")
+	if not doc.payment_terms_template:
+		errors.append("Payment Terms Missing Reason:")
+	else:
+		success_msgs.append(f"✅ Payment Term is set: {doc.payment_terms_template}")
 
-			# Throw all errors if any
-			if errors:
-				frappe.throw("<br><br>".join(errors))
+	if credit_limit == 0:
+		errors.append("Credit Limit Missing Reason:")
+	else:
+		success_msgs.append(f"✅ Credit Limit Set: {fmt_money(credit_limit)}")
 
-			# 4. Final credit limit evaluation
-			check_customer_credit_limit(self.customer, "Millennium Inframarket TBS Pvt Ltd", draft_value=self.grand_total)
+	return {
+		"_show_contract_dialog": True,
+		"_contract_data": {
+			"customer_name": doc.customer_name,
+			"primary_customer": getattr(customer, "primary_customer", ""),
+			"customer_group": customer.customer_group,
+			"sales_representative": getattr(customer, "sales_representative", ""),
+			"promotional_scheme_applicable": doc.promotional_scheme_applicable,
+			"contract_no": contract_no,
+			"payment_terms_template": doc.payment_terms_template,
+			"credit_limit": credit_limit,
+			"errors": errors,
+			"success_msgs": success_msgs
+		}
+	}
+
 
 import frappe
 from frappe.utils import nowdate, fmt_money
 
-# def check_customer_credit_limit(customer, company, draft_value=0):
-#     # Step 1: Get credit limit from 'credit_limit' child table
-#     credit_limit = frappe.db.get_value(
-#         "Customer Credit Limit",
-#         filters={
-#             "parent": customer,
-#             "parenttype": "Customer",
-#             "company": company
-#         },
-#         fieldname="credit_limit"
-#     ) or 0
-
-#     # Step 2: Get current GL balance (debit - credit)
-#     gl_balance = frappe.db.sql("""
-#         SELECT SUM(gle.debit - gle.credit)
-#         FROM `tabGL Entry` AS gle
-#         WHERE gle.is_cancelled = 0
-#           AND gle.party_type = 'Customer'
-#           AND gle.party = %(customer)s
-#           AND gle.company = %(company)s
-#     """, values={"customer": customer, "company": company})[0][0] or 0
-
-#     # Step 3: Calculate total outstanding
-#     total_outstanding = draft_value + gl_balance
-
-#     # Step 4: Prepare result
-#     result = {
-#         "date": nowdate(),
-#         "total_outstanding": fmt_money(total_outstanding),
-#         "credit_limit": fmt_money(credit_limit),
-#         "within_limit": total_outstanding <= credit_limit
-#     }
-
-#     # Step 5: Only show message if over the limit
-#     if credit_limit:
-#         if total_outstanding > credit_limit:
-#             frappe.throw(f"""
-#                 <b>Customer Credit Check</b><br>
-#                 <span style='color:red; font-weight:bold;'>Over Limit ❌</span>
-#             """)
-
-#     return result
 def check_customer_credit_limit(customer, company, draft_value=0):
     # Step 1: Fetch credit limit and bypass flag from the child table
     row = frappe.db.get_value(
@@ -965,8 +856,8 @@ def before_update_after_submit(self, method):
 	update_order_rank(self)
 	update_linked_order(self)
 	update_comment(self)
-	customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
-	self.db_set("title", customer_name)
+	# customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
+	# self.db_set("title", customer_name)
 
 def on_update_after_submit(self, method):
 	calculate_rate(self)
@@ -974,12 +865,10 @@ def on_update_after_submit(self, method):
 	update_sales_order_total_values(self)
 	update_order_rank(self)
 	update_item_series(self)
-	#  and frappe.flags.pick_list_submitted == False
-	# if self.workflow_state == "Approved" and not frappe.flags.get("ignore_contract_status_submit"):
 	contract_status_submit(self)
 	# update_taxes_and_charges(self)
-	customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
-	self.db_set("title", customer_name)
+	# customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
+	# self.db_set("title", customer_name)
 
 def update_taxes_and_charges(self):
 	get_tax_template_details = get_tax_template(self.tax_category, self.company, self.tax_paid)
@@ -1099,8 +988,8 @@ def update_idx(self):
 		item.idx = idx + 1
 
 def update_sales_order_total_values(self):
-	customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
-	self.db_set("title", customer_name)
+	# customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
+	# self.db_set("title", customer_name)
 	""" This function is use to change total value on submit and cancel of sales order, pick list and delivery note """
 	
 	if self.status == "Close":

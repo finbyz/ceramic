@@ -243,7 +243,7 @@ override_whitelisted_methods = {
 	"erpnext.buying.doctype.purchase_order.purchase_order.set_missing_values":"ceramic.ceramic.doc_events.purchase_order.set_missing_values",
 	"erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice":"ceramic.ceramic.doc_events.purchase_order.make_purchase_invoice",
     "frappe.www.printview.get_html_and_style":"ceramic.ceramic.doc_events.custom_salesinvoice_print.get_html_and_style",
-    "whatsapp_erpnext.whatsapp_erpnext.doc_events.notification.send_notification":"ceramic.ceramic.doc_events.whatsapp_notification.send_notification"
+    # "whatsapp_erpnext.whatsapp_erpnext.doc_events.notification.send_notification":"ceramic.ceramic.doc_events.whatsapp_notification.send_notification"
 }
 #
 # each overriding function accepts a `data` argument;

@@ -282,7 +282,7 @@ def create_contact(self):
      
 
 def before_validate(self, method):
-    customer_credit_points_fetch(self)
+    # customer_credit_points_fetch(self)
     self.flags.ignore_permissions = True
     if self.amended_from and self.authority == "Authorized":
         for item in self.items:
@@ -341,8 +341,9 @@ def before_naming(self, method):
 def on_submit(self, test):
     company_authorization(self)
     contract_status_validation(self)
-    check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)
-    redeem_customer_credit_points(self)
+    # check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)
+    # redeem_customer_credit_points(self)
+    contract_status_validate(self)
     # cond=""
     # ig_dict = {}
     # for i in self.items:
@@ -388,76 +389,77 @@ def on_submit(self, test):
             frappe.throw("Sales Invoice already generated for: {}".format(frappe.bold(self.si_ref)))
 
 
-# def customer_credit_points_fetch(self):
-#     discount = 0
-#     advance_discount = 0
-#     if self.apply_for_customer_credit_point == 1:
-#         results = frappe.db.sql("""
-#             SELECT SUM(ccp.total_credit_points) AS total_points
-#             FROM `tabCustomer Credit Points` ccp
-#             WHERE ccp.customer_name = %s
-#             AND ccp.docstatus = 1
-#         """, (self.customer,), as_dict=True)
-
-#         total_credit_points = results[0].total_points or 0
-#         settings = frappe.get_single("Customer Credit Points Setting")
-
-#         # Calculate maximum discount allowed based on net total and percentage
-#         self.apply_for_customer_credit_point_amount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
-#         max_discount = 0
-#         max_discount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
-#         discount =  min(total_credit_points, max_discount)
-    
-#     if self.apply_for_advance_payment_discount == 1:
-#         results = frappe.db.sql("""
-#             SELECT SUM(ccp.total_credit_points) AS total_points
-#             FROM `tabCustomer Credit Points` ccp
-#             WHERE ccp.customer_name = %s
-#             AND ccp.docstatus = 1
-#         """, (self.customer,), as_dict=True)
-
-#         total_credit_points = results[0].total_points or 0
-#         settings = frappe.get_single("Customer Credit Points Setting")
-
-#         # Calculate maximum discount allowed based on net total and percentage
-#         self.apply_for_advance_payment_discount_amount = (self.total * settings.advance_payment_discount_in_sales_invoice) / 100
-#         advance_max_discount = 0
-#         advance_max_discount = (self.total * settings.advance_payment_discount_in_sales_invoice) / 100
-#         advance_discount = min(total_credit_points,advance_max_discount)
-        
-#     self.discount_amount = discount + advance_discount
-
 def customer_credit_points_fetch(self):
     discount = 0
     advance_discount = 0
     total_credit_points = 0
+
     settings = frappe.get_single("Customer Credit Points Setting")
 
     if self.apply_for_customer_credit_point == 1 or self.apply_for_advance_payment_discount == 1:
-        results = frappe.db.sql("""
-            SELECT SUM(ccp.total_credit_points) AS total_points
-            FROM `tabCustomer Credit Points` ccp
-            WHERE ccp.customer_name = %s
-            
+        # Get total available (submitted) credit points
+        result = frappe.db.sql("""
+            SELECT SUM(total_credit_points) AS total_points
+            FROM `tabCustomer Credit Points`
+            WHERE customer_name = %s AND docstatus = 1
         """, (self.customer,), as_dict=True)
-        total_credit_points = results[0].total_points or 0
-# AND ccp.docstatus = 1
+
+        total_credit_points = result[0].total_points or 0
+
+    # --- Apply Customer Credit Points ---
     if self.apply_for_customer_credit_point == 1:
-        # Calculate of total (or whatever is defined in settings)
+        # Calculate eligible discount as a % of invoice total
         eligible_discount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
 
-        # Apply minimum of eligible discount or available credit points
+        # Apply min of calculated discount or available credit points
         discount = min(eligible_discount, total_credit_points)
 
         self.apply_for_customer_credit_point_amount = discount
+    else:
+        self.apply_for_customer_credit_point_amount = 0
 
+    # --- Apply Advance Payment Discount ---
     if self.apply_for_advance_payment_discount == 1:
         advance_discount = (self.total * settings.advance_payment_discount_in_sales_invoice) / 100
         self.apply_for_advance_payment_discount_amount = advance_discount
+    else:
+        self.apply_for_advance_payment_discount_amount = 0
 
+    # --- Total Discount ---
     self.discount_amount = discount + advance_discount
 
-    # frappe.msgprint(f"Set Discount Amount to: {self.discount_amount}")
+
+# def customer_credit_points_fetch(self):
+#     discount = 0
+#     advance_discount = 0
+#     total_credit_points = 0
+#     settings = frappe.get_single("Customer Credit Points Setting")
+
+#     if self.apply_for_customer_credit_point == 1 or self.apply_for_advance_payment_discount == 1:
+#         results = frappe.db.sql("""
+#             SELECT SUM(ccp.total_credit_points) AS total_points
+#             FROM `tabCustomer Credit Points` ccp
+#             WHERE ccp.customer_name = %s
+            
+#         """, (self.customer,), as_dict=True)
+#         total_credit_points = results[0].total_points or 0
+
+#     if self.apply_for_customer_credit_point == 1:
+#         # Calculate of total (or whatever is defined in settings)
+#         eligible_discount = (self.total * settings.net_total_percent_of_sales_invoice) / 100
+
+#         # Apply minimum of eligible discount or available credit points
+#         discount = min(eligible_discount, total_credit_points)
+
+#         self.apply_for_customer_credit_point_amount = discount
+
+#     if self.apply_for_advance_payment_discount == 1:
+#         advance_discount = (self.total * settings.advance_payment_discount_in_sales_invoice) / 100
+#         self.apply_for_advance_payment_discount_amount = advance_discount
+
+#     self.discount_amount = discount + advance_discount
+
+#     # frappe.msgprint(f"Set Discount Amount to: {self.discount_amount}")
 
 
 # def redeem_customer_credit_points(self):
@@ -612,6 +614,7 @@ def redeem_customer_credit_points(self):
 
     # Exit if none of the checkboxes are selected
     if not (
+        self.promotional_scheme_applicable or
         self.apply_for_customer_credit_point
         or self.apply_for_advance_payment_discount
         or self.credit_note_redeem_points
@@ -623,6 +626,7 @@ def redeem_customer_credit_points(self):
     ccp_doc.credit_points_type = "Redeem Customer Credit Point"
     ccp_doc.customer_name = self.customer
     ccp_doc.date = self.posting_date
+    ccp_doc.posting_date = self.posting_date
     ccp_doc.voucher_type = "Sales Invoice"
     ccp_doc.voucher_no = self.name
     ccp_doc.paid_amount = self.total or 0
@@ -1573,35 +1577,74 @@ def get_received_items(reference_name, doctype, reference_fieldname):
 
     return received_items_map
 
-def contract_status_validate(self):
-    if self.submit_si_without_valid_contract == 0:
-        if not self.contract_no:
-            frappe.msgprint(f"""
-            <b>Customer Contract Check</b><br>
-            <span style='color:red; font-weight:bold;'>Please Select Valid Contract</span>
-        """)
-            # frappe.msgprint("Please Select Valid Contract")
+# def contract_status_validate(self):
+#     if self.submit_si_without_valid_contract == 0:
+#         if not self.contract_no:
+#             frappe.msgprint(f"""
+#             <b>Customer Contract Check</b><br>
+#             <span style='color:red; font-weight:bold;'>Please Select Valid Contract</span>
+#         """)
+#             # frappe.msgprint("Please Select Valid Contract")
 
-    if self.contract_no and self.submit_si_without_valid_contract == 0:
-        co = frappe.get_doc("Contract", self.contract_no)
+#     if self.contract_no and self.submit_si_without_valid_contract == 0:
+#         co = frappe.get_doc("Contract", self.contract_no)
         
-        if not (co.contract_completion_status == "Completed" and co.status == "Active"):
-            frappe.msgprint(f"""
+#         if not (co.contract_completion_status == "Completed" and co.status == "Active"):
+#             frappe.msgprint(f"""
+#                 <b>Customer Contract Check</b><br>
+#                 <span style='color:red; font-weight:bold;'>Please select a contract that is 'Completed' and 'Active'.</span>
+#             """)
+#             # frappe.msgprint("Please select a contract that is 'Completed' and 'Active'.")
+
+# def contract_status_validation(self):
+#     if self.submit_si_without_valid_contract == 0:
+#         if not self.contract_no:
+#             frappe.throw("Please Select Valid Contract")
+
+#     if self.contract_no and self.submit_si_without_valid_contract == 0:
+#         co = frappe.get_doc("Contract", self.contract_no)
+        
+#         if not (co.contract_completion_status == "Completed" and co.status == "Active"):
+#             frappe.throw("Please select a contract that is 'Completed' and 'Active'.")
+
+def contract_status_validate(self):
+    # Condition: Contract validation required
+    needs_contract_validation = (
+        self.submit_si_without_valid_contract == 0 and
+        self.posting_date != self.due_date and
+        self.items and
+        any(item.tile_quality != "Sample (Premium)" for item in self.items)
+    )
+    if needs_contract_validation:
+        if not self.contract_no:
+            frappe.msgprint("""
                 <b>Customer Contract Check</b><br>
-                <span style='color:red; font-weight:bold;'>Please select a contract that is 'Completed' and 'Active'.</span>
+                <span style='color:red; font-weight:bold;'>Please Select a Valid Contract</span>
             """)
-            # frappe.msgprint("Please select a contract that is 'Completed' and 'Active'.")
+        else:
+            co = frappe.get_doc("Contract", self.contract_no)
+            if not (co.contract_completion_status == "Completed" and co.status == "Active"):
+                frappe.msgprint("""
+                    <b>Customer Contract Check</b><br>
+                    <span style='color:red; font-weight:bold;'>Please select a contract that is 'Completed' and 'Active'.</span>
+                """)
 
 def contract_status_validation(self):
-    if self.submit_si_without_valid_contract == 0:
-        if not self.contract_no:
-            frappe.throw("Please Select Valid Contract")
+    # Condition: Contract validation required
+    needs_contract_validation = (
+        self.submit_si_without_valid_contract == 0 and
+        self.posting_date != self.due_date and
+        self.items and
+        any(item.tile_quality != "Sample (Premium)" for item in self.items)
+    )
 
-    if self.contract_no and self.submit_si_without_valid_contract == 0:
-        co = frappe.get_doc("Contract", self.contract_no)
-        
-        if not (co.contract_completion_status == "Completed" and co.status == "Active"):
-            frappe.throw("Please select a contract that is 'Completed' and 'Active'.")
+    if needs_contract_validation:
+        if not self.contract_no:
+            frappe.throw("Please select a valid contract.")
+        else:
+            co = frappe.get_doc("Contract", self.contract_no)
+            if not (co.contract_completion_status == "Completed" and co.status == "Active"):
+                frappe.throw("Please select a contract that is 'Completed' and 'Active'.")
 
 def remove_contract_no_ref(self):
     if self.contract_no:

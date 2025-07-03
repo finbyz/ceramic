@@ -58,7 +58,7 @@ def on_update_after_submit(self, method):
     # if self.pe_ref:
     # 	frappe.db.set_value("Payment Entry", self.pe_ref, 'primary_customer', self.primary_customer)
     update_payment_entries(self)
-    reconcile_customer_credit_points(self)
+    # reconcile_customer_credit_points(self)
     # if self.authority == "Unauthorized":
     # 	self.make_gl_entries(cancel=1)
     # 	self.make_gl_entries(cancel=0)	
@@ -130,7 +130,7 @@ def on_submit(self, method):
         create_payment_entry(self)
     set_status(self)
     validation_for_pe(self,method)
-    customer_credit_points(self, method)
+    # customer_credit_points(self, method)
     
 def validation_for_pe(self,method):
     if self.authority == "Unauthorized" and self.party_type == "Customer" and self.primary_customer:
@@ -148,7 +148,8 @@ def on_cancel(self, method):
 
 
 def before_cancel(self, method):
-    cancel_customer_credit_points(self, method)
+    pass
+    # cancel_customer_credit_points(self, method)
 
 def on_trash(self, method):
     """On Delete Custom Function for Payment Entry"""

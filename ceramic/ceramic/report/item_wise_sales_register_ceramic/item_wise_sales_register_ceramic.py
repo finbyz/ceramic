@@ -262,6 +262,7 @@ def get_columns(additional_table_columns, filters):
             "options": "Customer",
             "width": 120,
         },
+        {"label": _("Primary Customer Name"), "fieldname": "customer_name", "fieldtype": "Data", "width": 120},
         {
             "label": _("Primary Sales Head"),
             "fieldname": "primary_sales_head",

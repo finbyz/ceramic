@@ -118,8 +118,9 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 
 			if self.filters.show_future_payments:
 				row.remaining_balance = flt(row.outstanding) - flt(row.future_amount)
-			row.ccp_balance = ccp_balance_map.get(row.party, 0.0)
-			row.expected_outstanding = flt(row.outstanding) - flt(row.ccp_balance)
+			if self.filters.get("show_ccp"):
+				row.ccp_balance = ccp_balance_map.get(row.party, 0.0)
+				row.expected_outstanding = flt(row.outstanding) - flt(row.ccp_balance)
 			sales_entry = sales_dict.get(row.party)
 			if sales_entry:
 				row.sales_head = sales_entry.get("sales_head")
@@ -244,8 +245,13 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 				fieldtype="Data",
 			)
 		self.add_column(_("Outstanding Amount"), fieldname="outstanding")
-		self.add_column(_("Credit Point Balance"), fieldname="ccp_balance")
-		self.add_column(_("Expected Outstanding Amount"), fieldname="expected_outstanding")
+		# self.add_column(_("Credit Point Balance"), fieldname="ccp_balance")
+		# self.add_column(_("Expected Outstanding Amount"), fieldname="expected_outstanding")
+
+		if self.filters.get("show_ccp"):
+			self.add_column(_("Credit Point Balance"), fieldname="ccp_balance")
+			# self.add_column(_("Expected Outstanding Amount"), fieldname="expected_outstanding")
+
 		self.setup_ageing_columns()
 		
 

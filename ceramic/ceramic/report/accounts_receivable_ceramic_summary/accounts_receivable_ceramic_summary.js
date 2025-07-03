@@ -151,6 +151,11 @@ frappe.query_reports["Accounts Receivable Ceramic Summary"] = {
 		// 	"label": __("Revaluation Journals"),
 		// 	"fieldtype": "Check",
 		// }
+		{
+			"fieldname": "show_ccp",
+			"label": __("Show Customer Credit Point"),
+			"fieldtype": "Check",
+		},
 	],
 
 	onload: function(report) {

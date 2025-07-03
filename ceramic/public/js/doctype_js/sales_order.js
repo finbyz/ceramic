@@ -622,6 +622,7 @@ this.frm.cscript.onload = function (frm) {
 	this.frm.set_query("primary_customer", function (doc) {
 		return { query: "erpnext.controllers.queries.customer_query" }
 	});
+	
 
 }
 cur_frm.fields_dict.taxes_and_charges.fet_query = function (doc) {
@@ -1100,6 +1101,12 @@ update_item_group_rate:function(frm){
                 frm.set_value("regional_sales_manager", r.message.sales_representative)
 				// console.log(r.message.sales_representative)
             })
+			frappe.db.get_value("Customer", frm.doc.customer, 'old_customer').then(function(r) {
+                frm.set_value("old_customers", r.message.old_customer)
+            })
+			// frappe.db.get_value("Customer", frm.doc.customer, 'promotional_scheme_applicable').then(function (r) {
+			// 	frm.set_value("promotional_scheme_applicable", r.message.promotional_scheme_applicable)
+			// })
 			// if (!frm.doc.primary_customer) {
 			// 	setTimeout(function () {
 			// 		frm.doc.sales_team = []
@@ -1500,8 +1507,114 @@ frappe.ui.form.on("Sales Order",{
 				frm.add_custom_button(__('Delivery Note '), () => make_delivery_note_based_on_delivery_date(frm), __('Create'));
 			}
 		}
+		
+	},
+// 	before_workflow_action: function(frm) {
+// 	if (frm.selected_workflow_action === 'Approve') {
+// 		frappe.call({
+// 			method: "ceramic.ceramic.doc_events.sales_order.fetch_contract_dialog_data",
+// 			args: {
+// 				name: frm.doc.name
+// 			},
+// 			callback: function(r) {
+// 				const res = r.message;
+// 				if (res && res._show_contract_dialog) {
+// 					show_contract_dialog(frm, res._contract_data);
+// 				}
+// 			}
+// 		});
+// 	}
+// },
+before_workflow_action: function(frm) {
+	if (frm.selected_workflow_action === 'Approve') {
+		frappe.call({
+			method: "ceramic.ceramic.doc_events.sales_order.fetch_contract_dialog_data",
+			args: { name: frm.doc.name },
+			callback: function(r) {
+				const res = r.message;
+				if (res && res._show_contract_dialog && (res._contract_data.errors || []).length === 0) {
+					show_contract_dialog(frm, res._contract_data); // show only if no errors
+				}
+			}
+		});
+	}
+},
+	onerror_workflow_action(frm) {
+		if (frm.selected_workflow_action === 'Approve') {
+			const res = frappe.last_response;
+			if (res && res._show_contract_dialog) {
+				show_contract_dialog(frm, res._contract_data);
+			} else {
+				frappe.msgprint(__('Approval failed: ') + (frm.error?.message || 'Unknown Error'));
+			}
+		}
 	}
 });
+
+function show_contract_dialog(frm, data) {
+	const hasErrors = data.errors?.length > 0;
+
+	const d = new frappe.ui.Dialog({
+		title: 'Approval Contract Check',
+		fields: [
+			{ fieldtype: 'Section Break', label: 'Validation Summary' },
+			{ fieldtype: 'HTML', fieldname: 'info_html' },
+			{
+				fieldtype: 'Small Text',
+				label: 'Remarks (Reason to approve without valid data)',
+				fieldname: 'remarks',
+				reqd: hasErrors // dynamically required only if errors are present
+			}
+		],
+		primary_action_label: 'Confirm',
+		primary_action(values) {
+			if (hasErrors && !values.remarks) {
+				frappe.msgprint("Please enter remarks to proceed.");
+				return;
+			}
+			frm.set_value("contract_approval_remarks", values.remarks);
+			d.hide();
+			frm.submit().then(() => {
+				frappe.show_alert("Sales Order approved.");
+			}).catch(err => {
+				console.error("Submit failed:", err);
+				frappe.msgprint("Submission failed. Please check for errors.");
+			});
+		}
+	});
+
+	let html = `
+		<table class="table table-bordered" style="width:100%;">
+			<tr><th style="width:40%;">Customer</th><td>${data.customer_name}</td></tr>
+			<tr><th>Primary Customer</th><td>${data.primary_customer || "-"}</td></tr>
+			<tr><th>Customer Group</th><td>${data.customer_group || "-"}</td></tr>
+			<tr><th>Sales Representative</th><td>${data.sales_representative || "-"}</td></tr>
+			<tr><th>Promotional Scheme Applicable</th>
+				<td>${data.promotional_scheme_applicable
+					? "<span style='color:green; font-weight:bold;'>Yes</span>"
+					: "<span style='color:red; font-weight:bold;'>No</span>"}</td></tr>
+			<tr><th>Dealership Form</th>
+				<td>${data.contract_no
+					? data.contract_no
+					: "<span style='color:red; font-weight:bold;'>Not Set</span>"}</td></tr>
+			<tr><th>Payment Terms</th><td>${data.payment_terms_template || "-"}</td></tr>
+			<tr><th>Credit Limit</th><td>${data.credit_limit || "<span style='color:red;'>Please Set Credit Limit</span>"}</td></tr>
+		</table>
+	`;
+
+	d.fields_dict.info_html.$wrapper.html(html);
+
+	// Prefill remarks with cleaned error messages if any
+	if (hasErrors) {
+		const clean_remarks = data.errors
+			.map(e => e.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
+			.join("\n");
+		d.fields_dict.remarks?.set_value(clean_remarks);
+	}
+
+	d.show();
+}
+
 
 function make_delivery_note_based_on_delivery_date(frm) {
 	var delivery_dates = [];
