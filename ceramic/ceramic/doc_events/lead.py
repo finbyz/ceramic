@@ -3,7 +3,7 @@ from frappe import _
 
 def validate(self,method):
 	validate_customer_group(self)
-	validate_phone(self)
+	# validate_phone(self)
 
 def validate_customer_group(self):
 	pass

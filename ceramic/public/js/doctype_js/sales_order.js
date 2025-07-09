@@ -1101,9 +1101,9 @@ update_item_group_rate:function(frm){
                 frm.set_value("regional_sales_manager", r.message.sales_representative)
 				// console.log(r.message.sales_representative)
             })
-			frappe.db.get_value("Customer", frm.doc.customer, 'old_customer').then(function(r) {
-                frm.set_value("old_customers", r.message.old_customer)
-            })
+			// frappe.db.get_value("Customer", frm.doc.customer, 'old_customer').then(function(r) {
+            //     frm.set_value("old_customers", r.message.old_customer)
+            // })
 			// frappe.db.get_value("Customer", frm.doc.customer, 'promotional_scheme_applicable').then(function (r) {
 			// 	frm.set_value("promotional_scheme_applicable", r.message.promotional_scheme_applicable)
 			// })
