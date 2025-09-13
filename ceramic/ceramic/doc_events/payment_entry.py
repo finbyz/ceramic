@@ -135,6 +135,11 @@ def on_submit(self, method):
     """On Submit Custom Function for Payment Entry"""
     if not self.dont_replicate and frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
         create_payment_entry(self)
+    
+    if self.authority == "Unauthorized" and self.payment_type == "Receive":
+        self.db_set("primary_customer", self.party)
+        frappe.db.set_value("Payment Entry", self.pe_ref, "primary_customer", self.party)
+    
     set_status(self)
     validation_for_pe(self,method)
 
@@ -240,12 +245,14 @@ def create_payment_entry(self):
                             target_allocated_amount = target_doc.outstanding_amount
 
                         target_doc.allocated_amount = target_allocated_amount
-
+                        
         fields = {
             "Payment Entry": {
                 "doctype": "Payment Entry",
                 "field_map": {
-                    'primary_customer':'party'
+                    # conditional mapping for Party
+                    "party": "party",
+                    "primary_customer": "primary_customer"
                 },
                 "field_no_map": {
                     "party_balance",
@@ -269,7 +276,6 @@ def create_payment_entry(self):
                 "condition": lambda doc: doc.ref_invoice
             }
         }
-
         doclist = get_mapped_doc(
             "Payment Entry",
             source_name,
@@ -287,6 +293,8 @@ def create_payment_entry(self):
 
     if authority == "Authorized":
         pe = get_payment_entry(self.name)
+        if self.company != "Millennium Inframarket TBS Pvt Ltd" and self.primary_customer and self.payment_type == "Receive":
+            pe.party = self.primary_customer
         pe.naming_series = 'A' + str(self.company_series) + pe.naming_series
         if self.mode_of_payment!="Cash":
            pe.custom_remarks=1

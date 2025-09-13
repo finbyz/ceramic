@@ -8,9 +8,20 @@ from frappe.contacts.doctype.address.address import get_company_address
 from ceramic.ceramic.doc_events.sales_order import calculate_rate, get_tax_template
 from ceramic.api import company_authorization
 import jinja2
+import json
+import re
+from frappe.utils import cint
 
 def on_update_after_submit(self, method):
     update_gl_entry(self)
+    match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
+    if match:
+        series_num = match.group(1)
+
+        # Update if empty / 0 / 1 / mismatch
+        if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
+            self.series_value = series_num
+            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value))   
 
 def update_gl_entry(self):
     gl_pc = frappe.db.get_value("GL Entry", {'voucher_no' : self.name, "primary_customer" : ['is', 'NOT NULL']}, 'primary_customer')
@@ -23,6 +34,7 @@ def update_gl_entry(self):
 
 def before_submit(self, method):
     validate_taxes_and_charges(self)
+    
 
 def before_validate(self, method):
     self.flags.ignore_permissions = True
@@ -36,10 +48,12 @@ def before_validate(self, method):
     else:
         self.dont_replicate = 0
     if self.si_ref:
-        invoice_company, invoice_net_total, total_qty = frappe.db.get_value("Sales Invoice",self.si_ref,["company","net_total","total_qty"])
-
+        alternate_company, invoice_net_total, total_qty = frappe.db.get_value("Sales Invoice",self.si_ref,["company","net_total","total_qty"])
         for item in self.items:
-            item.discounted_amount = invoice_net_total * item.net_amount / self.net_total
+            if self.net_total and self.net_total != 0:
+                item.discounted_amount = invoice_net_total * item.net_amount / self.net_total
+            else:
+                item.discounted_amount = 0.0
             item.discounted_net_amount = item.discounted_amount
 
             # if not item.rate and item.delivery_childname:
@@ -74,6 +88,14 @@ def before_validate(self, method):
 
     update_sales_team(self)
     update_tax_paid_check_in_taxes(self) #comment when confirmed,commented to solve error in opening invoice
+    match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
+    if match:
+        series_num = match.group(1)
+
+        # Update if empty / 0 / 1 / mismatch
+        if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
+            self.series_value = series_num
+            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value))    
 
 def before_naming(self, method):
     if self.is_opening == "Yes":
@@ -81,7 +103,11 @@ def before_naming(self, method):
             self.naming_series = 'O' + self.naming_series
 
 def on_submit(self, test):
+    update_amended_ref(self)
+    validate_customer(self)
+
     company_authorization(self)
+    
     # cond=""
     # ig_dict = {}
     # for i in self.items:
@@ -130,12 +156,209 @@ def before_update_after_submit(self, method):
     """On Update after Submit Custom Function for Sales Invoice"""
     update_linked_invoice(self)
 
-def on_cancel(self, test):
-    """On Cancel Custom Function for Sales Invoice"""
-    cancel_main_sales_invoice(self)
+# def before_cancel(self,method):
+#     # frappe.throw("Before Cancel Is working")
+#     linked_invoice = frappe.db.get_value("Sales Invoice", {"si_ref": self.name}, "name")
+#     if linked_invoice:
+#         frappe.db.set_value("Sales Invoice", linked_invoice, "si_ref", "")
+    
+#     self.si_ref = ""
+#     self.irn = ""
+#     frappe.db.set_value("Sales Invoice", self.name, {
+#         "si_ref": "",
+#         "irn": ""
+#     })
+
+
+
+# def on_trash(self, test=None):
+#     try:
+#         if self.si_ref:
+#             frappe.db.set_value("Sales Invoice", self.si_ref, "si_ref", "", update_modified=False)
+#             # frappe.logger().info(f"[on_trash] Cleared si_ref in referenced invoice: {self.si_ref}")
+
+#         linked_invoice = frappe.db.get_value("Sales Invoice", {"si_ref": self.name}, "name")
+#         if linked_invoice:
+#             frappe.db.set_value("Sales Invoice", linked_invoice, "si_ref", "")
+
+#     except Exception as e:
+#         frappe.log_error("Error in on_trash", frappe.get_traceback())
+#         frappe.throw(_("Failed during on_trash: ") + str(e))
+
+
+
+# def on_cancel(self, method):
+#     on_cancel_sales_invoice(self, method)
+
+
+@frappe.whitelist()
+def delink_sales_invoices(frm):
+    try:
+        # Ensure doc is always a Frappe document
+        if isinstance(frm, str):
+            doc = frappe.get_doc("Sales Invoice", frm)
+
+        if doc.si_ref:
+            linked_invoice = frappe.get_doc("Sales Invoice", doc.si_ref)
+            frappe.db.set_value("Sales Invoice", linked_invoice.name, "si_ref", None)
+            return "Success"
+
+    except Exception as e:
+        # fallback: use str(doc) if .name doesn't exist
+        doc_name = getattr(doc, "name", doc)
+        frappe.log_error(f"❌ Error in before_cancel for {doc_name}: {str(e)}", "Purchase Invoice Cancel Error")
+        return str(e)
+
+
+def before_cancel(doc, method):
+    try:
+        # frappe.log_error(f"🚨 before_cancel triggered for {doc.name}, si_ref={doc.si_ref}", "Purchase Invoice Cancel Debug")
+
+        if doc.si_ref:
+            linked_invoice = frappe.get_doc("Sales Invoice", doc.si_ref)
+            # frappe.log_error(f"Clearing si_ref of linked invoice {linked_invoice.name}", "Purchase Invoice Cancel Debug")
+
+            frappe.db.set_value("Sales Invoice", linked_invoice.name, "si_ref", None)
+
+    except Exception as e:
+        frappe.log_error(f"❌ Error in before_cancel for {doc.name}: {str(e)}", "Purchase Invoice Cancel Error")
+
+
+def on_amend(doc, method):
+    try:
+        # frappe.log_error(f"📝 on_amend triggered for {doc.name}, si_ref={doc.si_ref}, amended_from={doc.amended_from}", "Purchase Invoice Amend Debug")
+
+        if doc.amended_from:
+            old_doc = frappe.get_doc("Sales Invoice", doc.amended_from)
+
+            if old_doc.si_ref:
+                # Carry forward reference
+                doc.si_ref = old_doc.si_ref
+                frappe.log_error(f"Copied si_ref {old_doc.si_ref} → {doc.name}", "Purchase Invoice Amend Debug")
+
+                # Update linked invoice to point to new amended doc
+                frappe.db.set_value("Sales Invoice", old_doc.si_ref, "si_ref", doc.name)
+                # frappe.log_error(f"Updated linked invoice {old_doc.si_ref} to point to {doc.name}", "Purchase Invoice Amend Debug")
+
+    except Exception as e:
+        frappe.log_error(f"❌ Error in on_amend for {doc.name}: {str(e)}", "Purchase Invoice Amend Error")
+
+
+def on_cancel(self, method):
+    # optional: only if ERPNext blocks cancel because of si_ref
+    # doc.ignore_linked_doctypes = ("Sales Invoice", *getattr(doc, "ignore_linked_doctypes", []))
+    self.ignore_linked_doctypes = tuple(["Sales Invoice", "Purchase Invoice", *getattr(self, "ignore_linked_doctypes", [])])
+    # on_cancel_sales_invoice(self)
+
+
+
+def on_cancel_sales_invoice(self, method):
+    try:
+        linked_invoice = frappe.db.get_value("Sales Invoice", {"si_ref": self.name}, "name")
+        if linked_invoice:
+            frappe.db.set_value("Sales Invoice", linked_invoice, "si_ref", "")
+        
+        frappe.db.sql("""
+            UPDATE `tabSales Invoice`
+            SET si_ref = '',irn = ''
+            WHERE name = %s
+        """, (self.name,), auto_commit=False)
+
+        purchase_invoices = frappe.get_all(
+            "Purchase Invoice",
+            filters={"bill_no": self.name},
+            fields=["name"]
+        )
+
+        if purchase_invoices:
+            for pi in purchase_invoices:
+                frappe.db.sql("""
+                    UPDATE `tabPurchase Invoice`
+                    SET bill_no = ''
+                    WHERE name = %s
+                """, (pi.name,), auto_commit=False)
+        
+        if getattr(self, 'authority', None) == "Authorized" and linked_invoice:
+            linked_doc = frappe.get_doc("Sales Invoice", linked_invoice)
+            
+            if linked_doc.docstatus == 1:
+                try:
+                    linked_doc.cancel()
+                    frappe.msgprint(f"Canceled linked Sales Invoice: {linked_invoice}", title="Info")
+                    
+                    linked_doc.delete()
+                    frappe.msgprint(f"Deleted linked Sales Invoice: {linked_invoice}", title="Info")
+                except Exception as e:
+                    frappe.log_error(
+                        f"Failed to cancel/delete linked Sales Invoice {linked_invoice}: {str(e)}",
+                        "Sales Invoice Cancel"
+                    )
+                    raise frappe.ValidationError(
+                        f"Cannot cancel/delete linked Sales Invoice {linked_invoice}: {str(e)}"
+                    )
+            elif linked_doc.docstatus == 2:
+                try:
+                    linked_doc.delete()
+                    frappe.msgprint(f"Deleted already canceled linked Sales Invoice: {linked_invoice}", title="Info")
+                except Exception as e:
+                    frappe.log_error(
+                        f"Failed to delete linked Sales Invoice {linked_invoice}: {str(e)}",
+                        "Sales Invoice Cancel"
+                    )
+                    raise frappe.ValidationError(
+                        f"Cannot delete linked Sales Invoice {linked_invoice}: {str(e)}"
+                    )
+
+        frappe.db.commit()
+
+    except Exception as e:
+        frappe.db.rollback()
+        raise frappe.ValidationError(f"Failed to execute on_cancel: {str(e)}")
 
 def on_trash(self, test):
+    pass
     delete_sales_invoice(self)
+
+def validate_customer(self):
+    # Only run for unauthorized cases
+    if self.authority == "Unauthorized" and self.customer != self.primary_customer:
+        
+        frappe.msgprint(
+            msg=(
+                f"Customer <b>{self.customer}</b> is different from "
+                f"Primary Customer <b>{self.primary_customer}</b>. "
+                "Updating Primary Customer to match Customer in both this document "
+                "and the linked Sales Invoice."
+            ),
+            title="Correction",
+            alert=True,
+            indicator="orange"
+        )
+
+        # Update linked Sales Invoice's primary customer
+        if self.si_ref:
+            frappe.db.set_value(
+                "Sales Invoice",
+                self.si_ref,
+                "primary_customer",
+                self.customer
+            )
+
+        # Update current doc's primary customer (in memory)
+        self.primary_customer = self.customer
+
+        # Force DB update so any other checks see the new value immediately
+        frappe.db.set_value(
+            "Sales Invoice",
+            self.name,
+            "primary_customer",
+            self.customer
+        )
+
+
+
+
+
 
 def update_sales_team(self):
     if (self.customer and not self.primary_customer):
@@ -289,9 +512,9 @@ def create_main_sales_invoice(self):
                 "field_map": {
                     "item_design": "item_code",
                     "item_code": "item_design",
-                    "full_rate": "rate",
-                    "full_qty": "qty",
-                    "rate": "discounted_rate",
+                    "rate": "rate",
+                    "qty": "qty",
+                    "rate": "rate",
                     "qty": "real_qty",
                     "delivery_docname": "delivery_note",
                     "delivery_childname": "dn_detail",
@@ -457,7 +680,7 @@ def create_main_sales_invoice(self):
         self.db_set('pay_amount_left', self.rounded_total)
 
 def validate(self, method):
-    calculate_rate(self)
+    # calculate_rate(self)
     self.calculate_taxes_and_totals()
     update_discounted_net_total(self)
     calculate_gst_taxable_value(self)
@@ -469,6 +692,22 @@ def validate(self, method):
     # 	validate_tax_template(self)
     if self.authority == "Unauthorized":
         set_remarks(self)
+    
+    # import re
+    # from frappe.utils import cint
+    # if cint(self.series_value) in [0, 1]:
+    #     if "-" in self.name:
+    #         parts = self.name.split("-")
+    #         if parts[-1].isdigit() and len(parts) > 2:
+    #             self.series_value = parts[-2]
+    #         else:
+    #             self.series_value = parts[-1]
+    #     else:
+    #         match = re.search(r"(\d+)$", self.name)
+    #         if match:
+    #             self.series_value = match.group(1)
+
+    #     frappe.db.set_value("Sales Invoice", self.name, "series_value", self.series_value)
 
 def get_formatted(value, obj, field_name):
     """
@@ -604,7 +843,16 @@ def update_linked_invoice(self):
                 })
 
 # Cancel Invoice on Cancel
+# def cancel_main_sales_invoice(self):
+#     if self.si_ref and frappe.db.exists("Sales Invoice", self.si_ref):
+#         frappe.db.set_value("Sales Invoice", self.si_ref, "si_ref", '')
 def cancel_main_sales_invoice(self):
+    if self.si_ref and frappe.db.exists("Sales Invoice", self.si_ref):
+        frappe.db.set_value("Sales Invoice", self.si_ref, "si_ref", '')
+
+    # Bypass link validations
+    self.ignore_linked_doctypes = ("Sales Invoice",)
+    self.ignore_links = True
     # if self.authority == "Authorized":
     # 	if self.si_ref:
     # 		si = frappe.get_doc("Sales Invoice", {'si_ref':self.name})
@@ -644,25 +892,27 @@ def cancel_main_sales_invoice(self):
     # 					frappe.throw(_(str(e)))
         
 
-    if self.authority == "Unauthorized":
-        if self.si_ref:
-            frappe.db.set_value('Sales Invoice',self.si_ref,'si_ref',None)
-            self.flags.ignore_permissions = True
-            # self.db_set('si_ref',None)
+    # if self.authority == "Unauthorized":
+    #     if self.si_ref:
+    #         frappe.db.set_value('Sales Invoice',self.si_ref,'si_ref',None)
+    #         self.flags.ignore_permissions = True
+    #         # self.db_set('si_ref',None)
 
-def delete_sales_invoice(self): 
-    if self.docstatus == 0 and self.si_ref:
-        self.db_set('si_ref', '')
-        # for item in self.items:
-        # 	if item.delivery_docname:
-        # 		item.db_set('delivery_docname',None,update_modified=False)
+def delete_sales_invoice(self):
+    if self.si_ref and frappe.db.exists("Sales Invoice", self.si_ref):
+        frappe.db.set_value("Sales Invoice", self.si_ref, "si_ref", '')
+    # if self.docstatus == 0 and self.si_ref:
+    #     self.db_set('si_ref', '')
+    #     # for item in self.items:
+    #     # 	if item.delivery_docname:
+    #     # 		item.db_set('delivery_docname',None,update_modified=False)
 
-    if self.si_ref:
-        ref_name = self.si_ref
-        frappe.db.set_value("Sales Invoice", self.name, 'si_ref', '')    
-        frappe.db.set_value("Sales Invoice", ref_name, 'si_ref', '')
-        if self.authority == "Authorized":
-            frappe.delete_doc("Sales Invoice", ref_name, force = 1, ignore_permissions=True)  
+    # if self.si_ref:
+    #     ref_name = self.si_ref
+    #     frappe.db.set_value("Sales Invoice", self.name, 'si_ref', '')    
+    #     frappe.db.set_value("Sales Invoice", ref_name, 'si_ref', '')
+    #     if self.authority == "Authorized":
+    #         frappe.delete_doc("Sales Invoice", ref_name, force = 1, ignore_permissions=True)  
 
 
 def validate_tax_template(self):
@@ -711,11 +961,310 @@ def validate_taxes_and_charges(self):
     for row in self.taxes:
         if "gst" in row.account_head.lower() and row.included_in_print_rate != self.tax_paid:
             frappe.throw("Please Correct Sales Taxes and Charges Templete first.")
+# def validate_taxes_and_charges(self):
+#     for row in self.taxes:
+#         if "gst" in row.account_head.lower():
+#             # Ensure GST taxes are calculated on net total
+#             if row.charge_type != "On Net Total":
+#                 frappe.throw(f"Row {row.idx}: GST taxes must have charge type 'On Net Total'")
+#             if row.included_in_print_rate != self.tax_paid:
+#                 frappe.throw("Tax inclusion setting doesn't match template")
 
 def calculate_area(self):
     total_area = 0.0
     for row in self.items:
         sqf_calculation = frappe.db.get_value("Item Group", row.item_group, "sqf_calculation")
-        row.area = row.qty * sqf_calculation
-        total_area += row.area
+        if sqf_calculation:
+            row.area = row.qty * sqf_calculation
+            total_area += row.area
     self.total_area = total_area
+
+@frappe.whitelist()
+def create_test_invoices(source_names):
+    """
+    Bulk wrapper that reuses create_invoice_test for each Sales Invoice.
+    Expects `source_names` as JSON array from JS; returns {created: [...], skipped: [...]}
+    """
+    import json
+    # Accept either a JSON array or a single string
+    if isinstance(source_names, str):
+        try:
+            source_names = json.loads(source_names)
+        except Exception:
+            source_names = [source_names]
+
+    if not isinstance(source_names, (list, tuple)):
+        source_names = [source_names]
+
+    created, skipped = [], []
+
+    for si_name in source_names:
+        try:
+            # Skip if already created for this source
+            existing = frappe.db.get_value("Sales Invoice", {"si_ref": si_name}, "name")
+            if existing:
+                skipped.append({"source": si_name, "reason": f"already exists: {existing}"})
+                continue
+
+            # Reuse your working single-invoice function
+            doc = create_invoice_test(si_name)
+            created.append(doc.name if getattr(doc, "name", None) else si_name)
+
+        except frappe.ValidationError as e:
+            skipped.append({"source": si_name, "reason": str(e)})
+        except Exception:
+            # Log full traceback for debugging; return a simple reason to the UI
+            frappe.log_error(frappe.get_traceback(), "Create Test Invoices (Bulk)")
+            skipped.append({"source": si_name, "reason": "unexpected error (see error log)"})
+
+    return {"created": created, "skipped": skipped}
+
+
+
+@frappe.whitelist()
+def create_invoice_test(source_name, target_doc=None):
+    source_doc = frappe.get_doc('Sales Invoice', source_name)
+    existing_invoice = frappe.db.get_value("Sales Invoice", {"si_ref": source_name}, "name")
+
+    if existing_invoice:
+        frappe.throw(f"Testing invoice already exists: {existing_invoice}")
+
+    alternate_company = frappe.db.get_value("Company", source_doc.company, "alternate_company")
+    if not alternate_company:
+        frappe.throw(f"No Alternate Company set for Company: {source_doc.company}")
+    def set_missing_values(source, target):
+        target.is_pos = 0
+        target.ignore_pricing_rule = 1
+        alternate_company = frappe.db.get_value("Company", source.company, "alternate_company")
+        target.expense_account = ""
+
+        target.update_stock = 1
+        # target_doc.delivery_note = "T"
+
+        if alternate_company:
+            target.company = alternate_company
+            target.authority = frappe.db.get_value("Company",alternate_company,'authority')
+
+        if len(target.get("items")) == 0:
+            frappe.throw(_(f"You can not create invoice in company {target.company}"))
+
+        target.run_method("calculate_taxes_and_totals")
+
+        # set company address
+        if source.company_address:
+            target.update({'company_address': source.company_address})
+        else:
+            # set company address
+            target.update(get_company_address(target.company))
+
+        if target.company_address:
+            target.update(get_fetch_values("Sales Invoice", 'company_address', target.company_address))
+
+        target_company_abbr = frappe.db.get_value("Company", target.company, "abbr")
+        source_company_abbr = frappe.db.get_value("Company", source.company, "abbr")
+        
+        if source.set_warehouse:
+            target.set_warehouse = source.set_warehouse.replace(source_company_abbr, target_company_abbr)
+        if source.cost_center:
+            target.cost_center = source.cost_center.replace(source_company_abbr,target_company_abbr)
+        
+        if source.taxes_and_charges:
+            target_taxes_and_charges = source.taxes_and_charges.replace(source_company_abbr, target_company_abbr)
+            if frappe.db.exists("Sales Taxes and Charges Template", target_taxes_and_charges):
+                target.taxes_and_charges = target_taxes_and_charges
+        if source.debit_to:
+            target.debit_to = source.debit_to.replace(source_company_abbr, target_company_abbr)
+        target.taxes = source.taxes
+        if source.taxes:
+            for index, value in enumerate(source.taxes):
+                if not source.taxes[index].testing_only:
+                    if source.taxes[index].tax_exclusive:
+                        source.taxes[index].included_in_print_rate = 0
+                    if source.taxes[index].cost_center:
+                        target.taxes[index].cost_center = source.taxes[index].cost_center.replace(source_company_abbr, target_company_abbr)
+                    if source.taxes[index].account_head:
+                        target.taxes[index].account_head = source.taxes[index].account_head.replace(source_company_abbr, target_company_abbr)
+
+        target.run_method("set_missing_values")
+        target.run_method("set_po_nos")
+
+    def get_pending_qty(item_row):
+        pending_qty = item_row.qty - invoiced_qty_map.get(item_row.name, 0)
+
+        returned_qty = 0
+        if returned_qty_map.get(item_row.item_code, 0) > 0:
+            returned_qty = flt(returned_qty_map.get(item_row.item_code, 0))
+            returned_qty_map[item_row.item_code] -= pending_qty
+
+        if returned_qty:
+            if returned_qty >= pending_qty:
+                pending_qty = 0
+                returned_qty -= pending_qty
+            else:
+                pending_qty -= returned_qty
+                returned_qty = 0
+
+        to_make_invoice_qty_map[item_row.name] = pending_qty
+
+        return pending_qty
+
+    def update_taxes(source_doc, target_doc, source_parent):
+        target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
+        # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
+        doc = frappe.get_doc("Company", target_company)
+        target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
+        source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
+        
+        target_doc.account_head = source_doc.account_head.replace(source_company_abbr, target_company_abbr)
+
+        if source_doc.tax_exclusive:
+            target_doc.included_in_print_rate = 0
+        
+        if source_doc.cost_center:
+            target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
+        if source_doc.debit_to:
+            target_doc.debit_to = source_doc.debit_to.replace(source_company_abbr,target_company_abbr)
+
+
+    def update_item(source_doc, target_doc, source_parent):
+        target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
+        # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
+        doc = frappe.get_doc("Company", target_company)
+        target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
+        source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
+        # frappe.msgprint(item_code)
+        # target_doc.item_code = item_code
+        # target_doc.name = item_code
+        target_doc.income_account = doc.default_income_account
+        target_doc.expense_account = doc.default_expense_account
+        # target_doc.cost_center = doc.cost_center
+        if source_doc.warehouse:
+            target_doc.warehouse = source_doc.warehouse.replace(source_company_abbr, target_company_abbr)
+        if source_doc.cost_center:
+            target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
+        
+        
+    doc = get_mapped_doc("Sales Invoice", source_name, {
+        "Sales Invoice": {
+            "doctype": "Sales Invoice",
+            "field_map": {
+                "is_return": "is_return",
+                "posting_date": "posting_date",       
+                "posting_time": "posting_time",       
+                "set_posting_time": "set_posting_time",
+                "si_ref": "si_ref",
+                "payment_terms_template": "payment_terms_template",
+                "verify_mobile_no": "verify_mobile_no",
+                "apply_for_customer_credit_point_amount":"apply_for_customer_credit_point_amount",
+                "apply_for_advance_payment_discount_amount":"apply_for_advance_payment_discount_amount"
+            },
+            "validation": {
+                "docstatus": ["=", 1]
+            }
+        },
+        "Sales Invoice Item": {
+            "doctype": "Sales Invoice Item",
+            "field_map": {
+                "cost_center": "cost_center",
+                "serial_no": "serial_no",
+                "delivery_note": "delivery_note",
+                "dn_detail": "dn_detail",
+                "against_sales_order": "sales_order",
+                "so_detail": "so_detail",
+                "rate":"rate"
+            },
+            "postprocess": update_item,
+            "add_if_empty": True
+        },
+        "Sales Taxes and Charges": {
+            "doctype": "Sales Taxes and Charges",
+            "add_if_empty": True
+        },
+        "Sales Team": {
+            "doctype": "Sales Team",
+            "add_if_empty": True
+        }
+    }, target_doc, set_missing_values)
+    # si.naming_series = 'A' + str(self.company_series) + self.naming_series
+    # si.series_value = self.series_value
+    # si.flags.ignore_permissions = True
+    # Optional: Copy naming series logic if original invoice had si_ref
+    if doc.si_ref:
+        si_company_series, si_naming_series, si_series_value = frappe.db.get_value(
+            "Sales Invoice", doc.si_ref, ["company_series", "naming_series", "series_value"]
+        )
+        doc.naming_series = 'A' + si_naming_series
+        doc.series_value = si_series_value
+        doc.save(ignore_permissions=True)
+        # frappe.throw(frappe.as_json(doc.as_dict()))
+    return doc
+
+
+@frappe.whitelist()
+def unlink_sales_invoice_refs(sales_invoice_name):
+    # Unlink Sales Invoice referencing this one
+    linked_invoice = frappe.db.get_value("Sales Invoice", {"si_ref": sales_invoice_name}, "name")
+    if linked_invoice:
+        frappe.db.set_value("Sales Invoice", linked_invoice, "si_ref", "")
+
+    # Unlink Purchase Invoice with bill_no = this Sales Invoice
+    pi_invoice_linked = frappe.db.get_value("Purchase Invoice", {"bill_no": sales_invoice_name}, "name")
+    if pi_invoice_linked:
+        frappe.db.set_value("Purchase Invoice", pi_invoice_linked, "bill_no", "")
+
+    # Unlink Purchase Invoice with inter_company_invoice_reference = this Sales Invoice
+    pi_invoice_inter_linked = frappe.db.get_value("Purchase Invoice", {"inter_company_invoice_reference": sales_invoice_name}, "name")
+    if pi_invoice_inter_linked:
+        frappe.db.set_value("Purchase Invoice", pi_invoice_inter_linked, "inter_company_invoice_reference", "")
+
+    # Clear fields from current Sales Invoice
+    frappe.db.set_value("Sales Invoice", sales_invoice_name, {
+        "si_ref": "",
+        "irn": ""
+    })
+
+
+
+def update_amended_ref(self):
+    if not self.amended_from or self.authority != "Unauthorized" or self.si_ref:
+        return
+    version_logs = frappe.get_all(
+        "Version",
+        filters={
+            "ref_doctype": self.doctype,
+            "docname": self.amended_from
+        },
+        fields=["name", "data"],
+        order_by="creation desc"
+    )
+
+    old_si_ref = None
+
+    for version in version_logs:
+        try:
+            version_data = json.loads(version["data"])
+        except Exception as e:
+            frappe.log_error(f"Version parsing failed: {e}")
+            continue
+
+        for fieldname, old_val, new_val in version_data.get("changed", []):            
+            if fieldname == "si_ref" and (old_val or new_val):
+                old_si_ref = old_val or new_val
+                break
+
+        if old_si_ref:
+            break
+
+    if old_si_ref and frappe.db.exists("Sales Invoice", old_si_ref):
+        self.si_ref = old_si_ref
+        frappe.db.set_value("Sales Invoice", old_si_ref, "si_ref", self.name)
+        frappe.db.set_value("Sales Invoice", self.name, "si_ref", old_si_ref)
+        frappe.msgprint({
+            "message": f"Linked {self.name} ↔ {old_si_ref}",
+            "title": "SI Reference Updated",
+            "indicator": "green"
+        })
+
+
+
+

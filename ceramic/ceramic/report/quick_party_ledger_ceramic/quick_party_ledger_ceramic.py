@@ -97,8 +97,10 @@ def execute(filters=None):
     res.append({})#adding for seperate line
     
     if filters.get("show_party_wise_closing") and filters.get("party"):#getting balance of the customer
-        customer_list=frappe.get_all("Sales Invoice",{"primary_customer":filters.get("party"),"company":frappe.get_doc("Company", filters.get('company')).alternate_company,"docstatus":1},pluck="customer")
-        customer_list.extend(frappe.get_all("Payment Entry",{"primary_customer":filters.get("party"),"company":frappe.get_doc("Company", filters.get('company')).alternate_company,"docstatus":1},pluck="party"))
+        customer_list=frappe.get_all("Customer",{"primary_customer":filters.get("party")},pluck="name")
+        if filters.get("party") not in customer_list:
+            customer_list.append(filters.get("party"))
+        # customer_list.extend(frappe.get_all("Payment Entry",{"primary_customer":filters.get("party"),"company":frappe.get_doc("Company", filters.get('company')).alternate_company,"docstatus":1},pluck="party"))
         res.extend(get_outstanding_amount_customer_wise(filters,customer_list,res))
         if res:
             res[-1]["balance"]=flt(closing_balance)-flt(res[-1].get("balance",0.00))

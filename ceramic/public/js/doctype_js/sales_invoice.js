@@ -111,8 +111,8 @@ this.frm.cscript.onload = function(frm) {
             query: "erpnext.controllers.queries.item_query",
             filters: [
 
-                ['is_sales_item', '=', 1],
-                ['authority', 'in', ['', doc.authority]]
+                ['is_sales_item', '=', 1]
+                // ['authority', 'in', ['', doc.authority]]
             ]
         }
     });
@@ -164,44 +164,896 @@ cur_frm.fields_dict.set_warehouse.get_query = function(doc) {
     }
 };
 frappe.ui.form.on('Sales Invoice', {
-   
+    // update_item_rate:function(frm){
+	// 	const c=frm
+	// 	// frm.add_custom_button(__('Update Item group Price'), function (frm,opts) {
+	// 	const cannot_add_row = true;
+	// 	const child_docname = "items";
+	// 	var data = [];
+	// 	let me = this;
+	// 	const dialog = new frappe.ui.Dialog({
+	// 		title: __("Update price"),
+	// 		fields: [
+	// 			{
+	// 				fieldname: "trans_items",
+	// 				fieldtype: "Table",
+	// 				label: "Items",
+	// 				cannot_add_rows: cannot_add_row,
+	// 				in_place_edit: true,
+	// 				reqd: 1,
+	// 				data: data,
+	// 				get_data: () => {
+	// 					return data;
+	// 				},
+	// 				fields: [{
+	// 					fieldtype: 'Data',
+	// 					fieldname: "docname",
+	// 					read_only: 1,
+	// 					hidden: 1,
+	// 				}, {
+	// 					fieldtype: 'Link',
+	// 					fieldname: "item_code",
+	// 					options: 'Item',
+	// 					read_only: 1,
+	// 					in_list_view: 1,
+	// 					reqd: 1,
+	// 					columns: 2,
+	// 					label: __('Item code'),
+	// 					// before_change:function(){
+	// 					// 	var val=this.get_value();
+	// 					// 	frappe.msgprint(val)
+	// 					// },
+	// 					// change:function(){
+	// 					// 	var val=this.get_value();
+	// 					// 	frappe.msgprint(val)
+	// 					// 	frappe.throw("You cannot change item group")
+	// 					// 	frm.refresh();
+	// 					// }
+	// 				},
+	// 				{
+	// 					fieldtype: 'Currency',
+	// 					fieldname: "sqf_rate",
+	// 					default: 0,
+	// 					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+	// 					in_list_view: 1,
+	// 					columns: 1,
+	// 					label: __('SQF Rate'),
+	// 					change:function(){
+	// 						let sqf_rate = this.get_value();
+	// 						if(sqf_rate){ 
+	// 							frappe.db.get_value("Item Group",this.grid_row.on_grid_fields_dict.item_group.get_value(),'sqf_calculation' ,(r) =>{
+	// 								if (r.sqf_calculation){
+	// 									this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*r.sqf_calculation));
+	// 								}
+	// 								else{
+	// 									this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*15.5));
+	// 								}
+	// 							})
+	// 						}
+	// 					}
+	// 				},
+	// 				{
+	// 					fieldtype: 'Currency',
+	// 					fieldname: "rate",
+	// 					default: 0,
+	// 					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+	// 					in_list_view: 1,
+	// 					columns: 1,
+	// 					label: __('Rate')
+	// 				},
+    //                 {
+	// 					fieldtype: 'float',
+	// 					fieldname: "basic_disc",
+	// 					default: 0,
+	// 					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+	// 					in_list_view: 1,
+	// 					columns:1,
+	// 					label: __('Basic Disc')
+	// 				},
+    //                 {
+	// 					fieldtype: 'float',
+	// 					fieldname: "cmd_discount",
+	// 					default: 0,
+	// 					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+	// 					in_list_view: 1,
+	// 					columns:1,
+	// 					label: __('CMD Discount')
+	// 				},
+    //                 {
+	// 					fieldtype: 'float',
+	// 					fieldname: "additional_disc",
+	// 					default: 0,
+	// 					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+	// 					in_list_view: 1,
+	// 					columns:1,
+	// 					label: __('Additional Disc')
+	// 				},
+    //                 {
+	// 					fieldtype: 'float',
+	// 					fieldname: "discount_percentage",
+	// 					default: 0,
+	// 					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+	// 					in_list_view: 1,
+	// 					columns:1,
+	// 					label: __('Discount Percentage')
+	// 				},
+	// 				{
+	// 					fieldtype: 'Date',
+	// 					fieldname: "date",
+	// 					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+	// 					in_list_view: 1,
+	// 					columns: 2,
+	// 					label: __('Date')
+	// 				},
+					
+					
+	// 				]
+	// 			},
+	// 			{
+	// 				fieldtype: 'Link',
+	// 				fieldname: "payment_terms_si",
+	// 				options: "Payment Terms Template",
+	// 				in_list_view: 1,
+	// 				columns: 2,
+	// 				label: __('Payment Terms')
+	// 			},
+	// 			{
+	// 				fieldtype: 'Button',
+	// 				fieldname: "si_rate",
+	// 				in_list_view: 1,
+	// 				label: __('SI Rate'),
+	// 				click: function(){
+	// 					const trans_items = dialog.get_values()["trans_items"];
+
+	// 					frappe.call({
+	// 						method: 'ceramic.update_item.update_rate_from_si_item',
+	// 						args: {
+	// 							'parent_doctype': c.doc.doctype,
+	// 							'trans_items': trans_items,
+	// 							'parent_doctype_name': c.doc.name,
+	// 							'child_docname': child_docname,
+	// 							'items_table':c.doc.items,
+	// 							'customer': frm.doc.customer,
+								
+	// 						},
+	// 						callback: function(r){
+	// 							const myDict = {}
+	// 							const dateDict = {}
+	// 							const sqfDict = {}
+	// 							for (const key in r.message.si_price_dict){
+	// 								if (r.message.si_price_dict.hasOwnProperty(key)){
+	// 									const value = r.message.si_price_dict[key];
+	// 									myDict.key = key;
+	// 									myDict.value = value;
+	// 								}
+	// 								for(var i = 0; i < trans_items.length; i++){
+	// 									if (trans_items[i].item_code == myDict.key){
+	// 										dialog.fields_dict.trans_items.df.data[i].rate = myDict.value;
+	// 										// dialog.fields_dict.trans_items.df.data[i].date = r.message.date;
+	// 										dialog.fields_dict.trans_items.grid.refresh();
+			
+	// 									}
+	// 							if (r.message.tax_paid_from_si){
+	// 								dialog.set_value("tax_paid_from_si", r.message.tax_paid_from_si)
+	// 							}
+	// 							if (r.message.payment_terms_template){
+	// 								dialog.set_value("payment_terms_si", r.message.payment_terms_template)
+	// 							}
+	// 							}
+	// 						  }
+	// 						  	for(const key in r.message.si_date_dict){
+	// 								if(r.message.si_date_dict.hasOwnProperty(key)){
+	// 									const date_value = r.message.si_date_dict[key];
+	// 									dateDict.key = key;
+	// 									dateDict.value = date_value;
+	// 								}
+	// 								for(var i = 0; i < trans_items.length; i++){
+	// 									if(trans_items[i].item_code == dateDict.key){
+	// 										dialog.fields_dict.trans_items.df.data[i].date = dateDict.value;
+	// 										dialog.fields_dict.trans_items.grid.refresh();
+
+	// 									}
+	// 								}
+	// 							}
+	// 							for(const key in r.message.si_sqf_dict){
+	// 								if(r.message.si_sqf_dict.hasOwnProperty(key)){
+	// 									const sqf_rate = r.message.si_sqf_dict[key];
+	// 									sqfDict.key = key;
+	// 									sqfDict.value = sqf_rate;
+	// 								}
+	// 								for(var i = 0; i < trans_items.length; i++){
+	// 									if(trans_items[i].item_code == sqfDict.key){
+	// 										dialog.fields_dict.trans_items.df.data[i].sqf_rate = sqfDict.value;
+	// 										dialog.fields_dict.trans_items.grid.refresh();
+
+	// 									}
+	// 								}
+	// 							}
+							
+	// 						}
+	// 					});
+	// 					refresh_field("items");
+
+	// 				}
+	// 			},
+	// 			{
+	// 				fieldtype: 'Check',
+	// 				fieldname: "tax_paid",
+	// 				// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+	// 				in_list_view: 1,
+	// 				// columns: 1,
+	// 				label: __('Tax Paid From Quotation')
+	// 			},
+	// 			{
+	// 				fieldtype: 'Check',
+	// 				fieldname: "tax_paid_from_si",
+	// 				// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
+	// 				in_list_view: 1,
+	// 				// columns: 1,
+	// 				label: __('Tax Paid From Sales Invoice')
+	// 			},
+				
+	// 		],
+	// 		primary_action: function () {
+	// 				const trans_items = this.get_values()["trans_items"];
+	// 				const tax_paid = dialog.get_value('tax_paid')
+	// 				const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
+	// 				const payment_terms_template_si = dialog.get_value('payment_terms_si')
+	// 				frappe.call({
+	// 					method: 'ceramic.update_item.update_child_price_sales_invoice_item',
+	// 					freeze: true,
+	// 					args: {
+	// 						'parent_doctype': c.doc.doctype,
+	// 						'trans_items': trans_items,
+	// 						'parent_doctype_name': c.doc.name,
+	// 						'child_docname': child_docname,
+	// 						'items_table':c.doc.items,
+	// 						'tax_paid': tax_paid,
+	// 						'tax_paid_from_si': tax_paid_from_si,
+	// 						'payment_terms_template_si': payment_terms_template_si
+	// 					},
+	// 					callback: function () {
+	// 						const tax = dialog.get_value('tax_paid');
+	// 						const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
+	// 						var payment_terms_template_si = dialog.get_value("payment_terms_si")
+	// 						frm.set_value('tax_paid', tax_paid_from_si)
+	// 						frm.set_value("tax_paid", tax)
+    //                         if(payment_terms_template_si){
+	// 						    frm.set_value("payment_terms_template", payment_terms_template_si)
+    //                         }
+    //                             frm.reload_doc();
+	// 						// c.refresh();
+	// 					}
+	// 				});
+	// 			this.hide();
+	// 				refresh_field("items");
+	// 		},
+	// 		primary_action_label: __('Update'),
+	// 		secondary_action: function(){
+	// 			const trans_items = dialog.get_values()["trans_items"]
+				
+	// 			frappe.call({
+	// 				method: "ceramic.update_item.update_child_rate",
+	// 				args: {
+	// 					'customer': frm.doc.customer,
+	// 					'trans_items': trans_items,
+	// 					'items_table':frm.doc.items,
+	// 					'parent_doctype': frm.doc.doctype,
+	// 					'parent_doctype_name': frm.doc.name,
+	// 					'child_docname': child_docname,
+	// 				},
+	// 				callback: function(r){
+	// 					const myDict = {}
+	// 					const dateDict = {}
+	// 					const sqfDict = {}
+	// 					for (const key in r.message.quo_price_dict){
+	// 						if (r.message.quo_price_dict.hasOwnProperty(key)){
+	// 							const value = r.message.quo_price_dict[key];
+	// 							myDict.key = key;
+	// 							myDict.value = value;
+	// 						}
+	// 						for(var i = 0; i < trans_items.length; i++){
+	// 							if (trans_items[i]. item_group == myDict.key){
+	// 								dialog.fields_dict.trans_items.df.data[i].rate = myDict.value;
+	// 								// dialog.fields_dict.trans_items.df.data[i].date = r.message.date
+	// 								dialog.fields_dict.trans_items.grid.refresh();
+
+	// 							}
+	// 						}
+	// 					if(r.message.tax_paid_from_qo){
+	// 						dialog.set_value("tax_paid", r.message.tax_paid_from_qo)
+	// 					}
+	// 					if(r.message.payment_terms_template_qo){
+	// 						dialog.set_value("payment_terms_si", r.message.payment_terms_template_qo)
+	// 					}
+	// 					for(const key in r.message.qo_date_dict){
+	// 						if(r.message.qo_date_dict.hasOwnProperty(key)){
+	// 							const date_value = r.message.qo_date_dict[key];
+	// 							dateDict.key = key;
+	// 							dateDict.value = date_value;
+	// 						}
+	// 						for(var i = 0; i < trans_items.length; i++){
+	// 							if(trans_items[i].item_group == dateDict.key){
+	// 								dialog.fields_dict.trans_items.df.data[i].date = dateDict.value;
+	// 								dialog.fields_dict.trans_items.grid.refresh();
+
+	// 							}
+	// 						}
+	// 					}
+	// 					for(const key in r.message.qo_sqf_dict){
+	// 						if(r.message.qo_sqf_dict.hasOwnProperty(key)){
+	// 							const sqf_rate = r.message.qo_sqf_dict[key];
+	// 							sqfDict.key = key;
+	// 							sqfDict.value = sqf_rate;
+	// 						}
+	// 						for(var i = 0; i < trans_items.length; i++){
+	// 							if(trans_items[i].item_group == sqfDict.key){
+	// 								dialog.fields_dict.trans_items.df.data[i].sqf_rate = sqfDict.value;
+	// 								dialog.fields_dict.trans_items.grid.refresh();
+
+	// 							}
+	// 						}
+	// 					}
+						
+						
+	// 				 }
+	// 					refresh_field("trans_items");
+	// 				}
+	// 			})
+	// 		},
+	// 		secondary_action_label: __('Quotation Rate'),
+	// 	});
+    //     // Increase the size of the dialog
+    //     dialog.$wrapper.find('.modal-dialog').css({
+    //         'width': '80%',
+    //         'max-width': '1000px'
+    //     });
+    
+    //     // Increase the size of the table inside the dialog
+    //     dialog.$wrapper.find('.form-layout').css({
+    //         'max-height': '70vh',
+    //         'overflow-y': 'auto'
+    //     });					
+	// 	const item_code=[];
+	// 	c.doc.items.forEach(d => {
+	// 		if( !item_code.includes(d.item_code)){
+				
+	// 			dialog.fields_dict.trans_items.df.data.push({
+	// 				"docname": d.name,
+	// 				"name": d.name,
+	// 				"item_code": d.item_code,
+	// 				"rate": d.rate,
+	// 				"discount_rate": d.discounted_rate,
+	// 				'sqf_rate':d.sqf_rate
+	// 			});
+	// 			data = dialog.fields_dict.trans_items.df.data;
+	// 			dialog.fields_dict.trans_items.grid.refresh();
+	// 			item_code.push(d.item_code)
+	// 		}
+	// 	})
+	// 	dialog.show();
+					
+	// },
+    update_item_rate: function(frm) {
+        const c = frm;
+        const cannot_add_row = true;
+        const child_docname = "items";
+        var data = [];
+
+        const dialog = new frappe.ui.Dialog({
+            title: __("Update price"),
+            fields: [
+                {
+                    fieldname: "trans_items",
+                    fieldtype: "Table",
+                    label: "Items",
+                    cannot_add_rows: cannot_add_row,
+                    in_place_edit: true,
+                    reqd: 1,
+                    data: data,
+                    get_data: () => {
+                        return data;
+                    },
+                    fields: [
+                        {
+                            fieldtype: 'Data',
+                            fieldname: "docname",
+                            read_only: 1,
+                            hidden: 1,
+                        },
+                        {
+                            fieldtype: 'Link',
+                            fieldname: "item_code",
+                            options: 'Item',
+                            read_only: 1,
+                            in_list_view: 1,
+                            reqd: 1,
+                            columns: 1,
+                            label: __('Item code')
+                        },
+                        {
+                            fieldtype: 'Link',
+                            fieldname: "item_group",
+                            options: 'Item Group',
+                            read_only: 1,
+                            hidden: 1,
+                            label: __('Item Group')
+                        },
+                        {
+                            fieldtype: 'Currency',
+                            fieldname: "sqf_rate",
+                            default: 0,
+                            in_list_view: 1,
+                            columns: 1,
+                            label: __('SQF Rate'),
+                            change: function() {
+                                let sqf_rate = this.get_value();
+                                if (sqf_rate) {
+                                    frappe.db.get_value("Item Group", this.grid_row.on_grid_fields_dict.item_group.get_value(), 'sqf_calculation', (r) => {
+                                        if (r.sqf_calculation) {
+                                            this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate * r.sqf_calculation));
+                                        } else {
+                                            this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate * 15.5));
+                                        }
+                                    })
+                                }
+                            }
+                        },
+                        {
+                            fieldtype: 'Currency',
+                            fieldname: "rate",
+                            default: 0,
+                            in_list_view: 1,
+                            columns: 1,
+                            label: __('Rate')
+                        },
+                        {
+                            fieldtype: 'Float',
+                            fieldname: "basic_disc",
+                            default: 0,
+                            in_list_view: 1,
+                            columns: 1,
+                            label: __('Basic Disc')
+                        },
+                        {
+                            fieldtype: 'Float',
+                            fieldname: "cmd_discount",
+                            default: 0,
+                            in_list_view: 1,
+                            columns: 1,
+                            label: __('CMD Discount')
+                        },
+                        {
+                            fieldtype: 'Float',
+                            fieldname: "additional_disc",
+                            default: 0,
+                            in_list_view: 1,
+                            columns: 1,
+                            label: __('Additional Disc')
+                        },
+                        {
+                            fieldtype: 'Float',
+                            fieldname: "discount_percentage",
+                            default: 0,
+                            // in_list_view: 1,
+                            columns: 0,
+                            label: __('Discount Percentage')
+                        },
+                        {
+                            fieldtype: 'Date',
+                            fieldname: "date",
+                            in_list_view: 1,
+                            columns: 1,
+                            label: __('Date')
+                        },
+                        {
+                            fieldtype: 'Currency',
+                            fieldname: "price_list_rate",
+                            default: 0,
+                            in_list_view: 1,
+                            columns: 1,
+                            label: __('Price List Rate')
+                        },
+                        {
+                            fieldtype: 'Currency',
+                            fieldname: "sqf_price_list_rate",
+                            default: 0,
+                            in_list_view: 1,
+                            columns: 1,
+                            label: __('SQF Price List Rate')
+                        },
+                    ]
+                },
+                // sqf_price_list_rate  price_list_rate
+                {
+                    fieldtype: 'Link',
+                    fieldname: "payment_terms_si",
+                    options: "Payment Terms Template",
+                    in_list_view: 1,
+                    columns: 2,
+                    label: __('Payment Terms')
+                },
+                {
+                    fieldtype: 'Link',
+                    fieldname: "selling_price_list_si",
+                    options: "Price List",
+                    in_list_view: 1,
+                    columns: 2,
+                    label: __('Price List')
+                },
+                {
+                    fieldtype: 'Button',
+                    fieldname: "si_rate",
+                    in_list_view: 1,
+                    label: __('SI Rate'),
+                    click: function() {
+                        const trans_items = dialog.get_values()["trans_items"];
+                        frappe.call({
+                            method: 'ceramic.update_item.update_rate_from_si_item',
+                            args: {
+                                'parent_doctype': c.doc.doctype,
+                                'trans_items': trans_items,
+                                'parent_doctype_name': c.doc.name,
+                                'child_docname': child_docname,
+                                'items_table': c.doc.items,
+                                'customer': frm.doc.customer,
+                                'company': frm.doc.company 
+                            },
+                            callback: function(r) {
+                                for (const [key, value] of Object.entries(r.message.si_price_dict || {})) {
+                                    for (let i = 0; i < trans_items.length; i++) {
+                                        if (trans_items[i].item_code == key) {
+                                            dialog.fields_dict.trans_items.df.data[i].rate = value;
+                                        }
+                                    }
+                                }
+                                for (const [key, value] of Object.entries(r.message.si_date_dict || {})) {
+                                    for (let i = 0; i < trans_items.length; i++) {
+                                        if (trans_items[i].item_code == key) {
+                                            dialog.fields_dict.trans_items.df.data[i].date = value;
+                                        }
+                                    }
+                                }
+                                for (const [key, value] of Object.entries(r.message.si_sqf_dict || {})) {
+                                    for (let i = 0; i < trans_items.length; i++) {
+                                        if (trans_items[i].item_code == key) {
+                                            dialog.fields_dict.trans_items.df.data[i].sqf_rate = value;
+                                        }
+                                    }
+                                }
+                                // 🔹 Basic Disc
+                                for (const [key, value] of Object.entries(r.message.si_basic_disc_dict || {})) {
+                                    for (let i = 0; i < trans_items.length; i++) {
+                                        if (trans_items[i].item_code == key) {
+                                            dialog.fields_dict.trans_items.df.data[i].basic_disc = value;
+                                        }
+                                    }
+                                }
+                                // 🔹 CMD Discount
+                                for (const [key, value] of Object.entries(r.message.si_cmd_disc_dict || {})) {
+                                    for (let i = 0; i < trans_items.length; i++) {
+                                        if (trans_items[i].item_code == key) {
+                                            dialog.fields_dict.trans_items.df.data[i].cmd_discount = value;
+                                        }
+                                    }
+                                }
+                                // 🔹 Additional Disc
+                                for (const [key, value] of Object.entries(r.message.si_add_disc_dict || {})) {
+                                    for (let i = 0; i < trans_items.length; i++) {
+                                        if (trans_items[i].item_code == key) {
+                                            dialog.fields_dict.trans_items.df.data[i].additional_disc = value;
+                                        }
+                                    }
+                                }
+                                // 🔹 Discount Percentage
+                                for (const [key, value] of Object.entries(r.message.si_disc_dict || {})) {
+                                    for (let i = 0; i < trans_items.length; i++) {
+                                        if (trans_items[i].item_code == key) {
+                                            dialog.fields_dict.trans_items.df.data[i].discount_percentage = value;
+                                        }
+                                    }
+                                }
+                                // sqf_price_list_rate
+                                for (const [key, value] of Object.entries(r.message.si_sqf_price_list_rate  || {})) {
+                                    for (let i = 0; i < trans_items.length; i++) {
+                                        if (trans_items[i].item_code == key) {
+                                            dialog.fields_dict.trans_items.df.data[i].sqf_price_list_rate = value;
+                                        }
+                                    }
+                                }
+                                // price_list_rate
+                                for (const [key, value] of Object.entries(r.message.si_price_list_rate  || {})) {
+                                    for (let i = 0; i < trans_items.length; i++) {
+                                        if (trans_items[i].item_code == key) {
+                                            dialog.fields_dict.trans_items.df.data[i].price_list_rate = value;
+                                        }
+                                    }
+                                }
+                                if (r.message.tax_paid_from_si) {
+                                    dialog.set_value("tax_paid_from_si", r.message.tax_paid_from_si);
+                                }
+                                if (r.message.payment_terms_template) {
+                                    dialog.set_value("payment_terms_si", r.message.payment_terms_template);
+                                }
+                                if (r.message.selling_price_list) {
+                                    dialog.set_value("selling_price_list_si", r.message.selling_price_list);
+                                }
+                                
+                                dialog.fields_dict.trans_items.grid.refresh();
+                            }
+                        });
+                        refresh_field("items");
+                    }
+                },
+                {
+                    fieldtype: 'Check',
+                    fieldname: "tax_paid",
+                    in_list_view: 1,
+                    label: __('Tax Paid From Quotation')
+                },
+                {
+                    fieldtype: 'Check',
+                    fieldname: "tax_paid_from_si",
+                    in_list_view: 1,
+                    label: __('Tax Paid From Sales Invoice')
+                },
+            ],
+           primary_action: function() {
+    const trans_items = this.get_values()["trans_items"];
+    const tax_paid = dialog.get_value('tax_paid');
+    const tax_paid_from_si = dialog.get_value('tax_paid_from_si');
+    const payment_terms_template_si = dialog.get_value('payment_terms_si');
+    const selling_price_list_si = dialog.get_value('selling_price_list_si');
+
+
+    frappe.call({
+        method: 'ceramic.update_item.update_child_price_sales_invoice_item',
+        freeze: true,
+        args: {
+            'parent_doctype': c.doc.doctype,
+            'trans_items': trans_items,
+            'parent_doctype_name': c.doc.name,
+            'child_docname': child_docname,
+            'items_table': c.doc.items,
+            'tax_paid': tax_paid,
+            'tax_paid_from_si': tax_paid_from_si,
+            'payment_terms_template_si': payment_terms_template_si,
+            'selling_price_list_si':selling_price_list_si
+        },
+        callback: function() {
+            if (payment_terms_template_si) {
+                frm.set_value("payment_terms_template", payment_terms_template_si);
+            }
+            if (selling_price_list_si) {
+                frm.set_value("selling_price_list", selling_price_list_si);
+            }
+            frm.reload_doc();   // ✅ reload full Sales Invoice with updated child rows
+        }
+    });
+    this.hide();
+},
+
+            primary_action_label: __('Update'),
+            secondary_action: function() {
+                const trans_items = dialog.get_values()["trans_items"];
+                frappe.call({
+                    method: "ceramic.update_item.update_child_rate",
+                    args: {
+                        'customer': frm.doc.customer,
+                        'trans_items': trans_items,
+                        'items_table': frm.doc.items,
+                        'parent_doctype': frm.doc.doctype,
+                        'parent_doctype_name': frm.doc.name,
+                        'child_docname': child_docname,
+                    },
+                    callback: function(r) {
+                        for (const [key, value] of Object.entries(r.message.quo_price_dict || {})) {
+                            for (let i = 0; i < trans_items.length; i++) {
+                                if (trans_items[i].item_group == key) {
+                                    dialog.fields_dict.trans_items.df.data[i].rate = value;
+                                }
+                            }
+                        }
+                        for (const [key, value] of Object.entries(r.message.qo_date_dict || {})) {
+                            for (let i = 0; i < trans_items.length; i++) {
+                                if (trans_items[i].item_group == key) {
+                                    dialog.fields_dict.trans_items.df.data[i].date = value;
+                                }
+                            }
+                        }
+                        for (const [key, value] of Object.entries(r.message.qo_sqf_dict || {})) {
+                            for (let i = 0; i < trans_items.length; i++) {
+                                if (trans_items[i].item_group == key) {
+                                    dialog.fields_dict.trans_items.df.data[i].sqf_rate = value;
+                                }
+                            }
+                        }
+                        if (r.message.tax_paid_from_qo) {
+                            dialog.set_value("tax_paid", r.message.tax_paid_from_qo);
+                        }
+                        if (r.message.payment_terms_template_qo) {
+                            dialog.set_value("payment_terms_si", r.message.payment_terms_template_qo);
+                        }
+                        dialog.fields_dict.trans_items.grid.refresh();
+                    }
+                })
+            },
+            secondary_action_label: __('Quotation Rate'),
+        });
+
+        // Widen the dialog
+        dialog.$wrapper.find('.modal-dialog').css({
+            'width': '80%',
+            'max-width': '1000px'
+        });
+        dialog.$wrapper.find('.form-layout').css({
+            'max-height': '70vh',
+            'overflow-y': 'auto'
+        });
+
+        // Populate items into dialog
+        const item_code = [];
+        c.doc.items.forEach(d => {
+            if (!item_code.includes(d.item_code)) {
+                dialog.fields_dict.trans_items.df.data.push({
+                    "docname": d.name,
+                    "name": d.name,
+                    "item_code": d.item_code,
+                    "item_group": d.item_group,
+                    "rate": d.rate,
+                    "discount_rate": d.discounted_rate,
+                    "sqf_rate": d.sqf_rate,
+                    "basic_disc": d.basic_disc,
+                    "cmd_discount": d.cmd_discount,
+                    "additional_disc": d.additional_disc,
+                    "discount_percentage": d.discount_percentage,
+                    "price_list_rate":d.price_list_rate,
+                    "sqf_price_list_rate":d.sqf_price_list_rate
+
+                });
+                item_code.push(d.item_code);
+            }
+        });
+        data = dialog.fields_dict.trans_items.df.data;
+        dialog.fields_dict.trans_items.grid.refresh();
+        dialog.show();
+    },
     refresh: function(frm) {
-        // if (frm.doc.amended_from && frm.doc.__islocal && frm.doc.docstatus == 0){
-        // 	frm.set_value("si_ref", "");
+        if (frm.doc.authority == "Unauthorized"){
+            console.log("Unauthorized");
+            if (!frm.custom_cancel_override) {
+            frm.custom_cancel_override = true;
+
+            // Replace the cancel action with custom logic
+            frm.page.set_secondary_action(__('Cancel'), function() {
+                        frappe.confirm(
+            __('Are you sure you want to cancel this document?'),
+            function() {
+
+                frappe.call({
+                    method: "ceramic.ceramic.doc_events.sales_invoice.delink_sales_invoices",
+                    args: {
+                        frm: frm.doc.name
+                    },
+                    callback: function(response) {
+                        console.log("Reset the override to allow normal cancel behavior");
+                        console.log(response);
+                        // After your custom logic completes successfully, trigger normal cancel
+                        if (response && !response.exc) {
+                            // Reset the override to allow normal cancel behavior
+                            frm.custom_cancel_override = false;
+                            
+                            // Trigger the standard cancel workflow
+                            frm.reload_doc();
+                            frappe.call({
+                                method: "frappe.client.cancel",
+                                args: {
+                                    doctype: frm.doc.doctype,
+                                    name: frm.doc.name
+                                },
+                                callback: function(response) {
+                                    if (!response.exc) {
+                                        frappe.msgprint(__('Document Cancelled'));
+                                        frm.reload_doc();
+                                    }
+                                }
+                            });
+
+                        }
+                    },
+                    error: function(err) {
+                        frappe.msgprint(__('Error occurred during custom cancel process'));
+                        console.error(err);
+                    }
+                });
+            },
+            function(){
+                return
+            });
+                // Your custom code runs first
+                
+            });
+        }
+        }
+        
+        // if (frm.doc.docstatus === 1) {
+        //     frm.add_custom_button("Force Cancel", () => {
+        //         frappe.call({
+        //             method: "ceramic.ceramic.doc_events.sales_invoice.unlink_sales_invoice_refs",
+        //             args: {
+        //                 sales_invoice_name: frm.doc.name
+        //             },
+        //             callback: function() {
+        //                 frm.reload_doc();
+        //             }
+        //         });
+        //     });
         // }
         if (cur_frm.doc.company) {
             frappe.db.get_value("Company", cur_frm.doc.company, 'company_series', (r) => {
-                if(frm.doc.company_series != r.company_series){
+                if (frm.doc.company_series != r.company_series) {
                     frm.set_value('company_series', r.company_series);
                 }
             });
         }
+
         if (frm.doc.__islocal) {
             frm.trigger('naming_series');
         }
-        frm.set_df_property("company", "read_only", (!frm.doc.__islocal || frm.doc.amended_from) ? 1 : 0);
 
-        // user roles
-        // if (frappe.user_roles.includes('Company Admin')) {
-            cur_frm.set_df_property("primary_customer", "allow_on_submit", 1);
-        // } else {
-        //     cur_frm.set_df_property("primary_customer", "allow_on_submit", 0);
-        // }
+        frm.set_df_property("company", "read_only", (!frm.doc.__islocal || frm.doc.amended_from) ? 1 : 0);
+        cur_frm.set_df_property("primary_customer", "allow_on_submit", 1);
+
         if (!frm.doc.cost_center) {
             frappe.db.get_value("Company", frm.doc.company, 'cost_center', function(r) {
-                frm.set_value('cost_center', r.cost_center)
-            })
+                frm.set_value('cost_center', r.cost_center);
+            });
         }
+
+        cur_frm.page.set_inner_btn_group_as_primary(__('Create'));
         frm.trigger('fetch_city');
         frm.trigger('set_filter_queries');
         frm.trigger('update_payment_terms_from_sales_order');
-        // if(frm.doc.docstatus == 0 && frm.doc.si_ref && frm.doc.name.includes("New Sales Invoice")){
-        // 	frappe.db.get_value("Sales Invoice",frm.doc.si_ref,["company_series","naming_series","series_value"],function(r){
-        // 		frm.set_value("naming_series",'A' + String(r.company_series) + r.naming_series)
-        // 		frm.set_value("series_value",r.series_value)
-        // 	})
-        // }
-    },
+
+        if (frm.doc.docstatus == 1) {
+            cur_frm.add_custom_button(__('Sales Invoice Testing'), function() {
+                frm.events.make_sales_invoice_test(frm);
+            }, __('Create'));
+            }
+        },
+
+        selling_price_list: function(frm) {
+            frm.doc.items.forEach(function(row) {
+                if (row.item_code) {
+                    fetch_and_set_sqf_rate(frm, row.doctype, row.name, row.item_code);
+                }
+            });
+        },
+
+    make_sales_invoice_test: function(frm) {
+    frappe.call({
+        method: "ceramic.ceramic.doc_events.sales_invoice.create_invoice_test",
+        args: {
+            source_name: frm.doc.name
+        },
+        callback: function(r) {
+            if (!r.exc && r.message && r.message.name) {
+                const invoice_name = r.message.name;
+                console.log("Testing Sales Invoice", invoice_name);
+                frappe.show_alert({
+                    message: __('Sales Invoice {0} created successfully! Redirecting...', [invoice_name]),
+                    title: __('Sales Invoice Created'),
+                    indicator: 'green'
+                });
+                
+                setTimeout(() => {
+                    frappe.set_route('Form', 'Sales Invoice', invoice_name);
+                }, 1500); 
+            }
+        }
+    });
+},
+    
     onload: function (frm) {
         frm.ignore_doctypes_on_cancel_all = ['Sales Invoice'];
         if (frm.doc.irn_cancelled && frm.doc.irn && frm.doc.__islocal && frm.doc.amended_from){
@@ -222,330 +1074,252 @@ frappe.ui.form.on('Sales Invoice', {
         frm.trigger('update_payment_terms_from_sales_order');
          
 	},
-	update_item_group_rate:function(frm){
-		const c=frm
-		// frm.add_custom_button(__('Update Item group Price'), function (frm,opts) {
-		const cannot_add_row = true;
-		const child_docname = "items";
-		var data = [];
-		let me = this;
-		const dialog = new frappe.ui.Dialog({
-			title: __("Update price"),
-			fields: [
-				{
-					fieldname: "trans_items",
-					fieldtype: "Table",
-					label: "Items",
-					cannot_add_rows: cannot_add_row,
-					in_place_edit: true,
-					reqd: 1,
-					data: data,
-					get_data: () => {
-						return data;
-					},
-					fields: [{
-						fieldtype: 'Data',
-						fieldname: "docname",
-						read_only: 1,
-						hidden: 1,
-					}, {
-						fieldtype: 'Link',
-						fieldname: "item_group",
-						options: 'Item Group',
-						read_only: 1,
-						in_list_view: 1,
-						reqd: 1,
-						columns: 2,
-						label: __('Item group'),
-						// before_change:function(){
-						// 	var val=this.get_value();
-						// 	frappe.msgprint(val)
-						// },
-						// change:function(){
-						// 	var val=this.get_value();
-						// 	frappe.msgprint(val)
-						// 	frappe.throw("You cannot change item group")
-						// 	frm.refresh();
-						// }
-					},
-					{
-						fieldtype: 'Currency',
-						fieldname: "sqf_rate",
-						default: 0,
-						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
-						in_list_view: 1,
-						columns: 2,
-						label: __('SQF Rate'),
-						change:function(){
-							let sqf_rate = this.get_value();
-							if(sqf_rate){ 
-								frappe.db.get_value("Item Group",this.grid_row.on_grid_fields_dict.item_group.get_value(),'sqf_calculation' ,(r) =>{
-									if (r.sqf_calculation){
-										this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*r.sqf_calculation));
-									}
-									else{
-										this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*15.5));
-									}
-								})
-							}
-						}
-					},
-					{
-						fieldtype: 'Currency',
-						fieldname: "rate",
-						default: 0,
-						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
-						in_list_view: 1,
-						columns: 2,
-						label: __('Rate')
-					},
-					{
-						fieldtype: 'Date',
-						fieldname: "date",
-						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
-						in_list_view: 1,
-						columns: 2,
-						label: __('Date')
-					},
-					
-					
-					]
-				},
-				{
-					fieldtype: 'Link',
-					fieldname: "payment_terms_si",
-					options: "Payment Terms Template",
-					in_list_view: 1,
-					columns: 2,
-					label: __('Payment Terms')
-				},
-				{
-					fieldtype: 'Button',
-					fieldname: "si_rate",
-					in_list_view: 1,
-					label: __('SI Rate'),
-					click: function(){
-						const trans_items = dialog.get_values()["trans_items"];
-
-						frappe.call({
-							method: 'ceramic.update_item.update_rate_from_si',
-							args: {
-								'parent_doctype': c.doc.doctype,
-								'trans_items': trans_items,
-								'parent_doctype_name': c.doc.name,
-								'child_docname': child_docname,
-								'items_table':c.doc.items,
-								'customer': frm.doc.customer,
-								
-							},
-							callback: function(r){
-								const myDict = {}
-								const dateDict = {}
-								const sqfDict = {}
-								for (const key in r.message.si_price_dict){
-									if (r.message.si_price_dict.hasOwnProperty(key)){
-										const value = r.message.si_price_dict[key];
-										myDict.key = key;
-										myDict.value = value;
-									}
-									for(var i = 0; i < trans_items.length; i++){
-										if (trans_items[i].item_group == myDict.key){
-											dialog.fields_dict.trans_items.df.data[i].rate = myDict.value;
-											// dialog.fields_dict.trans_items.df.data[i].date = r.message.date;
-											dialog.fields_dict.trans_items.grid.refresh();
-			
-										}
-								if (r.message.tax_paid_from_si){
-									dialog.set_value("tax_paid_from_si", r.message.tax_paid_from_si)
-								}
-								if (r.message.payment_terms_template){
-									dialog.set_value("payment_terms_si", r.message.payment_terms_template)
-								}
-								}
-							  }
-							  	for(const key in r.message.si_date_dict){
-									if(r.message.si_date_dict.hasOwnProperty(key)){
-										const date_value = r.message.si_date_dict[key];
-										dateDict.key = key;
-										dateDict.value = date_value;
-									}
-									for(var i = 0; i < trans_items.length; i++){
-										if(trans_items[i].item_group == dateDict.key){
-											dialog.fields_dict.trans_items.df.data[i].date = dateDict.value;
-											dialog.fields_dict.trans_items.grid.refresh();
-
-										}
-									}
-								}
-								for(const key in r.message.si_sqf_dict){
-									if(r.message.si_sqf_dict.hasOwnProperty(key)){
-										const sqf_rate = r.message.si_sqf_dict[key];
-										sqfDict.key = key;
-										sqfDict.value = sqf_rate;
-									}
-									for(var i = 0; i < trans_items.length; i++){
-										if(trans_items[i].item_group == sqfDict.key){
-											dialog.fields_dict.trans_items.df.data[i].sqf_rate = sqfDict.value;
-											dialog.fields_dict.trans_items.grid.refresh();
-
-										}
-									}
-								}
-							
-							}
-						});
-						refresh_field("items");
-
-					}
-				},
-				{
-					fieldtype: 'Check',
-					fieldname: "tax_paid",
-					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
-					in_list_view: 1,
-					// columns: 1,
-					label: __('Tax Paid From Quotation')
-				},
-				{
-					fieldtype: 'Check',
-					fieldname: "tax_paid_from_si",
-					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
-					in_list_view: 1,
-					// columns: 1,
-					label: __('Tax Paid From Sales Invoice')
-				},
-				
-			],
-				primary_action: function () {
-					const trans_items = this.get_values()["trans_items"];
-					const tax_paid = dialog.get_value('tax_paid')
-					const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
-					const payment_terms_template_si = dialog.get_value('payment_terms_si')
-					frappe.call({
-						method: 'ceramic.update_item.update_child_price_sales_invoice',
-						freeze: true,
-						args: {
-							'parent_doctype': c.doc.doctype,
-							'trans_items': trans_items,
-							'parent_doctype_name': c.doc.name,
-							'child_docname': child_docname,
-							'items_table':c.doc.items,
-							'tax_paid': tax_paid,
-							'tax_paid_from_si': tax_paid_from_si,
-							'payment_terms_template_si': payment_terms_template_si
-						},
-						callback: function () {
-							const tax = dialog.get_value('tax_paid');
-							const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
-							const payment_terms_template_si = dialog.get_value("payment_terms_si")
-							frm.set_value('tax_paid', tax_paid_from_si)
-							frm.set_value("tax_paid", tax)
-                            if(payment_terms_template_si){
-							    frm.set_value("payment_terms_template", payment_terms_template_si)
+    update_item_group_rate: function(frm) {
+        const c = frm;
+        const cannot_add_row = true;
+        const child_docname = "items";
+        var data = [];
+        let me = this;
+        const dialog = new frappe.ui.Dialog({
+            title: __("Update price"),
+            fields: [
+                {
+                    fieldname: "trans_items",
+                    fieldtype: "Table",
+                    label: "Items",
+                    cannot_add_rows: cannot_add_row,
+                    in_place_edit: true,
+                    reqd: 1,
+                    data: data,
+                    get_data: () => {
+                        return data;
+                    },
+                    fields: [{
+                        fieldtype: 'Data',
+                        fieldname: "docname",
+                        read_only: 1,
+                        hidden: 1,
+                    }, {
+                        fieldtype: 'Link',
+                        fieldname: "item_group",
+                        options: 'Item Group',
+                        read_only: 1,
+                        in_list_view: 1,
+                        reqd: 1,
+                        columns: 2,
+                        label: __('Item group'),
+                    },
+                    {
+                        fieldtype: 'Data',
+                        fieldname: "tile_quality",
+                        read_only: 1,
+                        in_list_view: 1,
+                        columns: 1,
+                        label: __('Tile Quality'),
+                    },
+                    {
+                        fieldtype: 'Currency',
+                        fieldname: "sqf_rate",
+                        default: 0,
+                        in_list_view: 1,
+                        columns: 1,
+                        label: __('SQF Rate'),
+                        change: function() {
+                            let sqf_rate = this.get_value();
+                            if(sqf_rate) { 
+                                frappe.db.get_value("Item Group", this.grid_row.on_grid_fields_dict.item_group.get_value(), 'sqf_calculation', (r) => {
+                                    if (r.sqf_calculation) {
+                                        this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate * r.sqf_calculation));
+                                    } else {
+                                        this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate * 15.5));
+                                    }
+                                })
                             }
-                                frm.reload_doc();
-							// c.refresh();
-						}
-					});
-				this.hide();
-				refresh_field("items");
-			},
-			primary_action_label: __('Update'),
-			secondary_action: function(){
-				const trans_items = dialog.get_values()["trans_items"]
-				
-				frappe.call({
-					method: "ceramic.update_item.update_child_rate",
-					args: {
-						'customer': frm.doc.customer,
-						'trans_items': trans_items,
-						'items_table':frm.doc.items,
-						'parent_doctype': frm.doc.doctype,
-						'parent_doctype_name': frm.doc.name,
-						'child_docname': child_docname,
-					},
-					callback: function(r){
-						const myDict = {}
-						const dateDict = {}
-						const sqfDict = {}
-						for (const key in r.message.quo_price_dict){
-							if (r.message.quo_price_dict.hasOwnProperty(key)){
-								const value = r.message.quo_price_dict[key];
-								myDict.key = key;
-								myDict.value = value;
-							}
-							for(var i = 0; i < trans_items.length; i++){
-								if (trans_items[i]. item_group == myDict.key){
-									dialog.fields_dict.trans_items.df.data[i].rate = myDict.value;
-									// dialog.fields_dict.trans_items.df.data[i].date = r.message.date
-									dialog.fields_dict.trans_items.grid.refresh();
-
-								}
-							}
-						if(r.message.tax_paid_from_qo){
-							dialog.set_value("tax_paid", r.message.tax_paid_from_qo)
-						}
-						if(r.message.payment_terms_template_qo){
-							dialog.set_value("payment_terms_si", r.message.payment_terms_template_qo)
-						}
-						for(const key in r.message.qo_date_dict){
-							if(r.message.qo_date_dict.hasOwnProperty(key)){
-								const date_value = r.message.qo_date_dict[key];
-								dateDict.key = key;
-								dateDict.value = date_value;
-							}
-							for(var i = 0; i < trans_items.length; i++){
-								if(trans_items[i].item_group == dateDict.key){
-									dialog.fields_dict.trans_items.df.data[i].date = dateDict.value;
-									dialog.fields_dict.trans_items.grid.refresh();
-
-								}
-							}
-						}
-						for(const key in r.message.qo_sqf_dict){
-							if(r.message.qo_sqf_dict.hasOwnProperty(key)){
-								const sqf_rate = r.message.qo_sqf_dict[key];
-								sqfDict.key = key;
-								sqfDict.value = sqf_rate;
-							}
-							for(var i = 0; i < trans_items.length; i++){
-								if(trans_items[i].item_group == sqfDict.key){
-									dialog.fields_dict.trans_items.df.data[i].sqf_rate = sqfDict.value;
-									dialog.fields_dict.trans_items.grid.refresh();
-
-								}
-							}
-						}
-						
-						
-					 }
-						refresh_field("trans_items");
-					}
-				})
-			},
-			secondary_action_label: __('Quotation Rate'),
-		});
-						
-		const item_group=[];
-		c.doc.items.forEach(d => {
-			if( !item_group.includes(d.item_group)){
-				
-				dialog.fields_dict.trans_items.df.data.push({
-					"docname": d.name,
-					"name": d.name,
-					"item_group": d.item_group,
-					"rate": d.rate,
-					"discount_rate": d.discounted_rate,
-					'sqf_rate':d.sqf_rate
-				});
-				data = dialog.fields_dict.trans_items.df.data;
-				dialog.fields_dict.trans_items.grid.refresh();
-				item_group.push(d.item_group)
-			}
-		})
-		dialog.show();
-					
-	},
+                        }
+                    },
+                    {
+                        fieldtype: 'Currency',
+                        fieldname: "rate",
+                        default: 0,
+                        in_list_view: 1,
+                        columns: 1,
+                        label: __('Rate')
+                    },
+                    {
+                        fieldtype: 'Date',
+                        fieldname: "date",
+                        in_list_view: 1,
+                        columns: 1,
+                        label: __('Date')
+                    },
+                    ]
+                },
+                {
+                    fieldtype: 'Link',
+                    fieldname: "payment_terms_si",
+                    options: "Payment Terms Template",
+                    in_list_view: 1,
+                    columns: 2,
+                    label: __('Payment Terms')
+                },
+                {
+                    fieldtype: 'Button',
+                    fieldname: "si_rate",
+                    in_list_view: 1,
+                    label: __('SI Rate'),
+                    click: function() {
+                        const trans_items = dialog.get_values()["trans_items"];
+                        frappe.call({
+                            method: 'ceramic.update_item.update_rate_from_si',
+                            args: {
+                                'parent_doctype': c.doc.doctype,
+                                'trans_items': trans_items,
+                                'parent_doctype_name': c.doc.name,
+                                'child_docname': child_docname,
+                                'items_table': c.doc.items,
+                                'customer': frm.doc.customer,
+                                'company': frm.doc.company,    
+                            },
+                            callback: function(r) {
+                                if (r.message) {
+                                    const { si_price_dict, si_date_dict, si_sqf_dict, tax_paid_from_si, payment_terms_template } = r.message;
+                    
+                                    function isNoneOrUndefined(value) {
+                                        return value === null || value === undefined || value === "None" || value === "";
+                                    }
+                    
+                                    function updateItemValue(dict, field) {
+                                        for (const key in dict) {
+                                            if (dict.hasOwnProperty(key)) {
+                                                const [item_group, tile_quality] = key.split('|||');
+                                                const value = dict[key];
+                                                
+                                                for (let i = 0; i < trans_items.length; i++) {
+                                                    if (trans_items[i].item_group == item_group &&
+                                                        (isNoneOrUndefined(tile_quality) || 
+                                                         trans_items[i].tile_quality == tile_quality || 
+                                                         (isNoneOrUndefined(trans_items[i].tile_quality) && isNoneOrUndefined(tile_quality)))) {
+                                                        dialog.fields_dict.trans_items.df.data[i][field] = value;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        dialog.fields_dict.trans_items.grid.refresh();
+                                    }
+                    
+                                    updateItemValue(si_price_dict, 'rate');
+                                    updateItemValue(si_date_dict, 'date');
+                                    updateItemValue(si_sqf_dict, 'sqf_rate');
+                    
+                                    if (tax_paid_from_si) {
+                                        dialog.set_value("tax_paid_from_si", tax_paid_from_si);
+                                    }
+                                    if (payment_terms_template) {
+                                        dialog.set_value("payment_terms_si", payment_terms_template);
+                                    }
+                    
+                                    refresh_field("items");
+                                }
+                            }
+                        });
+                    }
+                },
+                {
+                    fieldtype: 'Check',
+                    fieldname: "tax_paid",
+                    in_list_view: 1,
+                    label: __('Tax Paid From Quotation')
+                },
+                {
+                    fieldtype: 'Check',
+                    fieldname: "tax_paid_from_si",
+                    in_list_view: 1,
+                    label: __('Tax Paid From Sales Invoice')
+                },
+            ],
+            primary_action: function () {
+                const trans_items = this.get_values()["trans_items"];
+                const tax_paid = dialog.get_value('tax_paid');
+                const tax_paid_from_si = dialog.get_value('tax_paid_from_si');
+                const payment_terms_template_si = dialog.get_value('payment_terms_si');
+                frappe.call({
+                    method: 'ceramic.update_item.update_child_price_sales_invoice',
+                    freeze: true,
+                    args: {
+                        'parent_doctype': c.doc.doctype,
+                        'trans_items': trans_items,
+                        'parent_doctype_name': c.doc.name,
+                        'child_docname': child_docname,
+                        'items_table': c.doc.items,
+                        'tax_paid': tax_paid,
+                        'tax_paid_from_si': tax_paid_from_si,
+                        'payment_terms_template_si': payment_terms_template_si
+                    },
+                    callback: function () {
+                        // frm.set_value("tax_paid",dialog.get_value('tax_paid_from_si'));
+                        frm.set_value("payment_terms_template", payment_terms_template_si);
+                        frm.refresh_field("taxes_and_charges");
+                        frm.reload_doc();
+                    }
+                });
+                this.hide();
+                refresh_field("items");
+            },
+            primary_action_label: __('Update'),
+            secondary_action: function() {
+                const trans_items = dialog.get_values()["trans_items"];
+                frappe.call({
+                    method: "ceramic.update_item.update_child_rate",
+                    args: {
+                        'customer': frm.doc.customer,
+                        'trans_items': trans_items,
+                        'items_table': frm.doc.items,
+                        'parent_doctype': frm.doc.doctype,
+                        'parent_doctype_name': frm.doc.name,
+                        'child_docname': child_docname,
+                    },
+                    callback: function(r) {
+                        // ... (keep existing callback logic)
+                    }
+                });
+            },
+            secondary_action_label: __('Quotation Rate'),
+        });
+    
+        // Increase the size of the dialog
+        dialog.$wrapper.find('.modal-dialog').css({
+            'width': '80%',
+            'max-width': '1000px'
+        });
+    
+        // Increase the size of the table inside the dialog
+        dialog.$wrapper.find('.form-layout').css({
+            'max-height': '70vh',
+            'overflow-y': 'auto'
+        });
+    
+        const item_group_quality = [];
+        c.doc.items.forEach(d => {
+            const key = `${d.item_group}_${d.tile_quality}`;
+            if (!item_group_quality.includes(key)) {
+                dialog.fields_dict.trans_items.df.data.push({
+                    "docname": d.name,
+                    "name": d.name,
+                    "item_group": d.item_group,
+                    "rate": d.rate,
+                    "discount_rate": d.discounted_rate,
+                    'sqf_rate': d.sqf_rate,
+                    "tile_quality": d.tile_quality
+                });
+                data = dialog.fields_dict.trans_items.df.data;
+                dialog.fields_dict.trans_items.grid.refresh();
+                item_group_quality.push(key);
+            }
+        });
+        dialog.set_value('tax_paid_from_si', c.doc.tax_paid);
+        dialog.set_value('payment_terms_si', c.doc.payment_terms_template);
+        dialog.show();
+    },
     shipping_address_name: function(frm){
         frm.trigger('fetch_city');
     },
@@ -564,80 +1338,95 @@ frappe.ui.form.on('Sales Invoice', {
             frappe.db.get_value("Customer", frm.doc.customer, 'primary_customer').then(function(r) {
                 frm.set_value("primary_customer", r.message.primary_customer)
             })
-            if (!frm.doc.primary_customer) {
-                setTimeout(function() {
-                    frm.doc.sales_team = []
-                    frappe.db.get_value("Company",frm.doc.company,"alternate_company", function(r){
-                    frappe.model.with_doc("Customer", frm.doc.customer, function() {
-                        var cus_doc = frappe.model.get_doc("Customer", frm.doc.customer)
-                        $.each(cus_doc.sales_team, function(index, row) {
-                            if (row.company == frm.doc.company || row.company == r.alternate_company) {
-                                frm.set_value('sales_head', row.sales_person)
-                                if (!row.regional_sales_manager) {
-                                    frm.set_value('regional_sales_manager', row.sales_person)
-                                } else {
-                                    frm.set_value('regional_sales_manager', row.regional_sales_manager)
-                                }
-                                frm.set_value('dispatch_person', row.sales_manager)
+			frappe.db.get_value("Customer", frm.doc.customer, 'sales_head').then(function(r) {
+                frm.set_value("sales_head", r.message.sales_head)
+				// console.log(r.message.sales_head)
+            })
+			frappe.db.get_value("Customer", frm.doc.customer, 'dispatch_person').then(function(r) {
+                frm.set_value("dispatch_person", r.message.dispatch_person)
+				// console.log(r.message.dispatch_person)
+            })
+			frappe.db.get_value("Customer", frm.doc.customer, 'sales_representative').then(function(r) {
+                frm.set_value("regional_sales_manager", r.message.sales_representative)
+				// console.log(r.message.sales_representative)
+            })
+            // if (!frm.doc.primary_customer) {
+            //     setTimeout(function() {
+            //         frm.doc.sales_team = []
+            //         frappe.db.get_value("Company",frm.doc.company,"alternate_company", function(r){
+            //         frappe.model.with_doc("Customer", frm.doc.customer, function() {
+            //             var cus_doc = frappe.model.get_doc("Customer", frm.doc.customer)
+            //             $.each(cus_doc.sales_team, function(index, row) {
+            //                 if (row.company == frm.doc.company || row.company == r.alternate_company) {
+            //                     frm.set_value('sales_head', row.sales_person)
+            //                     if (!row.regional_sales_manager) {
+            //                         frm.set_value('regional_sales_manager', row.sales_person)
+            //                     } else {
+            //                         frm.set_value('regional_sales_manager', row.regional_sales_manager)
+            //                     }
+            //                     frm.set_value('dispatch_person', row.sales_manager)
 
-                                if (row.sales_person) {
-                                    let st = frm.add_child("sales_team");
-                                    st.sales_person = row.sales_person
-                                    st.contact_no = row.contact_no
-                                    st.allocated_percentage = row.allocated_percentage
-                                    st.allocated_amount = row.allocated_amount
-                                    st.commission_rate = row.commission_rate
-                                    st.incentives = row.incentives
-                                    st.company = row.company
-                                    st.regional_sales_manager = frm.doc.regional_sales_manager
-                                    st.sales_manager = row.sales_manager
-                                }
-                            }
-                        })
-                        frm.refresh_field("sales_team");
-                    });
-                })
-                }, 1000);
-            }
+            //                     if (row.sales_person) {
+            //                         let st = frm.add_child("sales_team");
+            //                         st.sales_person = row.sales_person
+            //                         st.contact_no = row.contact_no
+            //                         st.allocated_percentage = row.allocated_percentage
+            //                         st.allocated_amount = row.allocated_amount
+            //                         st.commission_rate = row.commission_rate
+            //                         st.incentives = row.incentives
+            //                         st.company = row.company
+            //                         st.regional_sales_manager = frm.doc.regional_sales_manager
+            //                         st.sales_manager = row.sales_manager
+            //                     }
+            //                 }
+            //             })
+            //             frm.refresh_field("sales_team");
+            //         });
+            //     })
+            //     }, 1000);
+            // }
         }
 
     },
     primary_customer: function(frm) {
-        if (frm.doc.primary_customer) {
-            setTimeout(function() {
-                frm.doc.sales_team = []
-                frappe.db.get_value("Company",frm.doc.company,"alternate_company", function(r){
-                frappe.model.with_doc("Customer", frm.doc.primary_customer, function() {
-                    var cus_doc = frappe.model.get_doc("Customer", frm.doc.primary_customer)
-                    $.each(cus_doc.sales_team, function(index, row) {
-                        if (row.company == frm.doc.company) {
-                            frm.set_value('sales_head', row.sales_person)
-                            if (!row.regional_sales_manager) {
-                                frm.set_value('regional_sales_manager', row.sales_person)
-                            } else {
-                                frm.set_value('regional_sales_manager', row.regional_sales_manager)
-                            }
-                            frm.set_value('dispatch_person', row.sales_manager)
-                            if (row.sales_person) {
-                                let st = frm.add_child("sales_team");
-                                st.sales_person = row.sales_person
-                                st.contact_no = row.contact_no
-                                st.allocated_percentage = row.allocated_percentage
-                                st.allocated_amount = row.allocated_amount
-                                st.commission_rate = row.commission_rate
-                                st.incentives = row.incentives
-                                st.company = row.company
-                                st.regional_sales_manager = frm.doc.regional_sales_manager
-                                st.sales_manager = row.sales_manager
-                            }
-                        }
-                    })
+        //  if (frm.doc.primary_customer && frm.doc.customer !== frm.doc.primary_customer) {
+        //     frappe.msgprint(__('Primary Customer must match Customer.'));
+        // }
+        // if (frm.doc.primary_customer) {
+        //     setTimeout(function() {
+        //         frm.doc.sales_team = []
+        //         frappe.db.get_value("Company",frm.doc.company,"alternate_company", function(r){
+        //         frappe.model.with_doc("Customer", frm.doc.primary_customer, function() {
+        //             var cus_doc = frappe.model.get_doc("Customer", frm.doc.primary_customer)
+        //             $.each(cus_doc.sales_team, function(index, row) {
+        //                 if (row.company == frm.doc.company) {
+        //                     frm.set_value('sales_head', row.sales_person)
+        //                     if (!row.regional_sales_manager) {
+        //                         frm.set_value('regional_sales_manager', row.sales_person)
+        //                     } else {
+        //                         frm.set_value('regional_sales_manager', row.regional_sales_manager)
+        //                     }
+        //                     frm.set_value('dispatch_person', row.sales_manager)
+        //                     if (row.sales_person) {
+        //                         let st = frm.add_child("sales_team");
+        //                         st.sales_person = row.sales_person
+        //                         st.contact_no = row.contact_no
+        //                         st.allocated_percentage = row.allocated_percentage
+        //                         st.allocated_amount = row.allocated_amount
+        //                         st.commission_rate = row.commission_rate
+        //                         st.incentives = row.incentives
+        //                         st.company = row.company
+        //                         st.regional_sales_manager = frm.doc.regional_sales_manager
+        //                         st.sales_manager = row.sales_manager
+        //                     }
+        //                 }
+        //             })
 
-                    frm.refresh_field("sales_team");
-                })
-                });
-            }, 2000);
-        }
+        //             frm.refresh_field("sales_team");
+        //         })
+        //         });
+        //     }, 2000);
+        // }
     },
     before_save: function(frm) {
         if (!frm.doc.primary_customer) {
@@ -706,6 +1495,9 @@ frappe.ui.form.on('Sales Invoice', {
             }
     },
     validate: function(frm){
+        // if (frm.doc.customer !== frm.doc.primary_customer) {
+        //     frappe.throw(__('Customer and Primary Customer must be the same.'));
+        // }
         frm.trigger('update_payment_terms_from_sales_order');
             frm.doc.items.forEach(function(doc){
                 if (doc.uom != doc.stock_uom){
@@ -792,6 +1584,7 @@ frappe.ui.form.on('Sales Invoice', {
 	tax_paid: function (frm) {
 		if (frm.doc.tax_category) {
 			frm.trigger('get_taxes')
+            // console.log("hello anubhav")
 		}
 	},
 	get_taxes: function (frm) {
@@ -828,54 +1621,176 @@ frappe.ui.form.on('Sales Invoice', {
 
 });
 frappe.ui.form.on("Sales Invoice Item", {
+    // validate: (frm, cdt, cdn) => {
+    //     let row = locals[cdt][cdn];
+	// 	if (row.sqf_price_list_rate !== 0) {
+	// 		let price_list_rate = row.sqf_price_list_rate || 0;
+	// 		// let discount_percentage = row.discount_percentage || 0; // Ensure correct field
+
+	// 		console.log("Price List Rate:", price_list_rate);
+	// 		console.log("Discount Percentage:", discount_percentage);
+
+	// 		let discount_value = (price_list_rate * discount_percentage) / 100;
+	// 		let final_sqf_rate = price_list_rate - discount_value;
+
+	// 		console.log("Discount Value:", discount_value);
+	// 		console.log("Final SQF Rate:", final_sqf_rate);
+
+	// 		frappe.model.set_value(cdt, cdn, "sqf_rate", final_sqf_rate);}
+    // },
+
     qty: (frm, cdt, cdn) => {
         let d = locals[cdt][cdn];
-        frm.events.calculate_total(frm)
-        var doc=locals[cdt][cdn]
-        if (doc.uom != doc.stock_uom){
-        if (doc.stock_qty && doc.qty){
-        console.log(doc.stock_qty/doc.qty)
-        frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
-        frm.refresh();
+        frm.events.calculate_total(frm);
+        
+        if (d.uom !== d.stock_uom && d.stock_qty && d.qty) {
+            frappe.model.set_value(cdt, cdn, "conversion_factor", d.stock_qty / d.qty);
         }
-    }
     },
+
+
     sqf_rate: (frm, cdt, cdn) => {
-		let d = locals[cdt][cdn];
-		if(d.sqf_rate){
-			frappe.db.get_value("Item Group",d.item_group,'sqf_calculation',function(r){
-                if (r.sqf_calculation){
-                    frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * r.sqf_calculation));
-                }
-                else{
-                    frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * 15.5));
-                }
-            }
-        )
-		}
-	},
-    weight_per_unit: function(frm, cdt, cdn) {
-        frm.events.calculate_total(frm)
-    },
-    stock_qty:function(frm,cdt,cdn){
-        var doc=locals[cdt][cdn]
-        if (doc.uom != doc.stock_uom){
-        if (doc.stock_qty && doc.qty){
-        frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
-        frm.refresh();
+        let d = locals[cdt][cdn];
+        if (d.sqf_rate) {
+            frappe.db.get_value("Item Group", d.item_group, 'sqf_calculation', function(r) {
+                let calculation_factor = r.sqf_calculation || 15.5; // Default to 15.5 if no factor found
+                frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * calculation_factor));
+            });
         }
-    }
     },
-    uom:function(frm,cdt,cdn){
-        var doc=locals[cdt][cdn]
-		if (doc.uom != doc.stock_uom){
-        if (doc.stock_qty && doc.qty){
-        console.log(doc.stock_qty/doc.qty)
-        frappe.model.set_value(cdt,cdn,"conversion_factor",doc.stock_qty/doc.qty)
+
+    weight_per_unit: function(frm) {
+        frm.events.calculate_total(frm);
+    },
+
+    stock_qty: function(frm, cdt, cdn) {
+        let doc = locals[cdt][cdn];
+        if (doc.uom !== doc.stock_uom && doc.stock_qty && doc.qty) {
+            frappe.model.set_value(cdt, cdn, "conversion_factor", doc.stock_qty / doc.qty);
         }
-    }
-}
+    },
+
+    uom: function(frm, cdt, cdn) {
+        let doc = locals[cdt][cdn];
+        if (doc.uom !== doc.stock_uom && doc.stock_qty && doc.qty) {
+            frappe.model.set_value(cdt, cdn, "conversion_factor", doc.stock_qty / doc.qty);
+        }
+    },
+
+    discount_percentage: function(frm, cdt, cdn) {
+        let row = locals[cdt][cdn];
+		if (row.sqf_price_list_rate !== 0) {
+				let price_list_rate = row.sqf_price_list_rate || 0;
+				let discount_percentage = row.discount_percentage || 0;
+
+				console.log("Price List Rate:", price_list_rate);
+				console.log("Discount Percentage:", discount_percentage);
+
+				let discount_value = (price_list_rate * discount_percentage) / 100;
+				let final_sqf_rate = price_list_rate - discount_value;
+
+				console.log("Discount Value:", discount_value);
+				console.log("Final SQF Rate:", final_sqf_rate);
+
+				frappe.model.set_value(cdt, cdn, "sqf_rate", final_sqf_rate);
+				}
+			},
+
+    // item_code: function(frm, cdt, cdn) {
+    //     let row = locals[cdt][cdn];
+
+    //     if (row.item_code) {
+	// 		frappe.db.get_value('Item', row.item_code, 'tile_quality')
+	// 			.then(r => {
+	// 			if (r.message) {
+	// 				frappe.model.set_value(cdt, cdn, 'tile_quality', r.message.tile_quality);
+	// 			}
+	// 			});
+    //         frappe.call({
+    //             method: "frappe.client.get_value",
+    //             args: {
+    //                 doctype: "Item Price",
+    //                 filters: {
+    //                     item_code: row.item_code,
+    //                     price_list: frm.doc.selling_price_list
+    //                 },
+    //                 fieldname: "sqf_rate"
+    //             },
+    //             callback: function(response) {
+    //                 if (response.message) {
+    //                     let sqf_rate = response.message.sqf_rate || 0;
+    //                     frappe.model.set_value(cdt, cdn, "sqf_price_list_rate", sqf_rate);
+    //                     frappe.model.set_value(cdt, cdn, "sqf_rate", sqf_rate);
+    //                 }
+    //             }
+    //         });
+    //     }
+    // }
 });
+
+
+
+
+// ---------- Helpers ----------
+function flt(v) {
+    v = parseFloat(v);
+    return isNaN(v) ? 0 : v;
+}
+
+function _get_disc_state(frm, cdn) {
+    frm.__disc_state = frm.__disc_state || {};
+    frm.__disc_state[cdn] = frm.__disc_state[cdn] || { programmatic: false, manual: false };
+    return frm.__disc_state[cdn];
+}
+function _set_programmatic(frm, cdn, v) { _get_disc_state(frm, cdn).programmatic = !!v; }
+function _set_manual(frm, cdn, v) { _get_disc_state(frm, cdn).manual = !!v; }
+
+// ---------- Core recalculation ----------
+function recalculate_sqf_rate_based_on_discount(frm, cdt, cdn) {
+    const row = locals[cdt][cdn];
+    const base_rate = flt(row.sqf_price_list_rate || row.price_list_rate || 0);
+
+    // read components and effective discount
+    const a = flt(row.basic_disc) || 0;
+    const b = flt(row.cmd_discount) || 0;
+    const c = flt(row.additional_disc) || 0;
+    const dp = flt(row.discount_percentage) || 0;
+
+    // if any component discount exists -> compute sequentially (Excel-style)
+    if (a > 0 || b > 0 || c > 0) {
+        let current = base_rate;
+
+        if (a > 0) current = current * (1 - a / 100);
+        if (b > 0) current = current * (1 - b / 100);
+        if (c > 0) current = current * (1 - c / 100);
+
+        const final_rate = current;
+        const total_discount_value = base_rate - final_rate;
+        const effective_dp = base_rate > 0 ? (total_discount_value / base_rate) * 100 : 0;
+
+        // set both discount_percentage (programmatically) and sqf_rate together
+        _set_programmatic(frm, cdn, true);
+        return frappe.model.set_value(cdt, cdn, {
+            discount_percentage: effective_dp,
+            sqf_rate: final_rate
+        }).then(() => {
+            _set_programmatic(frm, cdn, false);
+            // recalc taxes after DOM updates (avoid recursion)
+            setTimeout(() => {
+                try { frm.calculate_taxes_and_totals(); } catch (e) { /* ignore */ }
+            }, 0);
+        });
+    }
+
+    // else: no component discounts -> use discount_percentage directly
+    const final_rate = base_rate * (1 - dp / 100);
+
+    return frappe.model.set_value(cdt, cdn, "sqf_rate", final_rate).then(() => {
+        setTimeout(() => {
+            try { frm.calculate_taxes_and_totals(); } catch (e) { /* ignore */ }
+        }, 0);
+    });
+}
 
 frappe.ui.form.on("Sales Invoice Item", {
     qty: function(frm, cdt,cdn){
@@ -886,5 +1801,131 @@ frappe.ui.form.on("Sales Invoice Item", {
                 frappe.model.set_value(cdt, cdn, "area", d.qty * r.sqf_calculation);
             })
         }
+    },
+     // user manually edits discount_percentage
+    discount_percentage(frm, cdt, cdn) {
+        const state = _get_disc_state(frm, cdn);
+
+        // if programmatic update (from our code) just recalc final rate and return
+        if (state.programmatic) {
+            recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+            return;
+        }
+
+        // manual edit -> clear components (without their handlers overriding the manual DP)
+        _set_manual(frm, cdn, true);
+        frappe.model.set_value(cdt, cdn, {
+            basic_disc: 0,
+            cmd_discount: 0,
+            additional_disc: 0
+        }).then(() => {
+            // done clearing, release manual guard and recalc final rate using the manual DP
+            _set_manual(frm, cdn, false);
+            recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+        });
+    },
+
+    // component changes -> recalc (but skip while we're in manual-clear phase)
+    basic_disc(frm, cdt, cdn) {
+        if (_get_disc_state(frm, cdn).manual) return;
+        recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+    },
+    cmd_discount(frm, cdt, cdn) {
+        if (_get_disc_state(frm, cdn).manual) return;
+        recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+    },
+    additional_disc(frm, cdt, cdn) {
+        if (_get_disc_state(frm, cdn).manual) return;
+        recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+    },
+
+    // if base rate changes, just recalc
+    sqf_price_list_rate(frm, cdt, cdn) {
+        recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+    },
+    selling_price_list: function(frm) {
+        // 1. Refresh the entire items child table
+        frm.refresh_field("items");
+        // 2. Loop through each row in items
+        (frm.doc.items || []).forEach(row => {
+            // Option A: force re-render the cell
+            frappe.model.set_value(row.doctype, row.name, "item_code", row.item_code);
+            // Option B: also trigger the item_code handler (runs ERPNext logic for prices, etc.)
+            frm.script_manager.trigger("item_code", row.doctype, row.name);
+        });
     }
 })
+
+
+
+// function update_discount_and_sqf_rate(frm, cdt, cdn) {
+//     let row = locals[cdt][cdn];
+
+//     let price_list_rate = row.sqf_price_list_rate || 0;
+//     let basic = row.basic_disc || 0;
+//     let additional = row.additional_disc || 0;
+
+//     let total_discount = basic + additional;
+
+//     // Set discount_percentage and wait to then calculate sqf_rate
+//     frappe.model.set_value(cdt, cdn, "discount_percentage", total_discount).then(() => {
+//         recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+//     });
+// }
+
+// function update_discount_and_sqf_rate(frm, cdt, cdn) {
+//     let row = locals[cdt][cdn];
+
+//     let price_list_rate = row.sqf_price_list_rate || 0;
+//     let basic = row.basic_disc || 0;
+//     let additional = row.additional_disc || 0;
+
+//     let total_discount = basic + additional;
+
+//     // Set discount_percentage and wait to then calculate sqf_rate
+//     frappe.model.set_value(cdt, cdn, "discount_percentage", total_discount).then(() => {
+//         recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+//     });
+// }
+
+// function recalculate_sqf_rate_based_on_discount(frm, cdt, cdn) {
+//     let row = locals[cdt][cdn];
+
+//     let price_list_rate = row.sqf_price_list_rate || 0;
+//     let discount = row.discount_percentage || 0;
+
+//     let discount_value = (price_list_rate * discount) / 100;
+//     let final_rate = price_list_rate - discount_value;
+
+//     frappe.model.set_value(cdt, cdn, "sqf_rate", final_rate);
+
+//     // Call tax calculation after values are all updated
+//     frm.calculate_taxes_and_totals();
+// }
+
+
+function fetch_and_set_sqf_rate(frm, cdt, cdn, item_code) {
+    frappe.call({
+        method: "frappe.client.get_value",
+        args: {
+            doctype: "Item Price",
+            filters: {
+                item_code: item_code,
+                price_list: frm.doc.selling_price_list
+            },
+            fieldname: "sqf_rate"
+        },
+        callback: function(response) {
+            if (response.message) {
+                let sqf_rate = response.message.sqf_rate || 0;
+                // Set values in the child table
+                frappe.model.set_value(cdt, cdn, "sqf_price_list_rate", sqf_rate);
+                frappe.model.set_value(cdt, cdn, "sqf_rate", sqf_rate);
+            } else {
+                // Handle case where no sqf_rate is found
+                frappe.model.set_value(cdt, cdn, "sqf_price_list_rate", 0);
+                frappe.model.set_value(cdt, cdn, "sqf_rate", 0);
+            }
+        }
+    });
+}

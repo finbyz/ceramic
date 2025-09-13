@@ -6,7 +6,6 @@ cur_frm.fields_dict.taxes_and_charges.get_query = function(doc) {
 		}
 	}
 };
-
 this.frm.cscript.onload = function (frm) {
 		this.frm.set_query("item_code", "items", function (doc) {
 			return {
@@ -21,6 +20,13 @@ this.frm.cscript.onload = function (frm) {
 }
 frappe.ui.form.on('Purchase Invoice', {
 	refresh: function(frm){
+    
+		if (frm.doc.docstatus == 1) {
+            cur_frm.add_custom_button(__('Purchase Invoice Testing'), function() {
+                frm.events.make_purchase_invoice_test(frm);
+            }, __('Create'));
+        }
+		
 		if (frm.doc.amended_from && frm.doc.__islocal && frm.doc.docstatus == 0){
 			frm.set_value("pi_ref", null);
 		}
@@ -38,7 +44,53 @@ frappe.ui.form.on('Purchase Invoice', {
                 frm.set_value('cost_center', r.cost_center)
             })
         }
+		
+        if (frm.doc.docstatus === 1 && frm.doc.authority == "Unauthorized") {
+            frm.add_custom_button("Force Cancel", () => {
+                frappe.call({
+                    method: "ceramic.ceramic.doc_events.purchase_invoice.unlink_and_cancel_invoice",
+                    args: {
+                        pi_name: frm.doc.name
+                    },
+                });
+            });
+        }
 	},
+	// make_purchase_invoice_test: function(frm) {
+	// 	frappe.call({
+	// 		method: "ceramic.ceramic.doc_events.purchase_invoice.create_test_purchase_invoice",
+	// 		args: {
+	// 			docname: frm.doc.name
+	// 		},
+	// 		callback: function(r) {
+	// 			if (!r.exc) {
+	// 				frappe.msgprint(__('Purchase Invoice created: ') + r.message);
+	// 				frm.reload_doc();
+	// 			}
+	// 		}
+	// 	});
+	// },
+	make_purchase_invoice_test: function(frm) {
+	frappe.call({
+		method: "ceramic.ceramic.doc_events.purchase_invoice.create_test_purchase_invoice",
+		args: {
+			docname: frm.doc.name
+		},
+		callback: function(r) {
+				if (r && !r.exc && r.message && (r.message.name || typeof r.message === 'string')) {
+					const invoice_name = r.message.name || r.message;
+                    frappe.show_alert({
+                        message: __('Purchase Invoice {0} created successfully : ', [invoice_name]),
+                        title: __('Purchase Invoice Created'),
+                        indicator: 'green',
+                    });
+					setTimeout(() => {
+                    frappe.set_route('Form', 'Purchase Invoice', invoice_name);
+                }, 1500);
+				}
+		}
+	});
+},
 	// onload: function(frm){
 	// 	frm.set_value("cost_center", "")
 	// },
@@ -76,5 +128,71 @@ frappe.ui.form.on('Purchase Invoice', {
 		if (frm.doc.__islocal){
 			frm.trigger('naming_series');
 		}
-	}
+	},
+	onload(frm) {
+		frm.ignore_doctypes_on_cancel_all = ["Purchase Invoice"]
+        if (frm.is_new() && !frm.doc.bill_date) {
+            frm.set_value('bill_date', frm.doc.posting_date || frappe.datetime.get_today());
+        }
+    },
+	posting_date(frm) {
+        // Set bill_date equal to posting_date
+        frm.set_value('bill_date', frm.doc.posting_date);
+    },
+	buying_price_list: function(frm) {
+        // Loop through items and update sqf_rate based on selected buying_price_list
+        (frm.doc.items || []).forEach(row => {
+            if (row.item_code) {
+                frappe.call({
+                    method: "frappe.client.get_value",
+                    args: {
+                        doctype: "Item Price",
+                        filters: {
+                            item_code: row.item_code,
+                            price_list: frm.doc.buying_price_list
+                        },
+                        fieldname: "sqf_rate"
+                    },
+                    callback: function(r) {
+                        if (r.message) {
+                            frappe.model.set_value(row.doctype, row.name, "sqf_rate", r.message.sqf_rate || 0);
+                        }
+                    }
+                });
+            }
+        });
+    }
+});
+
+frappe.ui.form.on("Purchase Invoice Item", {
+    sqf_rate: function(frm, cdt, cdn) {
+        let d = locals[cdt][cdn];
+        if (!d.sqf_rate) return;
+
+        frappe.db.get_value("Item Group", d.item_group, "sqf_calculation").then(r => {
+            let factor = (r && r.message && r.message.sqf_calculation) || 15.5;
+            frappe.model.set_value(cdt, cdn, "rate", flt(d.sqf_rate) * flt(factor));
+        });
+    },
+    item_code: function(frm, cdt, cdn) {
+        let d = locals[cdt][cdn];
+        if (!d.item_code || !frm.doc.buying_price_list) return;
+
+        frappe.call({
+            method: "frappe.client.get_value",
+            args: {
+                doctype: "Item Price",
+                filters: {
+                    item_code: d.item_code,
+                    price_list: frm.doc.buying_price_list
+                },
+                fieldname: "sqf_rate"
+            },
+            callback: function(r) {
+                if (r.message) {
+                    frappe.model.set_value(cdt, cdn, "sqf_rate", r.message.sqf_rate || 0);
+                }
+            }
+        });
+    }
 });

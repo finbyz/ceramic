@@ -177,6 +177,7 @@ function whatsapp_dialog(report){
         ],
         primary_action_label: 'Send',
         primary_action(values) {
+			
 			var filters={};
 			report.filters.forEach(function(lst){
 				if (lst.value){
@@ -201,7 +202,8 @@ function whatsapp_dialog(report){
 							'subtitle':"Filters",
 							'data': data,
 							'columns': columns,
-							'filters':filters
+							'filters':filters,
+							'can_use_smaller_font': false
 						});
 						const base_url = frappe.urllib.get_base_url();
 						const print_css = frappe.boot.print_css;
@@ -214,7 +216,8 @@ function whatsapp_dialog(report){
 							landscape:true,
 							lang: frappe.boot.lang,
 							layout_direction: frappe.utils.is_rtl() ? "rtl" : "ltr",
-							columns: d.message[0]
+							columns: d.message[0],
+							can_use_smaller_font: false 
 					});
 					
 					frappe.call({
@@ -225,7 +228,7 @@ function whatsapp_dialog(report){
 						},
 						callback: function(p){
 							var v = dialog.get_values();
-							frappe.show_alert({message:__("Sending Whatsapp..."), indicator:'green'})
+							frappe.show_alert({message:__("Starting Whatsapp..."), indicator:'green'})
 							frappe.call({
 								method:"ceramic.ceramic.report.party_ledger_ceramic.party_ledger_ceramic.get_report_pdf_whatsapp",
 								args:{
@@ -298,3 +301,17 @@ function create_account_reco(posting_date,company,alternate_company,account,alte
 
 	
 }
+
+frappe.realtime.on("whatsapp_alert", (data) => {
+    frappe.show_alert({
+        message: __(data.message),
+        indicator: data.indicator || 'green'
+    });
+});
+
+frappe.realtime.on("whatsapp_error", (data) => {
+    frappe.show_alert({
+        message: __(data.message),
+        indicator: data.indicator || 'green'
+    });
+});

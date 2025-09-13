@@ -58,5 +58,5 @@ def set_missing_item_details(self, for_validate=False):
                 if ret.get("pricing_rules"):
                     self.apply_pricing_rule_on_items(item, ret)
 
-        if self.doctype == "Purchase Invoice":
-            self.set_expense_account(for_validate)
+        # if self.doctype == "Purchase Invoice":
+        #     self.set_expense_account(for_validate)

@@ -108,8 +108,8 @@ app_logo_url = "/files/millennium-icon.png"
 
 # include js, css files in header of desk.html
 # app_include_css = ["ceramic.bundle.css"]
-app_include_js = ["ceramic.bundle.js"]
-
+# app_include_js = ["ceramic.bundle.js"]
+# app_include_js=["/assets/ceramic/js/report_override/party_ledger.js"]
 # include js, css files in header of web template
 # web_include_css = "/assets/ceramic/css/ceramic.css"
 # web_include_js = "/assets/ceramic/js/ceramic.js"
@@ -120,7 +120,9 @@ app_include_js = ["ceramic.bundle.js"]
 # doctype_js = {"doctype" : "public/js/doctype.js"}
 doctype_list_js = {
 	"Pick List" : "public/js/doctype_js/pick_list_list.js",
-	"Sales Order" : "public/js/doctype_js/sales_order_list.js"
+	"Sales Order" : "public/js/doctype_js/sales_order_list.js",
+	"Purchase Invoice" : "public/js/doctype_js/purchase_invoice_list.js",
+	"Sales Invoice" : "public/js/doctype_js/sales_invoice_list.js"
 }
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -379,9 +381,12 @@ doc_events = {
 		"on_submit": "ceramic.ceramic.doc_events.sales_invoice.on_submit",
 		"before_update_after_submit": "ceramic.ceramic.doc_events.sales_invoice.before_update_after_submit",
 		"on_cancel": "ceramic.ceramic.doc_events.sales_invoice.on_cancel",
+		"before_cancel": "ceramic.ceramic.doc_events.sales_invoice.before_cancel",
+
 		"on_trash": "ceramic.ceramic.doc_events.sales_invoice.on_trash",
 		"before_submit": "ceramic.ceramic.doc_events.sales_invoice.before_submit",
-		"on_update_after_submit": "ceramic.ceramic.doc_events.sales_invoice.on_update_after_submit"
+		"on_update_after_submit": "ceramic.ceramic.doc_events.sales_invoice.on_update_after_submit",
+		"on_amend":"ceramic.ceramic.doc_events.sales_invoice.on_amend"
 	},
 	"Purchase Order": {
 		#"before_naming": "ceramic.api.before_naming",
@@ -414,8 +419,9 @@ doc_events = {
 			"ceramic.ceramic.doc_events.purchase_invoice.validate"
 		],
 		"on_submit": "ceramic.ceramic.doc_events.purchase_invoice.on_submit",
+		"before_cancel": "ceramic.ceramic.doc_events.purchase_invoice.before_cancel",
 		"on_cancel": "ceramic.ceramic.doc_events.purchase_invoice.on_cancel",
-		"on_trash": "ceramic.ceramic.doc_events.purchase_invoice.on_trash",
+		"on_amend":"ceramic.ceramic.doc_events.purchase_invoice.on_amend"
 	},
 	"BOM": {
 		"before_naming": "ceramic.ceramic.doc_events.bom.before_naming",
@@ -480,3 +486,9 @@ doc_events = {
 from ceramic.ceramic.override.sales_analytics_report import get_groups as group
 from erpnext.selling.report.sales_analytics.sales_analytics import Analytics
 Analytics.get_groups=group
+
+
+
+from finbyzerp.finbyzerp.report.party_ledger import party_ledger 
+from ceramic.ceramic.override import party_ledger_report
+party_ledger.execute=party_ledger_report.execute

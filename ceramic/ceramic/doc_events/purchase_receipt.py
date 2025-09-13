@@ -54,6 +54,7 @@ def make_purchase_invoice(source_name, target_doc=None):
 		doc.run_method("calculate_taxes_and_totals")
 		target.update_stock = 1
 		target.expense_account = ""
+		target.dont_replicate = 1
 
 		alternate_company = frappe.db.get_value("Company", source.company, "alternate_company")
 
@@ -121,7 +122,7 @@ def make_purchase_invoice(source_name, target_doc=None):
 			"field_map": {
 				"supplier_warehouse":"supplier_warehouse",
 				"is_return": "is_return",
-				"posting_date":"posting_date",
+				"posting_date":"posting_date"
 			},
 			"field_no_map":{
 				"credit_to"

@@ -49,13 +49,14 @@ class AccountsReceivablePrimaryCustomer(ReceivablePayableReport):
 
 			self.data.append(row)
 			self.data = sorted(self.data, key = lambda i: (i['primary_customer'], i['party']))
-		
+
 		last_remark_map_data, second_last_remark_map_data = self.remark_map()
 		reco_map_data = self.get_account_reco_details()
 		
 		self.get_range_wise_data()
 
 		for row in self.data:
+			row["customer_name"]=frappe.db.get_value("Customer",row.primary_customer,"customer_name")
 			filters = json.dumps({
 				'primary_customer': row.primary_customer,
 				'from_date': self.filters.get('from_date'),
@@ -281,6 +282,7 @@ class AccountsReceivablePrimaryCustomer(ReceivablePayableReport):
 	def get_columns(self):
 		self.columns = []
 		self.add_column(_('Primary Customer'), fieldname='primary_customer', fieldtype='Data')
+		self.add_column(_('Customer Name'), fieldname='customer_name', fieldtype='Data')
 		self.add_column(_('Sales Head'), fieldname='sales_person', fieldtype='Data')
 		self.add_column(_('RSM'), fieldname='regional_sales_manager', fieldtype='Data')
 		self.add_column(_('Sales Manager'), fieldname='sales_manager', fieldtype='Data')

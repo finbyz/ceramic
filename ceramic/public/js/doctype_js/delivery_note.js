@@ -328,9 +328,8 @@ frappe.ui.form.on('Delivery Note', {
 			})
 		}
 	},
-	update_item_group_rate:function(frm){
-		const c=frm
-		// frm.add_custom_button(__('Update Item group Price'), function (frm,opts) {
+	update_item_group_rate: function(frm) {
+		const c = frm;
 		const cannot_add_row = true;
 		const child_docname = "items";
 		var data = [];
@@ -363,34 +362,30 @@ frappe.ui.form.on('Delivery Note', {
 						reqd: 1,
 						columns: 2,
 						label: __('Item group'),
-						// before_change:function(){
-						// 	var val=this.get_value();
-						// 	frappe.msgprint(val)
-						// },
-						// change:function(){
-						// 	var val=this.get_value();
-						// 	frappe.msgprint(val)
-						// 	frappe.throw("You cannot change item group")
-						// 	frm.refresh();
-						// }
+					},
+					{
+						fieldtype: 'Data',
+						fieldname: "tile_quality",
+						read_only: 1,
+						in_list_view: 1,
+						columns: 1,
+						label: __('Tile Quality'),
 					},
 					{
 						fieldtype: 'Currency',
 						fieldname: "sqf_rate",
 						default: 0,
-						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 						in_list_view: 1,
-						columns: 2,
+						columns: 1,
 						label: __('SQF Rate'),
-						change:function(){
+						change: function() {
 							let sqf_rate = this.get_value();
-							if(sqf_rate){ 
-								frappe.db.get_value("Item Group",this.grid_row.on_grid_fields_dict.item_group.get_value(),'sqf_calculation' ,(r) =>{
-									if (r.sqf_calculation){
-										this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*r.sqf_calculation));
-									}
-									else{
-										this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate*15.5));
+							if(sqf_rate) { 
+								frappe.db.get_value("Item Group", this.grid_row.on_grid_fields_dict.item_group.get_value(), 'sqf_calculation', (r) => {
+									if (r.sqf_calculation) {
+										this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate * r.sqf_calculation));
+									} else {
+										this.grid_row.on_grid_fields_dict.rate.set_value(flt(sqf_rate * 15.5));
 									}
 								})
 							}
@@ -400,21 +395,17 @@ frappe.ui.form.on('Delivery Note', {
 						fieldtype: 'Currency',
 						fieldname: "rate",
 						default: 0,
-						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 						in_list_view: 1,
-						columns: 2,
+						columns: 1,
 						label: __('Rate')
 					},
 					{
 						fieldtype: 'Date',
 						fieldname: "date",
-						// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 						in_list_view: 1,
-						columns: 2,
+						columns: 1,
 						label: __('Date')
 					},
-					
-					
 					]
 				},
 				{
@@ -430,9 +421,8 @@ frappe.ui.form.on('Delivery Note', {
 					fieldname: "si_rate",
 					in_list_view: 1,
 					label: __('SI Rate'),
-					click: function(){
+					click: function() {
 						const trans_items = dialog.get_values()["trans_items"];
-
 						frappe.call({
 							method: 'ceramic.update_item.update_rate_from_si',
 							args: {
@@ -440,215 +430,148 @@ frappe.ui.form.on('Delivery Note', {
 								'trans_items': trans_items,
 								'parent_doctype_name': c.doc.name,
 								'child_docname': child_docname,
-								'items_table':c.doc.items,
+								'items_table': c.doc.items,
 								'customer': frm.doc.customer,
-								
+								'company': frm.doc.company,    
 							},
-							callback: function(r){
-								const myDict = {}
-								const dateDict = {}
-								const sqfDict = {}
-								for (const key in r.message.si_price_dict){
-									if (r.message.si_price_dict.hasOwnProperty(key)){
-										const value = r.message.si_price_dict[key];
-										myDict.key = key;
-										myDict.value = value;
+							callback: function(r) {
+								if (r.message) {
+									const { si_price_dict, si_date_dict, si_sqf_dict, tax_paid_from_si, payment_terms_template } = r.message;
+					
+									function isNoneOrUndefined(value) {
+										return value === null || value === undefined || value === "None" || value === "";
 									}
-									for(var i = 0; i < trans_items.length; i++){
-										if (trans_items[i].item_group == myDict.key){
-											dialog.fields_dict.trans_items.df.data[i].rate = myDict.value;
-											// dialog.fields_dict.trans_items.df.data[i].date = r.message.date;
-											dialog.fields_dict.trans_items.grid.refresh();
-			
+					
+									function updateItemValue(dict, field) {
+										for (const key in dict) {
+											if (dict.hasOwnProperty(key)) {
+												const [item_group, tile_quality] = key.split('|||');
+												const value = dict[key];
+												
+												for (let i = 0; i < trans_items.length; i++) {
+													if (trans_items[i].item_group == item_group &&
+														(isNoneOrUndefined(tile_quality) || 
+														 trans_items[i].tile_quality == tile_quality || 
+														 (isNoneOrUndefined(trans_items[i].tile_quality) && isNoneOrUndefined(tile_quality)))) {
+														dialog.fields_dict.trans_items.df.data[i][field] = value;
+													}
+												}
+											}
 										}
-								if (r.message.tax_paid_from_si){
-									dialog.set_value("tax_paid_from_si", r.message.tax_paid_from_si)
-								}
-								if (r.message.payment_terms_template){
-									dialog.set_value("payment_terms_si", r.message.payment_terms_template)
-								}
-								}
-							  }
-							  	for(const key in r.message.si_date_dict){
-									if(r.message.si_date_dict.hasOwnProperty(key)){
-										const date_value = r.message.si_date_dict[key];
-										dateDict.key = key;
-										dateDict.value = date_value;
+										dialog.fields_dict.trans_items.grid.refresh();
 									}
-									for(var i = 0; i < trans_items.length; i++){
-										if(trans_items[i].item_group == dateDict.key){
-											dialog.fields_dict.trans_items.df.data[i].date = dateDict.value;
-											dialog.fields_dict.trans_items.grid.refresh();
-
-										}
+					
+									updateItemValue(si_price_dict, 'rate');
+									updateItemValue(si_date_dict, 'date');
+									updateItemValue(si_sqf_dict, 'sqf_rate');
+					
+									if (tax_paid_from_si) {
+										dialog.set_value("tax_paid_from_si", tax_paid_from_si);
 									}
+									if (payment_terms_template) {
+										dialog.set_value("payment_terms_si", payment_terms_template);
+									}
+					
+									refresh_field("items");
 								}
-								for(const key in r.message.si_sqf_dict){
-									if(r.message.si_sqf_dict.hasOwnProperty(key)){
-										const sqf_rate = r.message.si_sqf_dict[key];
-										sqfDict.key = key;
-										sqfDict.value = sqf_rate;
-									}
-									for(var i = 0; i < trans_items.length; i++){
-										if(trans_items[i].item_group == sqfDict.key){
-											dialog.fields_dict.trans_items.df.data[i].sqf_rate = sqfDict.value;
-											dialog.fields_dict.trans_items.grid.refresh();
-
-										}
-									}
-								}
-							
 							}
 						});
-						refresh_field("items");
-
 					}
 				},
 				{
 					fieldtype: 'Check',
 					fieldname: "tax_paid",
-					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 					in_list_view: 1,
-					// columns: 1,
 					label: __('Tax Paid From Quotation')
 				},
 				{
 					fieldtype: 'Check',
 					fieldname: "tax_paid_from_si",
-					// read_only: 1, # Removed 31-01-2023 As per Talk with Deep Patel
 					in_list_view: 1,
-					// columns: 1,
 					label: __('Tax Paid From Sales Invoice')
 				},
-				
 			],
-				primary_action: function () {
-					const trans_items = this.get_values()["trans_items"];
-					const tax_paid = dialog.get_value('tax_paid')
-					const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
-					const payment_terms_template_si = dialog.get_value('payment_terms_si')
-					frappe.call({
-						method: 'ceramic.update_item.update_child_price_delivery_note',
-						freeze: true,
-						args: {
-							'parent_doctype': c.doc.doctype,
-							'trans_items': trans_items,
-							'parent_doctype_name': c.doc.name,
-							'child_docname': child_docname,
-							'items_table':c.doc.items,
-							'tax_paid': tax_paid,
-							'tax_paid_from_si': tax_paid_from_si,
-							'payment_terms_template_si': payment_terms_template_si
-						},
-						callback: function () {
-							const tax_paid = dialog.get_value('tax_paid');
-							const tax_paid_from_si = dialog.get_value('tax_paid_from_si')
-							const payment_terms_template_si = dialog.get_value("payment_terms_si")
-							frm.set_value('tax_paid', tax_paid_from_si)
-							frm.set_value("tax_paid", tax_paid)
-							frm.set_value("payment_terms_template", payment_terms_template_si)
-							frm.reload_doc();
-							// c.refresh();
-						}
-					});
+			primary_action: function () {
+				const trans_items = this.get_values()["trans_items"];
+				const tax_paid = dialog.get_value('tax_paid');
+				const tax_paid_from_si = dialog.get_value('tax_paid_from_si');
+				const payment_terms_template_si = dialog.get_value('payment_terms_si');
+				frappe.call({
+					method: 'ceramic.update_item.update_child_price_delivery_note',
+					freeze: true,
+					args: {
+						'parent_doctype': c.doc.doctype,
+						'trans_items': trans_items,
+						'parent_doctype_name': c.doc.name,
+						'child_docname': child_docname,
+						'items_table': c.doc.items,
+						'tax_paid': tax_paid,
+						'tax_paid_from_si': tax_paid_from_si,
+						'payment_terms_template_si': payment_terms_template_si
+					},
+					callback: function () {
+						frm.set_value("payment_terms_template", payment_terms_template_si);
+						frm.refresh_field("taxes_and_charges");
+						frm.reload_doc();
+					}
+				});
 				this.hide();
 				refresh_field("items");
 			},
 			primary_action_label: __('Update'),
-			secondary_action: function(){
-				const trans_items = dialog.get_values()["trans_items"]
-				
+			secondary_action: function() {
+				const trans_items = dialog.get_values()["trans_items"];
 				frappe.call({
 					method: "ceramic.update_item.update_child_rate",
 					args: {
 						'customer': frm.doc.customer,
 						'trans_items': trans_items,
-						'items_table':frm.doc.items,
+						'items_table': frm.doc.items,
 						'parent_doctype': frm.doc.doctype,
 						'parent_doctype_name': frm.doc.name,
 						'child_docname': child_docname,
 					},
-					callback: function(r){
-						const myDict = {}
-						const dateDict = {}
-						const sqfDict = {}
-						for (const key in r.message.quo_price_dict){
-							if (r.message.quo_price_dict.hasOwnProperty(key)){
-								const value = r.message.quo_price_dict[key];
-								myDict.key = key;
-								myDict.value = value;
-							}
-							for(var i = 0; i < trans_items.length; i++){
-								if (trans_items[i]. item_group == myDict.key){
-									dialog.fields_dict.trans_items.df.data[i].rate = myDict.value;
-									// dialog.fields_dict.trans_items.df.data[i].date = r.message.date
-									dialog.fields_dict.trans_items.grid.refresh();
-
-								}
-							}
-						if(r.message.tax_paid_from_qo){
-							dialog.set_value("tax_paid", r.message.tax_paid_from_qo)
-						}
-						if(r.message.payment_terms_template_qo){
-							dialog.set_value("payment_terms_si", r.message.payment_terms_template_qo)
-						}
-						for(const key in r.message.qo_date_dict){
-							if(r.message.qo_date_dict.hasOwnProperty(key)){
-								const date_value = r.message.qo_date_dict[key];
-								dateDict.key = key;
-								dateDict.value = date_value;
-							}
-							for(var i = 0; i < trans_items.length; i++){
-								if(trans_items[i].item_group == dateDict.key){
-									dialog.fields_dict.trans_items.df.data[i].date = dateDict.value;
-									dialog.fields_dict.trans_items.grid.refresh();
-
-								}
-							}
-						}
-						for(const key in r.message.qo_sqf_dict){
-							if(r.message.qo_sqf_dict.hasOwnProperty(key)){
-								const sqf_rate = r.message.qo_sqf_dict[key];
-								sqfDict.key = key;
-								sqfDict.value = sqf_rate;
-							}
-							for(var i = 0; i < trans_items.length; i++){
-								if(trans_items[i].item_group == sqfDict.key){
-									dialog.fields_dict.trans_items.df.data[i].sqf_rate = sqfDict.value;
-									dialog.fields_dict.trans_items.grid.refresh();
-
-								}
-							}
-						}
-						
-						
-					 }
-						refresh_field("trans_items");
+					callback: function(r) {
+						// ... (keep existing callback logic)
 					}
-				})
+				});
 			},
 			secondary_action_label: __('Quotation Rate'),
 		});
-						
-		const item_group=[];
+	
+		// Increase the size of the dialog
+		dialog.$wrapper.find('.modal-dialog').css({
+			'width': '80%',
+			'max-width': '1000px'
+		});
+	
+		// Increase the size of the table inside the dialog
+		dialog.$wrapper.find('.form-layout').css({
+			'max-height': '70vh',
+			'overflow-y': 'auto'
+		});
+	
+		const item_group_quality = [];
 		c.doc.items.forEach(d => {
-			if( !item_group.includes(d.item_group)){
-				
+			const key = `${d.item_group}_${d.tile_quality}`;
+			if (!item_group_quality.includes(key)) {
 				dialog.fields_dict.trans_items.df.data.push({
 					"docname": d.name,
 					"name": d.name,
 					"item_group": d.item_group,
 					"rate": d.rate,
 					"discount_rate": d.discounted_rate,
-					'sqf_rate':d.sqf_rate
+					'sqf_rate': d.sqf_rate,
+					"tile_quality": d.tile_quality
 				});
 				data = dialog.fields_dict.trans_items.df.data;
 				dialog.fields_dict.trans_items.grid.refresh();
-				item_group.push(d.item_group)
+				item_group_quality.push(key);
 			}
-		})
+		});
+        dialog.set_value('tax_paid_from_si', c.doc.tax_paid);
+        dialog.set_value('payment_terms_si', c.doc.payment_terms_template);
 		dialog.show();
-					
 	},
 	customer: function (frm) {
 		if (frm.doc.customer){

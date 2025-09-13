@@ -57,13 +57,23 @@ frappe.ui.form.on('Payment Entry', {
             cur_frm.set_df_property("reference_date", "allow_on_submit", 0);
         }
 	},
+	// party: function (frm) {
+	// 	 if (frm.doc.party) {
+    //         frm.set_value('primary_customer', frm.doc.party);
+    //     }
+	// 	// if (frm.doc.party_type == "Customer" && frm.doc.customer){
+	// 	// 	frappe.db.get_value("Customer", frm.doc.customer, 'primary_customer').then(function(r){
+	// 	// 		frm.set_value("primary_customer", r.message.primary_customer)
+	// 	// 	});
+	// 	// }
+	// },
 	party: function (frm) {
-		if (frm.doc.party_type == "Customer" && frm.doc.customer){
-			frappe.db.get_value("Customer", frm.doc.customer, 'primary_customer').then(function(r){
-				frm.set_value("primary_customer", r.message.primary_customer)
-			});
-		}
-	},
+    if (frm.doc.party_type === "Supplier") {
+        frm.set_value('primary_customer', '');
+    } else if (frm.doc.party) {
+        frm.set_value('primary_customer', frm.doc.party);
+    }
+},
 	company: function(frm){
 		frm.trigger('mode_of_payment');
 		frm.trigger('party');
@@ -87,9 +97,9 @@ frappe.ui.form.on('Payment Entry', {
 			frm.set_value("remarks", remarks);
 		}
 	 },
-	party: function (frm) {
-		frm.trigger('get_primary_customer')
-	},
+	// party: function (frm) {
+	// 	frm.trigger('get_primary_customer')
+	// },
 	hide_unhide_fields: function(frm) {
 		var company_currency = frm.doc.company? frappe.get_doc(":Company", frm.doc.company).default_currency: "";
 

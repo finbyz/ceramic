@@ -74,7 +74,10 @@ def validate_si_ref(self):
 			frappe.throw("Please Enter Billing Customer")
 
 		if customer != self.billing_customer:
-			frappe.throw("Please Select Correct Invoice, Wrong Customer Selected as Per Billing Customer.")
+			data_sync = frappe.get_single("Data Sync Setting")  # Use get_single for single doctypes
+			sync_enabled = data_sync.sync_enabled
+			if not sync_enabled:  # Throw only if sync is NOT enabled
+				frappe.throw("Please Select Correct Invoice, Wrong Customer Selected as Per Billing Customer.")
 
 		if primary_customer != self.customer and not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
 			frappe.throw("Please Select Correct Invoice, Wrong Primary Customer Selected.")
@@ -293,7 +296,7 @@ def on_submit(self,method):
 	for item in self.items:
 		if item.against_sales_order:
 			update_sales_order_total_values(frappe.get_doc("Sales Order", item.against_sales_order))
-	validate_customer_sales_person(self)
+	# validate_customer_sales_person(self)
 	validate_customer_link_contact(self)
 	if self.si_ref:
 		frappe.db.set_value("Sales Invoice", self.si_ref, "verify_mobile_no", self.verify_mobile_no)
@@ -914,7 +917,10 @@ def link_dn_to_si_ref(self):
 			frappe.db.set_value("Sales Invoice", self.si_ref, "delivery_note", self.name)
 			frappe.db.set_value("Sales Invoice", self.si_ref, "verify_mobile_no", self.verify_mobile_no)
 		else:
-			frappe.throw("The customer in the Delivery Note does not match the primary customer in the Sales Invoice.") 
+			data_sync = frappe.get_single("Data Sync Setting")  # Use get_single for single doctypes
+			sync_enabled = data_sync.sync_enabled
+			if not sync_enabled:
+				frappe.throw("The customer in the Delivery Note does not match the primary customer in the Sales Invoice.") 
 
 # def validate_mobile_numbers(self, method):
 # 	if self.contact_mobile and not self.verify_mobile_no:

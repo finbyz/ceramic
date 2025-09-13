@@ -352,5 +352,10 @@ frappe.query_reports["New Party Ledger Ceramic"]={
 			"fieldname": "show_party_wise_closing",
 			"fieldtype": "Check"
 		},
+		{
+			"fieldname": "show_opening_entries",
+			"label": __("Show Opening Entries"),
+			"fieldtype": "Check"
+		},
 	]
 }
