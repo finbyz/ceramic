@@ -6,12 +6,27 @@ from ceramic.ceramic.doc_events.sales_invoice import validate_tax_template
 
 def on_submit(self, test):
 	"""On Submit Custom Function for Sales Invoice"""
+	import re
+	from frappe.utils import cint
+	if cint(self.series_value) in [0, 1]:
+		if "-" in self.name:
+			parts = self.name.split("-")
+			if parts[-1].isdigit() and len(parts) > 2:
+				self.series_value = parts[-2]
+			else:
+				self.series_value = parts[-1]		
+		else:
+			match = re.search(r"(\d+)$", self.name)
+			if match:
+				self.series_value = match.group(1)
+		frappe.db.set_value("Purchase Invoice", self.name, "series_value", self.series_value)
 	if self.authority == "Unauthorized":
 		self.db_set("pay_amount_left", self.real_difference_amount)
 	# create_main_purchase_invoice(self)
 
 def on_cancel(self, test):
 	"""On Cancel Custom Function for Sales Invoice"""
+	delink_purchase_invoice(self)
 	# cancel_main_purchase_invoice(self)
 
 def on_trash(self, test):
@@ -19,6 +34,24 @@ def on_trash(self, test):
 
 def change_purchase_reciept_authority(name):
 	pass
+
+def delink_purchase_invoice(self):
+    if not self.name:
+        return
+
+    # Get all Sales Invoices that are linking to this Purchase Invoice
+    linked_sales_invoices = frappe.db.get_all(
+        "Sales Invoice",
+        filters={"purchase_invoice": self.name},
+        pluck="name"
+    )
+
+    # Remove the link to the Purchase Invoice from each Sales Invoice
+    for si_name in linked_sales_invoices:
+        frappe.db.set_value("Sales Invoice", si_name, "purchase_invoice", None)
+
+    frappe.db.commit()
+
 
 # Create New Invouice on Submit
 def create_main_purchase_invoice(self):
@@ -144,6 +177,12 @@ def create_main_purchase_invoice(self):
 	
 def validate(self,method):
 	validate_tax_template(self)
+	for item in self.items:
+		if not item.full_qty or item.qty != item.full_qty:
+			item.full_qty = item.qty 
+		sqf_calculation = frappe.db.get_value("Item Group", item.item_group, "sqf_calculation")
+		item.area = item.qty * sqf_calculation
+		
 	
 def before_validate(self, method):
 	self.flags.ignore_permissions = True

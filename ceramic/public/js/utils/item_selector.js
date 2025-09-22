@@ -341,14 +341,21 @@ ItemSelector = Class.extend({
 			}
 		];
 	},
-	cal_picked_qty: function(){
-		var me = this;
+	// cal_picked_qty: function(){
+	// 	var me = this;
 
-		var selected_item_locations = me.get_selected_item_locations();
-		var picked_qty = frappe.utils.sum((selected_item_locations || []).map(row => row.to_pick_qty));
-		me.dialog.set_value('picked_qty', picked_qty);
+	// 	var selected_item_locations = me.get_selected_item_locations();
+	// 	var picked_qty = frappe.utils.sum((selected_item_locations || []).map(row => row.to_pick_qty));
+	// 	me.dialog.set_value('picked_qty', picked_qty);
 		
+	// },
+	cal_picked_qty: function () {
+    const me = this;
+    const selected = me.get_selected_item_locations();
+    const picked_qty = frappe.utils.sum((selected || []).map(d => d.to_pick_qty || 0));
+    me.dialog.set_value('picked_qty', picked_qty);
 	},
+
 	set_item_location_data: function(){
 		var me = this;
 		me.item_locations_data = me.dialog.get_value('item_locations');
@@ -367,52 +374,123 @@ ItemSelector = Class.extend({
 		var me = this;
 		return me.dialog.get_field('item_locations').$wrapper;
 	},
-	get_selected_item_locations: function() {
-		var me = this;
-		var selected_item_locations = [];
-		var $item_location_wrapper = this.get_item_location_wrapper();
-		var item_locations = me.dialog.get_value('item_locations');
+	get_selected_item_locations: function () {
+    const me = this;
+    const item_locations_all = me.dialog.get_value('item_locations');
+    const $item_location_wrapper = me.get_item_location_wrapper();
 
-		$.each($item_location_wrapper.find('.form-grid > .grid-body > .rows > .grid-row'), function (idx, row) {
-			var pkg = $(row).find('.grid-row-check:checkbox');
+    // Sync checkboxes in visible DOM to item_locations_all
+    $item_location_wrapper.find('.grid-row').each(function () {
+        const $row = $(this);
+        const docname = $row.attr('data-name');
+        const $checkbox = $row.find('.grid-row-check:checkbox');
+        const record = item_locations_all.find(d => d.name === docname);
+        if (record && $checkbox.length) {
+            record.__checked = $checkbox.is(":checked") ? 1 : 0;
+        }
+    });
 
-			var item_location = item_locations[idx];
+    // Return all checked rows from full dataset
+    return item_locations_all.filter(d => d.__checked === 1);
+}
+
+	// get_selected_item_locations: function () {
+	// const me = this;
+	// const selected_item_locations = [];
+	// const item_locations_all = me.dialog.get_value('item_locations');
+	// const $item_location_wrapper = me.get_item_location_wrapper();
+
+	// $item_location_wrapper.find('.form-grid > .grid-body > .rows > .grid-row').each(function () {
+	// 	const $row = $(this);
+	// 	const $checkbox = $row.find('.grid-row-check:checkbox');
+	// 	const docname = $row.attr("data-name");
+	// 	if (!docname || !$checkbox.length) return;
+
+	// 	const data = item_locations_all.find(d => d.name === docname);
+
+	// 	if ($checkbox.is(":checked") && data) {
+	// 		data.__checked = 1;
+	// 		selected_item_locations.push(data);
+	// 	} else if (data) {
+	// 		data.__checked = 0;
+	// 	}
+	// });
+
+	// return selected_item_locations;
+	// },
+	// get_selected_item_locations: function() {
+	// 	var me = this;
+	// 	var selected_item_locations = [];
+	// 	var $item_location_wrapper = this.get_item_location_wrapper();
+	// 	var item_locations = me.dialog.get_value('item_locations');
+
+	// 	$.each($item_location_wrapper.find('.form-grid > .grid-body > .rows > .grid-row'), function (idx, row) {
+	// 		var pkg = $(row).find('.grid-row-check:checkbox');
+
+	// 		var item_location = item_locations[idx];
 			
-			if($(pkg).is(':checked')){
-				selected_item_locations.push(item_location);
-				item_location.__checked = 1;
-			} else {
-				item_location.__checked = 0;
-			}
-		});
+	// 		if($(pkg).is(':checked')){
+	// 			selected_item_locations.push(item_location);
+	// 			item_location.__checked = 1;
+	// 		} else {
+	// 			item_location.__checked = 0;
+	// 		}
+	// 	});
 
-		return selected_item_locations;
-	},
-	set_item_qty: function() {
-		var me = this;
-		var selected_item_locations = [];
-		var $item_location_wrapper = this.get_item_location_wrapper();
-		var item_locations = me.dialog.get_value('item_locations');
-		var remaining_to_pick = me.dialog.get_value('remaining_to_pick');
+	// 	return selected_item_locations;
+	// },
+	// set_item_qty: function() {
+	// 	var me = this;
+	// 	var selected_item_locations = [];
+	// 	var $item_location_wrapper = this.get_item_location_wrapper();
+	// 	var item_locations = me.dialog.get_value('item_locations');
+	// 	var remaining_to_pick = me.dialog.get_value('remaining_to_pick');
 
-		$.each($item_location_wrapper.find('.form-grid > .grid-body > .rows > .grid-row'), function (idx, row) {
-			var pkg = $(row).find('.grid-row-check:checkbox');
+	// 	$.each($item_location_wrapper.find('.form-grid > .grid-body > .rows > .grid-row'), function (idx, row) {
+	// 		var pkg = $(row).find('.grid-row-check:checkbox');
 
-			var item_location = item_locations[idx];
+	// 		var item_location = item_locations[idx];
 			
-			if($(pkg).is(':checked')){
-				selected_item_locations.push(item_location);
-				item_location.__checked = 1;
-			} else {
-				item_location.__checked = 0;
-				item_location.to_pick_qty = Math.min((remaining_to_pick || 0), (item_location.available_qty || 0))
-			}
-		});
-		var item_locations2 = me.dialog.fields_dict.item_locations;
-		item_locations2.grid.refresh();
+	// 		if($(pkg).is(':checked')){
+	// 			selected_item_locations.push(item_location);
+	// 			item_location.__checked = 1;
+	// 		} else {
+	// 			item_location.__checked = 0;
+	// 			item_location.to_pick_qty = Math.min((remaining_to_pick || 0), (item_location.available_qty || 0))
+	// 		}
+	// 	});
+	// 	var item_locations2 = me.dialog.fields_dict.item_locations;
+	// 	item_locations2.grid.refresh();
 
-		// return selected_item_locations;
-	},
+	// 	// return selected_item_locations;
+	// },
+	,
+	set_item_qty: function () {
+    const me = this;
+    const item_locations = me.dialog.get_value('item_locations');
+    const remaining_to_pick = me.dialog.get_value('remaining_to_pick');
+    const $item_location_wrapper = me.get_item_location_wrapper();
+
+    // Sync DOM checkbox states to item_locations
+    $item_location_wrapper.find('.grid-row').each(function () {
+        const $row = $(this);
+        const docname = $row.attr('data-name');
+        const $checkbox = $row.find('.grid-row-check:checkbox');
+        const record = item_locations.find(d => d.name === docname);
+        if (!record || !$checkbox.length) return;
+
+        if ($checkbox.is(":checked")) {
+            record.__checked = 1;
+        } else {
+            record.__checked = 0;
+            record.to_pick_qty = Math.min((remaining_to_pick || 0), (record.available_qty || 0));
+        }
+    });
+
+    // Refresh grid after manipulation
+    me.dialog.fields_dict.item_locations.grid.refresh();
+},
+
 	set_item_locations_in_frm: function () {
 		var me = this;
 		var selected_item_locations = this.get_selected_item_locations();

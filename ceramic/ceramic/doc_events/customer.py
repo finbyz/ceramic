@@ -191,3 +191,29 @@ def get_dashboard_info(party_type, party, loyalty_program=None):
 		company_wise_info.append(info)
 
 	return company_wise_info
+
+
+@frappe.whitelist()
+def get_meetings_for_lead(lead):
+    return frappe.db.sql("""
+        SELECT name 
+        FROM `tabMeeting` 
+        WHERE party_type='Lead' AND party=%s
+    """, (lead,), as_dict=True)
+
+
+@frappe.whitelist()
+def update_meetings_to_customer(meetings, customer, customer_name):
+    import json
+    if isinstance(meetings, str):
+        meetings = json.loads(meetings)
+
+    for meeting in meetings:
+        frappe.db.sql("""
+            UPDATE `tabMeeting`
+            SET party_type='Customer', party=%s, company_name=%s
+            WHERE name=%s
+        """, (customer, customer_name, meeting))
+
+    frappe.db.commit()
+    return True

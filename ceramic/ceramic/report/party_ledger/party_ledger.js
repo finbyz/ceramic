@@ -9,7 +9,7 @@ frappe.query_reports["Party Ledger"] = {
 			"label": __("Company"),
 			"fieldtype": "Link",
 			"options": "Company",
-			"default": frappe.defaults.get_user_default("Company"),
+			"default": "Millennium Inframarket TBS Pvt Ltd",
 			"reqd": 1
 		},
 		{

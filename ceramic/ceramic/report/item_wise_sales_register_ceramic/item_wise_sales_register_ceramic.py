@@ -47,6 +47,11 @@ def _execute(filters=None, additional_table_columns=None, additional_conditions=
     total_row_map = {}
     skip_total_row = 0
     prev_group_by_value = ""
+    PRODUCT_CATEGORY_POINTS = {
+    "P1": 2,
+    "P2": 4,
+    "P3": 8
+            }
 
     if filters.get("group_by"):
         grand_total = get_grand_total(filters, "Sales Invoice")
@@ -88,6 +93,9 @@ def _execute(filters=None, additional_table_columns=None, additional_conditions=
             "tile_quality":d.tile_quality,
             "item_name": d.si_item_name if d.si_item_name else d.i_item_name,
             "item_group": d.si_item_group if d.si_item_group else d.i_item_group,
+            "is_tile": d.si_is_tile if d.si_is_tile else d.i_is_tile,
+            "is_resale_item": d.si_is_resale_item if d.si_is_resale_item else d.i_is_resale_item,
+            "item_series_description": d.item_series_description if d.item_series_description else "",
             "description": d.description,
             "invoice": d.parent,
             "posting_date": d.posting_date,
@@ -102,6 +110,8 @@ def _execute(filters=None, additional_table_columns=None, additional_conditions=
             "company": d.company,
             "sales_order": d.sales_order,
             "delivery_note": d.delivery_note,
+            "item_group_value": d.item_group_value,   # ✅ new field
+            "company_of_origin": d.company_of_origin, # ✅ new field
             "income_account": d.unrealized_profit_loss_account
             if d.is_internal_customer == 1
             else d.income_account,
@@ -118,6 +128,7 @@ def _execute(filters=None, additional_table_columns=None, additional_conditions=
             "palce_of_supply": d.place_of_supply,
             "sales_head":d.sales_head,
             "regional_sales_manager":d.regional_sales_manager,
+            "incentive_points": flt(d.area) * PRODUCT_CATEGORY_POINTS.get(d.tile_product_category, 0) if d.tile_product_category in PRODUCT_CATEGORY_POINTS else 0,
         }
 
         if d.stock_uom != d.uom and d.stock_qty:
@@ -175,6 +186,7 @@ def _execute(filters=None, additional_table_columns=None, additional_conditions=
         add_sub_total_row(total_row, total_row_map, "total_row", tax_columns)
         data.append(total_row_map.get("total_row"))
         skip_total_row = 1
+    
 
     return columns, data, None, None, None, skip_total_row
 
@@ -199,6 +211,12 @@ def get_columns(additional_table_columns, filters):
     columns.extend(
         [ 
             {"label": _("Item Tile Quality"), "fieldname": "tile_quality", "fieldtype": "Data", "width": 120},
+            {
+                    "label": _("Item Series Description"),
+                    "fieldname": "item_series_description",
+                    "fieldtype": "Data",
+                    "width": 120,
+                },
             {"label": _("Item Product Category"), "fieldname": "tile_product_category", "fieldtype": "Data", "width": 120},
         ])   
     if filters.get("group_by") not in ("Item", "Item Group"):
@@ -210,14 +228,42 @@ def get_columns(additional_table_columns, filters):
                     "fieldtype": "Link",
                     "options": "Item Group",
                     "width": 120,
-                }
+                },
+                {
+                    "label": _("Item Group Value"),
+                    "fieldname": "item_group_value",
+                    "fieldtype": "Data",
+                    
+                    "width": 120,
+                },
+                {
+                    "label": _("Company of Origin"),
+                    "fieldname": "company_of_origin",
+                    "fieldtype": "Data",
+                    "width": 120,
+                    "default":1
+                },
+                {
+                    "label": _("Is Tile"),
+                    "fieldname": "is_tile",
+                    "fieldtype": "Check",
+                    "width": 100,
+                },
+                {
+                    "label": _("Is Resale Item"),
+                    "fieldname": "is_resale_item",
+                    "fieldtype": "Check",
+                    "width": 100,
+                },
+                
+                
             ]
         )
 
     columns.extend(
         [   
             
-            {"label": _("Description"), "fieldname": "description", "fieldtype": "Data", "width": 150},
+            # {"label": _("Description"), "fieldname": "description", "fieldtype": "Data", "width": 150},
             {
                 "label": _("Invoice"),
                 "fieldname": "invoice",
@@ -226,6 +272,7 @@ def get_columns(additional_table_columns, filters):
                 "width": 120,
             },
             {"label": _("Posting Date"), "fieldname": "posting_date", "fieldtype": "Date", "width": 120},
+           
         ]
     )
 
@@ -264,19 +311,31 @@ def get_columns(additional_table_columns, filters):
         },
         {"label": _("Primary Customer Name"), "fieldname": "customer_name", "fieldtype": "Data", "width": 120},
         {
-            "label": _("Primary Sales Head"),
-            "fieldname": "primary_sales_head",
-            "fieldtype": "Link",
-            "options": "Sales Person",
+            "label": _("Sales Head"),
+            "fieldname": "sales_head",
+            "fieldtype": "Data",
             "width": 120,
         },
         {
-            "label": _("Primary Sales Representative Central"),
-            "fieldname": "primary_sales_representative_central",
-            "fieldtype": "Link",
-            "options": "Sales Person",
+            "label": _("Sales Representative Central"),
+            "fieldname": "regional_sales_manager",
+            "fieldtype": "Data",
             "width": 120,
         },
+        # {
+        #     "label": _("Primary Sales Head"),
+        #     "fieldname": "primary_sales_head",
+        #     "fieldtype": "Link",
+        #     "options": "Sales Person",
+        #     "width": 120,
+        # },
+        # {
+        #     "label": _("Primary Sales Representative Central"),
+        #     "fieldname": "primary_sales_representative_central",
+        #     "fieldtype": "Link",
+        #     "options": "Sales Person",
+        #     "width": 120,
+        # },
         {
             "label": _("Place of Supply"),
             "fieldname": "palce_of_supply",
@@ -291,19 +350,19 @@ def get_columns(additional_table_columns, filters):
         columns += additional_table_columns
 
     columns += [
-        {
-            "label": _("Receivable Account"),
-            "fieldname": "debit_to",
-            "fieldtype": "Link",
-            "options": "Account",
-            "width": 80,
-        },
-        {
-            "label": _("Mode Of Payment"),
-            "fieldname": "mode_of_payment",
-            "fieldtype": "Data",
-            "width": 120,
-        },
+        # {
+        #     "label": _("Receivable Account"),
+        #     "fieldname": "debit_to",
+        #     "fieldtype": "Link",
+        #     "options": "Account",
+        #     "width": 80,
+        # },
+        # {
+        #     "label": _("Mode Of Payment"),
+        #     "fieldname": "mode_of_payment",
+        #     "fieldtype": "Data",
+        #     "width": 120,
+        # },
     ]
 
     if filters.get("group_by") != "Territory":
@@ -320,13 +379,13 @@ def get_columns(additional_table_columns, filters):
         )
 
     columns += [
-        {
-            "label": _("Project"),
-            "fieldname": "project",
-            "fieldtype": "Link",
-            "options": "Project",
-            "width": 80,
-        },
+        # {
+        #     "label": _("Project"),
+        #     "fieldname": "project",
+        #     "fieldtype": "Link",
+        #     "options": "Project",
+        #     "width": 80,
+        # },
         {
             "label": _("Company"),
             "fieldname": "company",
@@ -334,34 +393,34 @@ def get_columns(additional_table_columns, filters):
             "options": "Company",
             "width": 80,
         },
-        {
-            "label": _("Sales Order"),
-            "fieldname": "sales_order",
-            "fieldtype": "Link",
-            "options": "Sales Order",
-            "width": 100,
-        },
-        {
-            "label": _("Delivery Note"),
-            "fieldname": "delivery_note",
-            "fieldtype": "Link",
-            "options": "Delivery Note",
-            "width": 100,
-        },
-        {
-            "label": _("Income Account"),
-            "fieldname": "income_account",
-            "fieldtype": "Link",
-            "options": "Account",
-            "width": 100,
-        },
-        {
-            "label": _("Cost Center"),
-            "fieldname": "cost_center",
-            "fieldtype": "Link",
-            "options": "Cost Center",
-            "width": 100,
-        },
+        # {
+        #     "label": _("Sales Order"),
+        #     "fieldname": "sales_order",
+        #     "fieldtype": "Link",
+        #     "options": "Sales Order",
+        #     "width": 100,
+        # },
+        # {
+        #     "label": _("Delivery Note"),
+        #     "fieldname": "delivery_note",
+        #     "fieldtype": "Link",
+        #     "options": "Delivery Note",
+        #     "width": 100,
+        # },
+        # {
+        #     "label": _("Income Account"),
+        #     "fieldname": "income_account",
+        #     "fieldtype": "Link",
+        #     "options": "Account",
+        #     "width": 100,
+        # },
+        # {
+        #     "label": _("Cost Center"),
+        #     "fieldname": "cost_center",
+        #     "fieldtype": "Link",
+        #     "options": "Cost Center",
+        #     "width": 100,
+        # },
         {"label": _("Stock Qty"), "fieldname": "stock_qty", "fieldtype": "Float", "width": 100},
         
         {
@@ -369,6 +428,12 @@ def get_columns(additional_table_columns, filters):
             "fieldname": "stock_uom",
             "fieldtype": "Link",
             "options": "UOM",
+            "width": 100,
+        },
+        {
+            "label": _("Incentive Points"),
+            "fieldname": "incentive_points",
+            "fieldtype": "Int",
             "width": 100,
         },
         {"label": _("Area in SQFT"), "fieldname": "area", "fieldtype": "Float","width": 100},
@@ -386,18 +451,6 @@ def get_columns(additional_table_columns, filters):
             "fieldtype": "Currency",
             "options": "currency",
             "width": 100,
-        },
-        {
-            "label": _("Sales Head"),
-            "fieldname": "sales_head",
-            "fieldtype": "Data",
-            "width": 120,
-        },
-        {
-            "label": _("Sales Representative Central"),
-            "fieldname": "regional_sales_manager",
-            "fieldtype": "Data",
-            "width": 120,
         },
     ]
 
@@ -471,22 +524,27 @@ def get_items(filters, additional_query_columns, additional_conditions=None):
             `tabSales Invoice`.unrealized_profit_loss_account,
             `tabSales Invoice`.is_internal_customer,
             `tabSales Invoice`.place_of_supply,
+            `tabSales Invoice Item`.item_series_description,
             `tabSales Invoice`.customer, `tabSales Invoice`.remarks,
             `tabSales Invoice`.territory, `tabSales Invoice`.company, `tabSales Invoice`.base_net_total,`tabSales Invoice`.regional_sales_manager,`tabSales Invoice`.sales_head,
             `tabSales Invoice Item`.project,
             `tabSales Invoice Item`.item_code, `tabSales Invoice Item`.description,`tabSales Invoice Item`.tile_product_category,`tabSales Invoice Item`.tile_quality,`tabSales Invoice Item`.sqf_rate,`tabSales Invoice Item`.area,
             `tabSales Invoice Item`.`item_name`, `tabSales Invoice Item`.`item_group`,
-            `tabSales Invoice Item`.`item_name` as si_item_name, `tabSales Invoice Item`.`item_group` as si_item_group,
-            `tabItem`.`item_name` as i_item_name, `tabItem`.`item_group` as i_item_group,
+            `tabSales Invoice Item`.`item_name` as si_item_name,
+            `tabSales Invoice Item`.`company_of_origin`,
+            `tabItem Group`.`print_value` as item_group_value,
+            `tabSales Invoice Item`.`item_group` as si_item_group,
+            `tabItem`.`item_name` as i_item_name, `tabItem`.`item_group` as i_item_group, 
+            `tabItem`.`is_tile` as i_is_tile, `tabItem`.`is_resale_item` as i_is_resale_item, 
             `tabSales Invoice Item`.sales_order, `tabSales Invoice Item`.delivery_note,
             `tabSales Invoice Item`.income_account, `tabSales Invoice Item`.cost_center,
             `tabSales Invoice Item`.stock_qty, `tabSales Invoice Item`.stock_uom,
             `tabSales Invoice Item`.base_net_rate, `tabSales Invoice Item`.base_net_amount,
             `tabSales Invoice`.customer_name, `tabSales Invoice`.customer_group, `tabSales Invoice Item`.so_detail,
             `tabSales Invoice`.update_stock, `tabSales Invoice Item`.uom, `tabSales Invoice Item`.qty {0}
-        from `tabSales Invoice`, `tabSales Invoice Item`, `tabItem`
+        from `tabSales Invoice`, `tabSales Invoice Item`, `tabItem`, `tabItem Group`
         where `tabSales Invoice`.name = `tabSales Invoice Item`.parent and
-            `tabItem`.name = `tabSales Invoice Item`.`item_code` and
+            `tabItem`.name = `tabSales Invoice Item`.`item_code` and `tabItem Group`.name = `tabSales Invoice Item`.`item_group` and
             `tabSales Invoice`.docstatus = 1 {1}
         """.format(
             additional_query_columns, conditions

@@ -9,6 +9,7 @@ from ceramic.ceramic.doc_events.sales_order import calculate_rate, get_tax_templ
 from ceramic.api import company_authorization
 import jinja2
 import re
+from frappe.utils import cint
 from frappe.model.rename_doc import rename_doc
 from frappe.model.naming import make_autoname
 from erpnext.accounts.utils import get_fiscal_year
@@ -21,7 +22,17 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_received_it
 def on_update_after_submit(self, method):
     update_gl_entry(self)
     update_invoice_status(self)
-    # redeem_customer_credit_points(self)
+   # Default series_value from last 4 digits before optional -X suffix
+    match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
+    if match:
+        series_num = match.group(1)
+
+        # Update if empty / 0 / 1 / mismatch
+        if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
+            self.series_value = series_num
+            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value))
+
+        # redeem_customer_credit_points(self)
 
 def update_gl_entry(self):
     gl_pc = frappe.db.get_value("GL Entry", {'voucher_no' : self.name, "primary_customer" : ['is', 'NOT NULL']}, 'primary_customer')
@@ -68,20 +79,31 @@ def update_invoice_status(self):
 
     # Single commit at the end
     frappe.db.commit()
-    
-    
+
 def validate_verify_mobile_no_and_email(self):
     if self.verify_mobile_no:
-        pattern = r'^\+(91|977)[1-9]\d{9}$'
+        if self.verify_mobile_no.startswith('+91'):
+            # +91 followed by 10 digits starting with 6-9
+            pattern = r'^\+91[6-9]\d{9}$'
+        elif self.verify_mobile_no.startswith('+997'):
+            # +997 followed by exactly 10 digits
+            pattern = r'^\+997\d{10}$'
+        elif self.verify_mobile_no.startswith('+977'):
+            # +977 followed by 10 digits starting with 9
+            pattern = r'^\+9779\d{9}$'
+        else:
+            frappe.throw('Mobile number must start with +91, +997, or +977')
+
         if not re.match(pattern, self.verify_mobile_no):
-            frappe.throw('Please Enter Correct Verify Mobile NO followed by +91 or +977 and 10 digit')
+            frappe.throw('Please enter a valid mobile number for the selected country code.')
     else:
-        frappe.throw('Please Enter Verify Mobile NO ')
-    
+        frappe.throw('Please enter Verify Mobile No')
+
+    # Validate Email Address
     if self.contact_email:
-        pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
-        if not re.match(pattern, self.contact_email):
-            frappe.throw('Please Enter Valid Email Address')
+        email_pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+        if not re.match(email_pattern, self.contact_email):
+            frappe.throw('Please enter a valid Email Address')
 
 # def create_contact(self):
 #     if self.contact_person:
@@ -147,6 +169,25 @@ def validate_verify_mobile_no_and_email(self):
         
 #         new_contact_details.flags.ignore_permissions = True
 #         new_contact_details.insert(ignore_mandatory=True)
+
+@frappe.whitelist()
+def delink_sales_invoices(frm):
+    try:
+        # Ensure doc is always a Frappe document
+        if isinstance(frm, str):
+            doc = frappe.get_doc("Sales Invoice", frm)
+
+        if doc.si_ref:
+            linked_invoice = frappe.get_doc("Sales Invoice", doc.si_ref)
+            frappe.db.set_value("Sales Invoice", linked_invoice.name, "si_ref", None)
+            return "Success"
+
+    except Exception as e:
+        # fallback: use str(doc) if .name doesn't exist
+        doc_name = getattr(doc, "name", doc)
+        frappe.log_error(f"❌ Error in before_cancel for {doc_name}: {str(e)}", "Purchase Invoice Cancel Error")
+        return str(e)
+
 
 def create_contact(self):
     def generate_unique_contact_name(base_name, customer):
@@ -331,6 +372,15 @@ def before_validate(self, method):
         self.update_stock = 1
 
     update_sales_team(self)
+
+    match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
+    if match:
+        series_num = match.group(1)
+
+        # Update if empty / 0 / 1 / mismatch
+        if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
+            self.series_value = series_num
+            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value))
     # update_tax_paid_check_in_taxes(self) #comment when confirmed,commented to solve error in opening invoice
 
 def before_naming(self, method):
@@ -341,9 +391,35 @@ def before_naming(self, method):
 def on_submit(self, test):
     company_authorization(self)
     contract_status_validation(self)
-    # check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)
-    # redeem_customer_credit_points(self)
+    validate_credit_note_amount(self)
     contract_status_validate(self)
+    match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
+    if match:
+        series_num = match.group(1)
+
+        # Update if empty / 0 / 1 / mismatch
+        if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
+            self.series_value = series_num
+            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value))
+    # import re
+    # from frappe.utils import cint
+   
+    # if cint(self.series_value) in [0, 1]:
+    #     if "-" in self.name:
+    #         parts = self.name.split("-")
+            
+    #         if len(parts) >= 3 and parts[-2].isdigit():
+    #             self.series_value = parts[-2]
+    #         else:
+    #             self.series_value = parts[-1]
+    #     else:
+    #         match = re.search(r"(\d+)$", self.name)
+    #         if match:
+    #             self.series_value = match.group(1)
+
+       
+    #     frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value))
+
     # cond=""
     # ig_dict = {}
     # for i in self.items:
@@ -387,8 +463,82 @@ def on_submit(self, test):
             frappe.db.set_value("Sales Invoice",self.si_ref,"si_ref",self.name)
         elif si_ref != self.name:
             frappe.throw("Sales Invoice already generated for: {}".format(frappe.bold(self.si_ref)))
+    if self.customer_group == "All Customer Groups":
+        frappe.throw("Please Select Valid Customer Group")
+    if self.selling_price_list == "Discounted Price List" and not self.old_customers:
+        frappe.throw(_("Please select Old Customer for this party, or select different price list"))
 
 
+
+# def validate_credit_note_amount(self):
+#     if self.is_return and self.return_against:
+#         # Get outstanding amount of original Sales Invoice
+#         outstanding_amount = frappe.db.get_value(
+#             "Sales Invoice", self.return_against, "outstanding_amount"
+#         ) or 0
+
+#         # Current CN amount (negative → use absolute)
+#         cn_amount = abs(self.grand_total)
+
+
+#         # Sum of already submitted CNs against same invoice
+#         total_existing_cns = frappe.db.sql(
+#             """
+#             SELECT COALESCE(SUM(ABS(grand_total)), 0)
+#             FROM `tabSales Invoice`
+#             WHERE is_return = 1
+#               AND docstatus = 1
+#               AND return_against = %s
+#               AND name != %s
+#             """,
+#             (self.return_against, self.name),
+#         )[0][0] or 0
+
+#         total_cn_with_current = total_existing_cns + cn_amount
+
+#         if total_cn_with_current >= outstanding_amount:
+#             frappe.throw(
+#                 f"Total Credit Notes ({total_cn_with_current}) cannot be greater than "
+#                 f"the outstanding amount ({outstanding_amount}) of the original Sales Invoice {self.return_against}. "
+#                 f"Existing CNs = {total_existing_cns}, Current CN = {cn_amount}."
+#             )
+def validate_credit_note_amount(self):
+    if self.is_return and self.return_against:
+        # Original Sales Invoice amounts
+        original_grand_total = frappe.db.get_value(
+            "Sales Invoice", self.return_against, "grand_total"
+        ) or 0
+
+        outstanding_amount = frappe.db.get_value(
+            "Sales Invoice", self.return_against, "outstanding_amount"
+        ) or 0
+
+        cn_amount = abs(self.grand_total)
+
+        # Sum of already submitted CNs against same invoice
+        total_existing_cns = frappe.db.sql(
+            """
+            SELECT COALESCE(SUM(ABS(grand_total)), 0)
+            FROM `tabSales Invoice`
+            WHERE is_return = 1
+              AND docstatus = 1
+              AND return_against = %s
+              AND name != %s
+            """,
+            (self.return_against, self.name),
+        )[0][0] or 0
+
+        total_cn_with_current = total_existing_cns + cn_amount
+
+        # Allow full CN if it matches original invoice total
+        if total_cn_with_current > outstanding_amount and cn_amount != original_grand_total:
+            frappe.throw(
+                f"Total Credit Notes ({total_cn_with_current}) cannot be greater than "
+                f"the outstanding amount ({outstanding_amount}) of the original Sales Invoice {self.return_against}. "
+                f"Existing CNs = {total_existing_cns}, Current CN = {cn_amount}."
+            )
+
+            
 def customer_credit_points_fetch(self):
     discount = 0
     advance_discount = 0
@@ -673,11 +823,13 @@ def before_update_after_submit(self, method):
 
 def on_cancel(self, test):
     """On Cancel Custom Function for Sales Invoice"""
+    # delink_purchase_invoice(self)
     cancel_main_sales_invoice(self)
     update_invoice_status_on_cancel(self)
     remove_delivery_note_ref(self)
     remove_contract_no_ref(self)
-    
+
+
     
 def remove_delivery_note_ref(self):
     if self.delivery_note:
@@ -707,7 +859,6 @@ def update_invoice_status_on_cancel(self):
 
     # Update invoice status
     for invoice_name in sales_invoices:
-        # Using db_set is good for single field updates
         frappe.db.set_value(
             "Sales Invoice",
             invoice_name,
@@ -1069,24 +1220,36 @@ def validate(self, method):
             return
 
         # First, check if a Sales Person with this name exists and has an Employee linked
-        employee_id = frappe.get_value("Sales Person", self.regional_sales_manager, "employee")
+        # Resolve employee ID for regional sales manager
+        employee_id_rsm = frappe.get_value("Sales Person", self.regional_sales_manager, "employee")
+        if not employee_id_rsm:
+            employee_id_rsm = frappe.get_value("Employee", {"employee_name": self.regional_sales_manager}, "name")
 
-        if not employee_id:
-            # If not, fall back to searching Employee by full name
-            employee_id = frappe.get_value("Employee", {"employee_name": self.regional_sales_manager}, "name")
-
-        if not employee_id:
+        if not employee_id_rsm:
             frappe.msgprint(f"No Employee found for: {self.regional_sales_manager}")
-            return
-
-        # Get the cell number of the resolved employee
-        mo_no = frappe.get_value("Employee", employee_id, "cell_number")
-
-        if not mo_no:
-            frappe.msgprint(f"Employee '{self.regional_sales_manager}' does not have a cell number.")
         else:
-            self.area_sales_manager_mo_no = mo_no
+            mo_no_rsm = frappe.get_value("Employee", employee_id_rsm, "cell_number")
+            if not mo_no_rsm:
+                frappe.msgprint(f"Employee '{self.regional_sales_manager}' does not have a cell number.")
+            else:
+                self.area_sales_manager_mo_no = mo_no_rsm
 
+        # Resolve employee ID for sales head
+        employee_id_head = frappe.get_value("Sales Person", self.sales_head, "employee")
+        if not employee_id_head:
+            employee_id_head = frappe.get_value("Employee", {"employee_name": self.sales_head}, "name")
+
+        if not employee_id_head:
+            frappe.msgprint(f"No Employee found for: {self.sales_head}")
+        else:
+            mo_no_head = frappe.get_value("Employee", employee_id_head, "cell_number")
+            if not mo_no_head:
+                frappe.msgprint(f"Employee '{self.sales_head}' does not have a cell number.")
+            else:
+                self.sales_head_mo_no = mo_no_head
+
+    # for item in self.items:
+    #     item.discount_percentage = (item.basic_disc or 0) + (item.additional_disc or 0)
     # for item in self.items:  # Loop through all rows in the child table
     #     if item.sqf_price_list_rate != 0:
     #         item.discount_amount = (item.sqf_price_list_rate * item.discount_percentage) / 100
@@ -1103,8 +1266,67 @@ def validate(self, method):
     # 	validate_tax_template(self)
     set_remarks(self)
     set_letter_head(self)
-    # contract_status_validation(self)
-    
+#     # contract_status_validation(self)
+#     for row in self.items:
+#         if not row.item_code:
+#             continue
+
+#         # fetch Item tile_quality
+#         tile_quality = frappe.db.get_value("Item", row.item_code, "tile_quality")
+#         if tile_quality:
+#             row.tile_quality = tile_quality
+
+#         # fetch Item Price (sqf_rate) for current selling_price_list
+#         if self.selling_price_list:
+#             sqf_rate = frappe.db.get_value(
+#                 "Item Price",
+#                 {
+#                     "item_code": row.item_code,
+#                     "price_list": self.selling_price_list
+#                 },
+#                 "sqf_rate"
+#             )
+
+#             if sqf_rate:
+#                 row.sqf_price_list_rate = sqf_rate
+#                 row.sqf_rate = sqf_rate
+#         recalculate_sqf_rate_based_on_discount(row)
+
+# def recalculate_sqf_rate_based_on_discount(row):
+#     """Recalculate sqf_rate, discount_percentage, and rate for a Sales Invoice Item row."""
+#     base_rate = flt(row.sqf_price_list_rate or row.price_list_rate or 0)
+
+#     a = flt(row.basic_disc) or 0
+#     b = flt(row.cmd_discount) or 0
+#     c = flt(row.additional_disc) or 0
+#     dp = flt(row.discount_percentage) or 0
+
+#     # if any component discount exists -> compute sequentially (Excel-style)
+#     if a > 0 or b > 0 or c > 0:
+#         current = base_rate
+#         if a > 0:
+#             current *= (1 - a / 100)
+#         if b > 0:
+#             current *= (1 - b / 100)
+#         if c > 0:
+#             current *= (1 - c / 100)
+
+#         final_rate = current
+#         total_discount_value = base_rate - final_rate
+#         effective_dp = (total_discount_value / base_rate * 100) if base_rate > 0 else 0
+
+#         row.discount_percentage = effective_dp
+#         row.sqf_rate = final_rate
+#     else:
+#         # no component discounts -> use discount_percentage directly
+#         row.sqf_rate = base_rate * (1 - dp / 100)
+
+#     # 🔹 fetch sqf_calculation factor from Item Group
+#     if row.item_group:
+#         factor = frappe.db.get_value("Item Group", row.item_group, "sqf_calculation") or 15.5
+#         row.rate = flt(row.sqf_rate) * flt(factor)
+#         row.sqf_price_list_rate = flt(row.price_list_rate) / flt(factor)
+
 def set_letter_head(self):
     if (self.company):
         self.db_set("letter_head",frappe.get_doc("Company",self.company).default_letter_head)
@@ -1424,6 +1646,7 @@ def make_inter_company_transaction(doctype, source_name, target_doc=None):
             target_doc.is_internal_supplier = 1
             target_doc.ignore_pricing_rule = 1
             target_doc.buying_price_list = source_doc.selling_price_list
+            target_doc.old_customers = source_doc.old_customers
 
             # Invert Addresses
             update_address(target_doc, "supplier_address", "address_display", source_doc.company_address)
@@ -1496,7 +1719,11 @@ def make_inter_company_transaction(doctype, source_name, target_doc=None):
         "field_no_map": ["income_account", "expense_account", "cost_center", "warehouse"],
         "field_map": {  
             "rate": "rate",
-            "purchase_invoice_item":"item_code"
+            "purchase_invoice_item":"item_code",
+            "tile_quality":"tile_quality",
+            "sqf_rate":"sqf_rate",
+            "item_series_description":"item_series_description",
+            "area":"area"
         },
         "postprocess": update_item,
         "condition": lambda doc: doc.qty > 0,
@@ -1577,66 +1804,47 @@ def get_received_items(reference_name, doctype, reference_fieldname):
 
     return received_items_map
 
-# def contract_status_validate(self):
-#     if self.submit_si_without_valid_contract == 0:
-#         if not self.contract_no:
-#             frappe.msgprint(f"""
-#             <b>Customer Contract Check</b><br>
-#             <span style='color:red; font-weight:bold;'>Please Select Valid Contract</span>
-#         """)
-#             # frappe.msgprint("Please Select Valid Contract")
-
-#     if self.contract_no and self.submit_si_without_valid_contract == 0:
-#         co = frappe.get_doc("Contract", self.contract_no)
-        
-#         if not (co.contract_completion_status == "Completed" and co.status == "Active"):
-#             frappe.msgprint(f"""
-#                 <b>Customer Contract Check</b><br>
-#                 <span style='color:red; font-weight:bold;'>Please select a contract that is 'Completed' and 'Active'.</span>
-#             """)
-#             # frappe.msgprint("Please select a contract that is 'Completed' and 'Active'.")
-
-# def contract_status_validation(self):
-#     if self.submit_si_without_valid_contract == 0:
-#         if not self.contract_no:
-#             frappe.throw("Please Select Valid Contract")
-
-#     if self.contract_no and self.submit_si_without_valid_contract == 0:
-#         co = frappe.get_doc("Contract", self.contract_no)
-        
-#         if not (co.contract_completion_status == "Completed" and co.status == "Active"):
-#             frappe.throw("Please select a contract that is 'Completed' and 'Active'.")
-
 def contract_status_validate(self):
-    # Condition: Contract validation required
+    all_non_tile = all(not frappe.get_doc("Item", item.item_code).is_tile for item in self.items) if self.items else True
+
     needs_contract_validation = (
         self.submit_si_without_valid_contract == 0 and
         self.posting_date != self.due_date and
         self.items and
-        any(item.tile_quality != "Sample (Premium)" for item in self.items)
+        any(item.tile_quality != "Sample (Premium)" for item in self.items) and
+        not all_non_tile
     )
+
     if needs_contract_validation:
         if not self.contract_no:
-            frappe.msgprint("""
-                <b>Customer Contract Check</b><br>
-                <span style='color:red; font-weight:bold;'>Please Select a Valid Contract</span>
-            """)
+            frappe.msgprint(
+                "Please Select a Valid Contract",
+                title="Customer Contract Check",
+                indicator="orange",
+                alert=True
+            )
         else:
             co = frappe.get_doc("Contract", self.contract_no)
             if not (co.contract_completion_status == "Completed" and co.status == "Active"):
-                frappe.msgprint("""
-                    <b>Customer Contract Check</b><br>
-                    <span style='color:red; font-weight:bold;'>Please select a contract that is 'Completed' and 'Active'.</span>
-                """)
+                frappe.msgprint(
+                    "Please select a contract that is 'Completed' and 'Active'.",
+                    title="Customer Contract Check", 
+                    indicator="orange",
+                    alert=True
+                )
 
 def contract_status_validation(self):
+    all_non_tile = all(not frappe.get_doc("Item", item.item_code).is_tile for item in self.items) if self.items else True
     # Condition: Contract validation required
     needs_contract_validation = (
-        self.submit_si_without_valid_contract == 0 and
-        self.posting_date != self.due_date and
-        self.items and
-        any(item.tile_quality != "Sample (Premium)" for item in self.items)
-    )
+    self.submit_si_without_valid_contract == 0
+    and self.posting_date != self.due_date
+    and any(
+        (item.tile_quality or "").strip() not in ["Sample (Premium)", ""]
+        for item in (self.items or [])
+    )and
+        not all_non_tile
+)
 
     if needs_contract_validation:
         if not self.contract_no:
@@ -1702,3 +1910,116 @@ def check_customer_credit_limit(customer, company, draft_value=0):
             """)
 
     return result
+
+# @frappe.whitelist()
+# def make_sales_invoice(source_name, target_doc=None):
+#     from frappe.model.mapper import get_mapped_doc
+#     def postprocess(source, target):
+#         original_tax_category = target.get("tax_category")
+#         target.represents_company = source.represents_company
+#         # target.inter_company_invoice_reference = source.inter_company_invoice_reference
+#         default_income_account = frappe.db.get_value("Company", target.company, "default_income_account")
+#         default_expense_account = frappe.db.get_value("Company", target.company, "default_expense_account")
+#         if original_tax_category:
+#             target.tax_category = original_tax_category
+
+#         for item in target.items:
+#             item.company_of_origin = source.represents_company
+#             item.supplier_si_reference = source.inter_company_invoice_reference
+#             if default_income_account:
+#                 item.income_account = default_income_account
+#             if default_expense_account:
+#                 item.expense_account = default_expense_account
+            
+
+#     return get_mapped_doc("Purchase Invoice", source_name, {
+#         "Purchase Invoice": {
+#             "doctype": "Sales Invoice",
+#             "field_no_map": [
+#                 "supplier", "supplier_name", "address_display",
+#                 "taxes_and_charges", "terms", "supplier_address",
+#                 "posting_date", "due_date", "billing_address", "shipping_address",
+#                 "contact_person", "contact_email","place_of_supply","gst_category","tax_category"
+#             ]
+#         },
+#         "Purchase Invoice Item": {
+#             "doctype": "Sales Invoice Item",
+#             "field_map": {
+#                 "item_code": "item_code",
+#                 "qty": "qty",
+#                 "rate": "rate",
+#                 "description": "description",
+#                 "tile_quality": "tile_quality"
+#             }
+#         }
+#     }, target_doc, postprocess)
+
+
+
+import frappe
+from frappe.utils import flt
+
+@frappe.whitelist()
+def make_sales_invoice(source_name, target_doc=None):
+    def postprocess(source, target):
+        original_tax_category = target.get("tax_category")
+        target.represents_company = source.represents_company
+        default_income_account = frappe.db.get_value("Company", target.company, "default_income_account")
+        default_expense_account = frappe.db.get_value("Company", target.company, "default_expense_account")
+        if original_tax_category:
+            target.tax_category = original_tax_category
+
+        # Get default selling price list (or define one if needed)
+        price_list =  target.get("selling_price_list")
+
+        # if price_list:
+        #     frappe.msgprint(price_list)
+        # else:
+        #     frappe.msgptint("Not get any walue")
+
+        for item in target.items:
+            item.company_of_origin = source.represents_company
+            item.supplier_si_reference = source.inter_company_invoice_reference
+            if default_income_account:
+                item.income_account = default_income_account
+            if default_expense_account:
+                item.expense_account = default_expense_account
+
+            # --- Fetch rate from Item Price List ---
+            price = frappe.db.get_value(
+                "Item Price",
+                {"item_code": item.item_code, "price_list": price_list},
+                ["price_list_rate", "sqf_rate"]
+            )
+            if price:
+                price_list_rate, sqf_rate = price
+                if price_list_rate:
+                    item.rate = flt(price_list_rate)
+                    item.price_list_rate = flt(price_list_rate)
+                if sqf_rate:
+                    item.sqf_price_list_rate = flt(sqf_rate)
+                    item.sqf_rate = flt(sqf_rate)
+
+    return get_mapped_doc("Purchase Invoice", source_name, {
+        "Purchase Invoice": {
+            "doctype": "Sales Invoice",
+            "field_no_map": [
+                "supplier", "supplier_name", "address_display",
+                "taxes_and_charges", "terms", "supplier_address",
+                "posting_date", "due_date", "billing_address", "shipping_address",
+                "contact_person", "contact_email", "place_of_supply",
+                "gst_category", "tax_category"
+            ]
+        },
+        "Purchase Invoice Item": {
+            "doctype": "Sales Invoice Item",
+            "field_map": {
+                "item_code": "item_code",
+                "qty": "qty",
+                "rate": "rate",  # This will be overwritten in postprocess
+                "description": "description",
+                "tile_quality": "tile_quality",
+                "sqf_rate":"sqf_rate"
+            }
+        }
+    }, target_doc, postprocess)

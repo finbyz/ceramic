@@ -76,5 +76,58 @@ frappe.ui.form.on('Purchase Invoice', {
 		if (frm.doc.__islocal){
 			frm.trigger('naming_series');
 		}
-	}
+	},
+	buying_price_list: function(frm) {
+        // 1. Refresh the entire items child table
+        frm.refresh_field("items");
+        // 2. Loop through each row in items
+        (frm.doc.items || []).forEach(row => {
+            // Option A: force re-render the cell
+            frappe.model.set_value(row.doctype, row.name, "item_code", row.item_code);
+            // Option B: also trigger the item_code handler (runs ERPNext logic for prices, etc.)
+            frm.script_manager.trigger("item_code", row.doctype, row.name);
+        });
+    }
 });
+frappe.ui.form.on("Purchase Invoice Item", {
+	// sqf_rate: (frm, cdt, cdn) => {
+    //     let d = locals[cdt][cdn];
+    //     if (d.sqf_rate) {
+    //         frappe.db.get_value("Item Group", d.item_group, 'sqf_calculation', function(r) {
+    //             let calculation_factor = r.sqf_calculation || 15.5; // Default to 15.5 if no factor found
+    //             frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * calculation_factor));
+    //         });
+    //     }
+    // },
+	item_code: function(frm, cdt, cdn) {
+        let row = locals[cdt][cdn];
+
+        if (row.item_code) {
+			frappe.db.get_value('Item', row.item_code, 'tile_quality')
+				.then(r => {
+				if (r.message) {
+					frappe.model.set_value(cdt, cdn, 'tile_quality', r.message.tile_quality);
+				}
+				});
+			
+            frappe.call({
+                method: "frappe.client.get_value",
+                args: {
+                    doctype: "Item Price",
+                    filters: {
+                        item_code: row.item_code,
+                        price_list: frm.doc.buying_price_list
+                    },
+                    fieldname: "sqf_rate"
+                },
+                callback: function(response) {
+                    if (response.message) {
+                        let sqf_rate = response.message.sqf_rate || 0;
+                        frappe.model.set_value(cdt, cdn, "sqf_price_list_rate", sqf_rate);
+                        frappe.model.set_value(cdt, cdn, "sqf_rate", sqf_rate);
+                    }
+                }
+            });
+        }
+    }
+})

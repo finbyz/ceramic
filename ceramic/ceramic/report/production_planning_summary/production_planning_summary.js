@@ -43,6 +43,12 @@ frappe.query_reports["Production Planning Summary"] = {
 				}
 			}
 		},
+		// {
+		// 	fieldname:"packing_type",
+		// 	label: __("Packing Type"),
+		// 	fieldtype: "Link",
+		// 	options: "Packing Type",
+		// },
 		{
 			fieldname:"order_priority",
 			label: __("Order Priority"),

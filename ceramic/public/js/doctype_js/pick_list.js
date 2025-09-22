@@ -351,6 +351,17 @@ frappe.ui.form.on('Pick List Item', {
 		let d = locals[cdt][cdn];
 		select_items({frm:frm, item_code: d.item_code, sales_order: d.sales_order, sales_order_item: d.sales_order_item, so_qty: d.so_qty, company: frm.doc.company, customer: d.customer, date: d.date, delivery_date: d.delivery_date, picked_qty: d.picked_qty, so_real_qty: d.so_real_qty, remaining_to_pick: (d.so_qty - d.picked_qty - d.so_delivered_without_pick), batch_no: d.batch_no, qty: d.qty, packaging_type: d.packing_type, date: d.date, so_picked_percent: d.so_picked_percent, idx: d.idx, delivered_without_pick: d.so_delivered_without_pick});
 	},
+	customer: function(frm, cdt, cdn) {
+		let row = locals[cdt][cdn];
+		if (row.customer) {
+			frappe.db.get_value('Customer', row.customer, 'customer_name')
+				.then(r => {
+					if (r.message) {
+						frappe.model.set_value(cdt, cdn, 'customer_name', r.message.customer_name);
+					}
+				});
+		}
+	}
 });
 
 const select_items = (args) => {
@@ -393,9 +404,11 @@ frappe.ui.form.on('Picked Sales Orders', {
 frappe.ui.keys.add_shortcut({
 	shortcut: 'ctrl+i',
     action: function(e) { 
+		console.log("Control I Trigger")
 		e.preventDefault();	
 		if (!cur_dialog){
 			const current_doc = $('.data-row.editable-row').parent().attr("data-name");
+			
 			// const current_doc = $('.grid-row').parent().attr('data-name');
 			const d = locals["Pick List Item"][current_doc];
 			select_items({

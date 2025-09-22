@@ -163,26 +163,29 @@
                                             <td>
                                                 <p class="field-title">Quality</p>
                                             </td>
-                                            <td align="right">
+                                            <td>
+                                                <p class="field-title">Packing Brand</p>
+                                            </td>
+                                            <td>
                                                 <p class="field-title">Lot No.</p>
                                             </td>
                                             {% if(filters.print_with_picked_qty==1){ %}
-                                                <td align="right">
+                                                <td>
                                                     <p class="field-title">Balance</p>
                                                 </td>
-                                                <td align="right">
+                                                <td>
                                                     <p class="field-title">Picked</p>
                                                 </td>
                                             {% } %}
                                             {% if(filters.print_with_unlocked_qty==1){ %}
-                                                <td align="right">
+                                                <td>
                                                     <p class="field-title">Reserved</p>
                                                 </td>
                                             {% } %}
-                                            <td align="right">
+                                            <td>
                                                 <p class="field-title">Available</p>
                                             </td>
-                                            <td align="right">
+                                            <td>
                                                 <p class="field-title">Total</p>
                                             </td>
                                         </tr>
@@ -190,6 +193,7 @@
                                     </thead>
                                     <tbody>
                                         {% while(1){ %}
+                                        {% if (data[i].remaining_qty > 0) { %}
                                         <tr>
                                             <td>
                                                 {% if(i>0 && data[i].tile_quality == data[i-1].tile_quality && data[i].item_design == data[i-1].item_design){ %}
@@ -198,27 +202,30 @@
                                                 <p class="text-size">{{data[i].tile_quality}}</p>
                                                 {% } %}
                                             </td>
-                                            <td align="right">
+                                            <td >
+                                                <p class="text-size">{{data[i].packing_type}}</p>
+                                            </td>
+                                            <td>
                                                 <p class="text-size">{{data[i].lot_no}}</p>
                                             </td>
                                             {% if(filters.print_with_picked_qty==1){ %}
-                                            <td align="right">
+                                            <td>
                                                 <p class="text-size">{{data[i].balance_qty}}</p>
                                             </td>
-                                            <td align="right">
+                                            <td>
                                                 <p class="text-size">{{data[i].picked_qty}}</p>
                                             </td>
                                             {% } %}
                                             {% if(filters.print_with_unlocked_qty==1){ %}
-                                            <td align="right">
+                                            <td>
                                                 <p class="text-size">{{data[i].unlocked_qty}}</p>
                                             </td>  
                                             {% } %}
-                                            <td align="right">
+                                            <td>
                                                 <p class="text-size">{{data[i].remaining_qty}}</p>
                                             </td>
 
-                                            <td align="right">
+                                            <td>
                                                 {% if(i==0 || data[i].tile_quality != data[i-1].tile_quality || data[i].item_design!=data[i-1].item_design){ %} 
                                                     {% total = 0%}
                                                     {% thisQuality = data[i].tile_quality %}
@@ -232,6 +239,7 @@
                                                 {% }%}
                                             </td>
                                         </tr>
+                                        {% } %}
                                         {% if(i!=data.length-1 && data[i].item_design == data[i+1].item_design){ %}
                                         {% i = i+1 %}
                                         {% } else { %}

@@ -432,6 +432,12 @@ doc_events = {
 		"on_cancel": "ceramic.ceramic.doc_events.purchase_invoice.on_cancel",
 		"on_trash": "ceramic.ceramic.doc_events.purchase_invoice.on_trash",
 	},
+    # "Item":{
+    #     "on_submit":"ceramic.ceramic.doc_events.items.on_submit",
+    #     "validate":"ceramic.ceramic.doc_events.items.validate",
+    #     "after_insert":"ceramic.ceramic.doc_events.items.after_insert",
+    #     "on_update":"ceramic.ceramic.doc_events.items.on_update"
+    # },
 	"BOM": {
 		"before_naming": "ceramic.ceramic.doc_events.bom.before_naming",
 		"before_validate": "ceramic.ceramic.doc_events.bom.before_validate",

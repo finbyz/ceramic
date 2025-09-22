@@ -739,6 +739,15 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
     else:
         parent.check_credit_limit()
     parent.save()
+    total_qty = flt(sum([flt(i.qty) for i in parent.get(child_docname)]))
+    # Use existing total_delivered_qty (fallback to 0 if None)
+    total_delivered_qty = flt(getattr(parent, "total_delivered_qty", 0))
+
+    pending_order_qty = flt(total_qty) - flt(total_delivered_qty)
+
+    # Write back to DB without re-running full save/validations
+    parent.db_set("total_qty", total_qty)
+    parent.db_set("pending_order_qty", pending_order_qty)
 
     if parent_doctype == 'Purchase Order':
         update_last_purchase_rate(parent, is_submit = 1)

@@ -60,6 +60,7 @@ def execute(filters=None):
                                 'item_group': qty_dict.item_group,
                                 'tile_quality': qty_dict.tile_quality,
                                 'item_design': qty_dict.item_design,
+                                'punch_no': qty_dict.punch_no,
                                 'image': qty_dict.image,
                                 'posting_date': qty_dict.posting_date,
                                 'so_picked_qty': so_picked_qty,
@@ -122,6 +123,7 @@ def execute(filters=None):
                             'tile_quality': qty_dict.tile_quality,
                             'item_design': qty_dict.item_design,
                             'image': qty_dict.image,
+                            'punch_no': qty_dict.punch_no,
                             'posting_date': qty_dict.posting_date,
                             'so_picked_qty': so_picked_qty,
                             'change_location': f"""
@@ -138,7 +140,7 @@ def execute(filters=None):
                     <button style='margin-left:5px;border:none;color: #fff; background-color: #5e64ff; padding: 3px 5px;border-radius: 5px;' 
                         type='button' company='{}' item-code='{}' item-group='{}' balance_qty='{}' warehouse='{}' buying_unit_price='{}' batch_no='{}' lot_no='{}' packing_type='{}'
                         onClick='new_qty_details(this.getAttribute("company"),this.getAttribute("item-code"),this.getAttribute("item-group"),this.getAttribute("balance_qty"),this.getAttribute("warehouse"),this.getAttribute("buying_unit_price"),this.getAttribute("batch_no"),this.getAttribute("lot_no"),this.getAttribute("packing_type"))'>Change Qty</button>""".format(row['company'],row['item_code'],row['item_group'],row['balance_qty'], row['warehouse'], frappe.db.get_value("Item Group",row['item_group'],'production_price'),row['batch_no'],row['lot_no'],row['packing_type'])
-
+    # frappe.msgprint(str(data))
     return columns, data
 
 def get_columns(filters):
@@ -285,6 +287,11 @@ def get_columns(filters):
             "fieldname": "item_design",
             "fieldtype": "Data",
             "width": 100
+        },{
+            "label": _("Punch No"),
+            "fieldname": "punch_no",
+            "fieldtype": "Data",
+            "width": 100
         },
         # {
         #     "label": _("Opening Qty"),
@@ -382,7 +389,7 @@ def get_stock_ledger_entries(filters):
         # order by item_code, warehouse""" %
         # conditions, as_dict=1)
         return frappe.db.sql("""
-            select sle.item_code, sle.warehouse, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, MIN(sle.posting_date) as posting_date, sum(actual_qty) as actual_qty,batch.other_comments
+            select sle.item_code, sle.warehouse, i.item_group, i.tile_quality, i.item_design, i.punch_no, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, MIN(sle.posting_date) as posting_date, sum(actual_qty) as actual_qty,batch.other_comments
             from `tabStock Ledger Entry` as sle 
             JOIN `tabItem` as i on i.item_code = sle.item_code
             JOIN `tabBatch` as batch on batch.name = sle.batch_no
@@ -393,7 +400,7 @@ def get_stock_ledger_entries(filters):
             conditions, as_dict=1)
     else:
         return frappe.db.sql("""
-            select sle.item_code, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, MIN(sle.posting_date) as posting_date, sum(actual_qty) as actual_qty, batch.tile_qc_status_item as tile_qc_status, batch.other_comments,batch.mor,batch.location
+            select sle.item_code, i.item_group, i.tile_quality, i.item_design,i.punch_no, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, MIN(sle.posting_date) as posting_date, sum(actual_qty) as actual_qty, batch.tile_qc_status_item as tile_qc_status, batch.other_comments,batch.mor,batch.location
             from `tabStock Ledger Entry` as sle 
             JOIN `tabItem` as i on i.item_code = sle.item_code
             JOIN `tabBatch` as batch on batch.name = sle.batch_no
@@ -439,6 +446,7 @@ def get_item_warehouse_batch_map(filters, float_precision):
         qty_dict.item_group = d.item_group
         qty_dict.tile_quality = d.tile_quality
         qty_dict.item_design = d.item_design
+        qty_dict.punch_no = d.punch_no
         qty_dict.packing_type = d.packing_type
         qty_dict.image = d.image
         qty_dict.posting_date = d.posting_date

@@ -167,6 +167,62 @@ cur_frm.fields_dict.set_warehouse.get_query = function(doc) {
 frappe.ui.form.on('Sales Invoice', {
    
     refresh: function(frm) {
+		if (frm.doc.authority == "Unauthorized" && frm.doc.docstatus == 1){
+			console.log("Unauthorized");
+			if (!frm.custom_cancel_override) {
+				frm.custom_cancel_override = true;
+
+				// Replace the cancel action with custom logic
+				frm.page.set_secondary_action(__('Cancel'), function() {
+							frappe.confirm(
+				__('Are you sure you want to cancel this document?'),
+				function() {
+
+					frappe.call({
+						method: "ceramic.ceramic.doc_events.sales_invoice.delink_sales_invoices",
+						args: {
+							frm: frm.doc.name
+						},
+						callback: function(response) {
+							console.log("Reset the override to allow normal cancel behavior");
+							console.log(response);
+							// After your custom logic completes successfully, trigger normal cancel
+							if (response && !response.exc) {
+								// Reset the override to allow normal cancel behavior
+								frm.custom_cancel_override = false;
+								
+								// Trigger the standard cancel workflow
+								frm.reload_doc();
+								frappe.call({
+									method: "frappe.client.cancel",
+									args: {
+										doctype: frm.doc.doctype,
+										name: frm.doc.name
+									},
+									callback: function(response) {
+										if (!response.exc) {
+											frappe.msgprint(__('Document Cancelled'));
+											frm.reload_doc();
+										}
+									}
+								});
+
+							}
+						},
+						error: function(err) {
+							frappe.msgprint(__('Error occurred during custom cancel process'));
+							console.error(err);
+						}
+					});
+				},
+				function(){
+					return
+				});
+					// Your custom code runs first
+					
+				});
+			}
+		}
         // if (frm.doc.amended_from && frm.doc.__islocal && frm.doc.docstatus == 0){
         // 	frm.set_value("si_ref", "");
         // }
@@ -206,6 +262,23 @@ frappe.ui.form.on('Sales Invoice', {
 		// 	frm.set_value("submit_si_without_valid_contract", r.message.submit_si_without_valid_contract)
 		// 	console.log(r.message.submit_si_without_valid_contract)
 		// })
+		if (frm.doc.docstatus === 0 && frm.doc.status === "Draft") {
+            frm.add_custom_button(__('Purchase Invoice'), function() {
+                erpnext.utils.map_current_doc({
+                    method: "ceramic.ceramic.doc_events.sales_invoice.make_sales_invoice",
+                    source_doctype: "Purchase Invoice",
+                    target: frm,
+                    setters: {
+                        supplier: frm.doc.supplier || undefined
+                    },
+                    get_query_filters: {
+                        docstatus: 1,
+                        company: frm.doc.company,
+                        is_return: 0
+                    }
+                });
+            }, __("Get Items From"));
+        }
     },
     onload: function (frm) {
         frm.ignore_doctypes_on_cancel_all = ['Sales Invoice'];
@@ -1118,6 +1191,7 @@ frappe.ui.form.on('Sales Invoice', {
             }
     },
     validate: function(frm){
+		// frm.trigger('naming_series_')
         frm.trigger('update_payment_terms_from_sales_order');
             frm.doc.items.forEach(function(doc){
                 if (doc.uom != doc.stock_uom){
@@ -1152,7 +1226,7 @@ frappe.ui.form.on('Sales Invoice', {
         }
     },
     naming_series_: function(frm) {
-        if (frm.doc.company && !frm.doc.amended_from) {
+        if (frm.doc.company) {
             frappe.call({
                 method: "ceramic.api.check_counter_series",
                 args: {
@@ -1237,9 +1311,34 @@ frappe.ui.form.on('Sales Invoice', {
 				]
 			};
 		});
-	}
+	},
+	apply_for_customer_credit_point(frm) {
+		
+        if (frm.doc.apply_for_customer_credit_point === 0) {
+            frm.set_value('apply_for_customer_credit_point_amount', 0);
+			// frm.set_value('apply_discount_on', "");
+        }
+    },
+	apply_for_advance_payment_discount(frm){
+	if (frm.doc.apply_for_advance_payment_discount === 0) {
+            // frm.set_value('apply_discount_on', "Net Total");
+			frm.set_value('apply_for_advance_payment_discount_amount', 0);
+        }
+	},
+	// selling_price_list: function(frm) {
+    //     // 1. Refresh the entire items child table
+    //     frm.refresh_field("items");
+    //     // 2. Loop through each row in items
+    //     (frm.doc.items || []).forEach(row => {
+    //         // Option A: force re-render the cell
+    //         frappe.model.set_value(row.doctype, row.name, "item_code", row.item_code);
+    //         // Option B: also trigger the item_code handler (runs ERPNext logic for prices, etc.)
+    //         frm.script_manager.trigger("item_code", row.doctype, row.name);
+    //     });
+    // }
 
 });
+
 frappe.ui.form.on("Sales Invoice Item", {
     // validate: (frm, cdt, cdn) => {
     //     let row = locals[cdt][cdn];
@@ -1267,7 +1366,15 @@ frappe.ui.form.on("Sales Invoice Item", {
             frappe.model.set_value(cdt, cdn, "conversion_factor", d.stock_qty / d.qty);
         }
     },
-
+	// rate: (frm, cdt, cdn) => {
+    //     let d = locals[cdt][cdn];
+    //     if (d.rate) {
+    //         frappe.db.get_value("Item Group", d.item_group, 'sqf_calculation', function(r) {
+    //             let calculation_factor = r.sqf_calculation || 15.5; // Default to 15.5 if no factor found
+    //             frappe.model.set_value(cdt, cdn, 'sqf_rate', flt(d.rate / calculation_factor));
+    //         });
+    //     }
+    // },
     sqf_rate: (frm, cdt, cdn) => {
         let d = locals[cdt][cdn];
         if (d.sqf_rate) {
@@ -1276,6 +1383,18 @@ frappe.ui.form.on("Sales Invoice Item", {
                 frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * calculation_factor));
             });
         }
+    },
+	price_list_rate: (frm, cdt, cdn) => {
+        let d = locals[cdt][cdn];
+        if (d.price_list_rate) {
+            frappe.db.get_value("Item Group", d.item_group, 'sqf_calculation', function(r) {
+                let calculation_factor = r.sqf_calculation || 15.5; // Default to 15.5 if no factor found
+                frappe.model.set_value(cdt, cdn, 'sqf_price_list_rate', flt(d.price_list_rate / calculation_factor));
+            });
+        }
+		else {
+			frappe.model.set_value(cdt, cdn, 'sqf_price_list_rate',0);
+		}
     },
 
     weight_per_unit: function(frm) {
@@ -1315,6 +1434,8 @@ frappe.ui.form.on("Sales Invoice Item", {
 				}
 			},
 
+	
+
     item_code: function(frm, cdt, cdn) {
         let row = locals[cdt][cdn];
 
@@ -1347,55 +1468,182 @@ frappe.ui.form.on("Sales Invoice Item", {
         }
     }
 });
-frappe.ui.form.on('Sales Invoice', {
-    apply_for_customer_credit_point(frm) {
-		
-        if (frm.doc.apply_for_customer_credit_point === 0) {
-            frm.set_value('apply_for_customer_credit_point_amount', 0);
-			// frm.set_value('apply_discount_on', "");
-        }
-    },
-	apply_for_advance_payment_discount(frm){
-	if (frm.doc.apply_for_advance_payment_discount === 0) {
-            // frm.set_value('apply_discount_on', "Net Total");
-			frm.set_value('apply_for_advance_payment_discount_amount', 0);
-        }
-	}
-});
-
-// frappe.ui.form.on("Sales Invoice Item", {
-//     qty: function(frm, cdt, cdn) {
-//         console.log("Test qty trigger");
-//         let row = locals[cdt][cdn];
-
-//         if (row.qty && row.item_group) {
-//             frappe.db.get_value("Item Group", { name: row.item_group }, "sqf_calculation")
-//                 .then(r => {
-//                     if (r.message.sqf_calculation) {
-//                         frappe.model.set_value(cdt, cdn, "area", row.qty * r.message.sqf_calculation);
-//                     }
-//                 });
-//         }
-//     },
 
 
 
-    
-
-//     // sqf_price_list_rate: function(frm, cdt, cdn) {
-//     //     calculate_sqf_rate(frm, cdt, cdn);
-//     // }
-// });
-
-// function calculate_sqf_rate(frm, cdt, cdn) {
-//     let row = locals[cdt][cdn];
-
-//     if (row.sqf_price_list_rate && row.discount_percentage) {
-//         let discount_value = (row.sqf_price_list_rate * row.discount_percentage) / 100;
-//         let final_sqf_rate = row.sqf_price_list_rate - discount_value;
-//         frappe.model.set_value(cdt, cdn, "sqf_rate", final_sqf_rate);
-//     } else {
-//         // If discount_percentage is removed, set sqf_rate back to sqf_price_list_rate
-//         frappe.model.set_value(cdt, cdn, "sqf_rate", row.sqf_price_list_rate || 0);
-//     }
+// // ---------- Helpers ----------
+// function flt(v) {
+//     v = parseFloat(v);
+//     return isNaN(v) ? 0 : v;
 // }
+
+// function _get_disc_state(frm, cdn) {
+//     frm.__disc_state = frm.__disc_state || {};
+//     frm.__disc_state[cdn] = frm.__disc_state[cdn] || { programmatic: false, manual: false };
+//     return frm.__disc_state[cdn];
+// }
+// function _set_programmatic(frm, cdn, v) { _get_disc_state(frm, cdn).programmatic = !!v; }
+// function _set_manual(frm, cdn, v) { _get_disc_state(frm, cdn).manual = !!v; }
+
+// // ---------- Core recalculation ----------
+// function recalculate_sqf_rate_based_on_discount(frm, cdt, cdn) {
+//     const row = locals[cdt][cdn];
+//     const base_rate = flt(row.sqf_price_list_rate || row.price_list_rate || 0);
+
+//     // read components and effective discount
+//     const a = flt(row.basic_disc) || 0;
+//     const b = flt(row.cmd_discount) || 0;
+//     const c = flt(row.additional_disc) || 0;
+//     const dp = flt(row.discount_percentage) || 0;
+
+//     // if any component discount exists -> compute sequentially (Excel-style)
+//     if (a > 0 || b > 0 || c > 0) {
+//         let current = base_rate;
+
+//         if (a > 0) current = current * (1 - a / 100);
+//         if (b > 0) current = current * (1 - b / 100);
+//         if (c > 0) current = current * (1 - c / 100);
+
+//         const final_rate = current;
+//         const total_discount_value = base_rate - final_rate;
+//         const effective_dp = base_rate > 0 ? (total_discount_value / base_rate) * 100 : 0;
+
+//         // set both discount_percentage (programmatically) and sqf_rate together
+//         _set_programmatic(frm, cdn, true);
+//         return frappe.model.set_value(cdt, cdn, {
+//             discount_percentage: effective_dp,
+//             sqf_rate: final_rate
+//         }).then(() => {
+//             _set_programmatic(frm, cdn, false);
+//             // recalc taxes after DOM updates (avoid recursion)
+//             setTimeout(() => {
+//                 try { frm.calculate_taxes_and_totals(); } catch (e) { /* ignore */ }
+//             }, 0);
+//         });
+//     }
+
+//     // else: no component discounts -> use discount_percentage directly
+//     const final_rate = base_rate * (1 - dp / 100);
+
+//     return frappe.model.set_value(cdt, cdn, "sqf_rate", final_rate).then(() => {
+//         setTimeout(() => {
+//             try { frm.calculate_taxes_and_totals(); } catch (e) { /* ignore */ }
+//         }, 0);
+//     });
+// }
+
+function flt(v) {
+    v = parseFloat(v);
+    return isNaN(v) ? 0 : v;
+}
+
+function _get_disc_state(frm, cdn) {
+    frm.__disc_state = frm.__disc_state || {};
+    frm.__disc_state[cdn] = frm.__disc_state[cdn] || { programmatic: false, manual: false };
+    return frm.__disc_state[cdn];
+}
+function _set_programmatic(frm, cdn, v) { _get_disc_state(frm, cdn).programmatic = !!v; }
+function _set_manual(frm, cdn, v) { _get_disc_state(frm, cdn).manual = !!v; }
+
+// ---------- Core recalculation ----------
+function recalculate_sqf_rate_based_on_discount(frm, cdt, cdn) {
+    const row = locals[cdt][cdn];
+    const base_rate = flt(row.sqf_price_list_rate || row.price_list_rate || 0);
+
+    const a = flt(row.basic_disc) || 0;
+    const b = flt(row.cmd_discount) || 0;
+    const c = flt(row.additional_disc) || 0;
+    const dp = flt(row.discount_percentage) || 0;
+
+    if (a > 0 || b > 0 || c > 0) {
+        let current = base_rate;
+        if (a > 0) current = current * (1 - a / 100);
+        if (b > 0) current = current * (1 - b / 100);
+        if (c > 0) current = current * (1 - c / 100);
+
+        const final_rate = current;
+        const total_discount_value = base_rate - final_rate;
+        const effective_dp = base_rate > 0 ? (total_discount_value / base_rate) * 100 : 0;
+
+        _set_programmatic(frm, cdn, true);
+        return frappe.model.set_value(cdt, cdn, {
+            discount_percentage: effective_dp,
+            sqf_rate: final_rate
+        }).then(() => {
+            _set_programmatic(frm, cdn, false);
+            update_rate_from_sqf(frm, cdt, cdn);   // ✅ NEW: set rate based on sqf_rate
+            setTimeout(() => {
+                try { frm.calculate_taxes_and_totals(); } catch (e) {}
+            }, 0);
+        });
+    }
+
+    const final_rate = base_rate * (1 - dp / 100);
+
+    return frappe.model.set_value(cdt, cdn, "sqf_rate", final_rate).then(() => {
+        update_rate_from_sqf(frm, cdt, cdn);   // ✅ NEW: set rate based on sqf_rate
+        setTimeout(() => {
+            try { frm.calculate_taxes_and_totals(); } catch (e) {}
+        }, 0);
+    });
+}
+
+// ---------- Helper to update rate ----------
+function update_rate_from_sqf(frm, cdt, cdn) {
+    let d = locals[cdt][cdn];
+    if (d.sqf_rate) {
+        frappe.db.get_value("Item Group", d.item_group, "sqf_calculation", function(r) {
+            let calculation_factor = flt(r && r.sqf_calculation) || 15.5; // default 15.5
+            let new_rate = flt(d.sqf_rate * calculation_factor);
+
+            console.log("sqf_rate:", d.sqf_rate, "calculation_factor:", calculation_factor, "=> rate:", new_rate);
+
+            frappe.model.set_value(cdt, cdn, "rate", new_rate);
+        });
+    }
+}
+
+// ---------- UI handlers ----------
+frappe.ui.form.on("Sales Invoice Item", {
+    // user manually edits discount_percentage
+    discount_percentage(frm, cdt, cdn) {
+        const state = _get_disc_state(frm, cdn);
+
+        // if programmatic update (from our code) just recalc final rate and return
+        if (state.programmatic) {
+            recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+            return;
+        }
+
+        // manual edit -> clear components (without their handlers overriding the manual DP)
+        _set_manual(frm, cdn, true);
+        frappe.model.set_value(cdt, cdn, {
+            basic_disc: 0,
+            cmd_discount: 0,
+            additional_disc: 0
+        }).then(() => {
+            // done clearing, release manual guard and recalc final rate using the manual DP
+            _set_manual(frm, cdn, false);
+            recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+        });
+    },
+
+    // component changes -> recalc (but skip while we're in manual-clear phase)
+    basic_disc(frm, cdt, cdn) {
+        if (_get_disc_state(frm, cdn).manual) return;
+        recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+    },
+    cmd_discount(frm, cdt, cdn) {
+        if (_get_disc_state(frm, cdn).manual) return;
+        recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+    },
+    additional_disc(frm, cdt, cdn) {
+        if (_get_disc_state(frm, cdn).manual) return;
+        recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+    },
+
+    // if base rate changes, just recalc
+    sqf_price_list_rate(frm, cdt, cdn) {
+        recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
+    }
+});

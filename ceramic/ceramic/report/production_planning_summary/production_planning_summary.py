@@ -242,5 +242,3 @@ def get_conditions_total_qty(filters):
     
     return conditions
 
-
-

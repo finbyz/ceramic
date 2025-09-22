@@ -414,11 +414,114 @@ def lead_creation():
         frappe.log_error(frappe.get_traceback(), "Create Lead API")
         return {"status": "error", "message": str(e)}
 
+# @frappe.whitelist(allow_guest=False, methods=["GET"])
+# def get_contact_by_mobile(phone):
+#     """
+#     Fetch contact by mobile or phone number from Contact and its linked Customer or Lead.
+#     Matches both Contact.mobile_no and Contact Phone.phone with flexible pattern.
+#     """
+#     try:
+#         # Clean the input phone number to retain only digits
+#         clean_phone = re.sub(r'\D', '', phone)
+
+#         if len(clean_phone) < 6:
+#             return {
+#                 "status": "error",
+#                 "message": _("Please provide a valid phone number."),
+#                 "phone": phone
+#             }
+
+#         contact_query = f"""
+#             SELECT 
+#                 c.name AS contact_name,  
+#                 dl.link_doctype, 
+#                 dl.link_name,
+#                 dl.link_title,
+#                 COALESCE(cu.territory, l.territory) AS territory 
+#             FROM 
+#                 `tabContact` AS c 
+#             LEFT JOIN 
+#                 `tabContact Phone` AS cp 
+#             ON 
+#                 cp.parent = c.name 
+#             JOIN 
+#                 `tabDynamic Link` AS dl 
+#             ON 
+#                 dl.parent = c.name 
+#             LEFT JOIN 
+#                 `tabCustomer` cu 
+#             ON 
+#                 cu.name = dl.link_name AND dl.link_doctype = 'Customer'
+#             LEFT JOIN 
+#                 `tabLead` l 
+#             ON 
+#                 l.name = dl.link_name AND dl.link_doctype = 'Lead'
+#             WHERE 
+#                 (
+#                     REGEXP_REPLACE(c.mobile_no, '[^0-9]', '') = '{clean_phone}'
+#                     OR REGEXP_REPLACE(cp.phone, '[^0-9]', '') = '{clean_phone}'
+#                     OR REGEXP_REPLACE(c.mobile_no, '[^0-9]', '') LIKE CONCAT('%', '{clean_phone}', '%')
+#                     OR REGEXP_REPLACE(cp.phone, '[^0-9]', '') LIKE CONCAT('%', '{clean_phone}', '%')
+#                 )
+#             ORDER BY 
+#                 CASE dl.link_doctype
+#                     WHEN 'Customer' THEN 1
+#                     WHEN 'Lead' THEN 2
+#                     ELSE 3
+#                 END,
+#                 c.modified DESC
+#         """
+
+#         # Execute the query
+#         contact_details = frappe.db.sql(contact_query, as_dict=True)
+
+#         if not contact_details:
+#             return {
+#                 "status": "error",
+#                 "message": _("No contact found with this number."),
+#                 "phone": phone
+#             }
+
+#         # Prepare response
+#         contact = {
+#             "phone": phone,
+#             "territory": contact_details[0]["territory"],
+#             "linked_to": []
+#         }
+
+#         seen_links = set()
+#         for row in contact_details:
+#             link_key = (row["link_doctype"], row["link_name"])
+#             if link_key not in seen_links:
+#                 seen_links.add(link_key)
+#                 contact["linked_to"].append({
+#                     "link_doctype": row["link_doctype"],
+#                     "link_name": row["link_name"],
+#                     "link_title": row["link_title"],
+#                     "contact_name": row["contact_name"]
+#                 })
+
+#         return {
+#             "status": "success",
+#             "data": contact
+#         }
+
+#     except Exception as e:
+#         frappe.log_error(frappe.get_traceback(), "Meeting API - Get Contact By Mobile/Phone")
+#         return {
+#             "status": "error",
+#             "message": _("An error occurred while fetching contact."),
+#             "error": str(e)
+#         }
+
+
+
 @frappe.whitelist(allow_guest=False, methods=["GET"])
 def get_contact_by_mobile(phone):
     """
     Fetch contact by mobile or phone number from Contact and its linked Customer or Lead.
     Matches both Contact.mobile_no and Contact Phone.phone with flexible pattern.
+    Skips Lead if it is already linked to a Customer (Customer.lead_name = Lead.name).
     """
     try:
         # Clean the input phone number to retain only digits
@@ -492,14 +595,23 @@ def get_contact_by_mobile(phone):
         seen_links = set()
         for row in contact_details:
             link_key = (row["link_doctype"], row["link_name"])
-            if link_key not in seen_links:
-                seen_links.add(link_key)
-                contact["linked_to"].append({
-                    "link_doctype": row["link_doctype"],
-                    "link_name": row["link_name"],
-                    "link_title": row["link_title"],
-                    "contact_name": row["contact_name"]
-                })
+
+            if link_key in seen_links:
+                continue
+
+            # Skip Lead if already linked to a Customer
+            if row["link_doctype"] == "Lead":
+                exists_customer = frappe.db.exists("Customer", {"lead_name": row["link_name"]})
+                if exists_customer:
+                    continue
+
+            seen_links.add(link_key)
+            contact["linked_to"].append({
+                "link_doctype": row["link_doctype"],
+                "link_name": row["link_name"],
+                "link_title": row["link_title"],
+                "contact_name": row["contact_name"]
+            })
 
         return {
             "status": "success",

@@ -286,6 +286,7 @@ def update_status_pick_list(self):
 
 def on_submit(self,method):
 	# validate_addresses(self)
+	update_pending_qty_so(self)
 	link_dn_to_si_ref(self)
 	# check_payment_terms(self)
 	company_authorization(self)
@@ -308,6 +309,20 @@ def validate_addresses(self):
 		frappe.throw(_("Shipping Address is mandatory"))
 	if not self.customer_address or self.customer_address==None or self.customer_address=='':
 		frappe.throw(_("Billing Address is mandatory"))
+
+def update_pending_qty_so(self):
+    if not self.items:
+        frappe.throw("No items found to update pending quantity.")    
+
+    sales_order_name = self.items[0].against_sales_order
+    if not sales_order_name:
+        return
+	
+    so = frappe.get_doc("Sales Order", sales_order_name)
+    pending_qty = max(so.total_qty - self.total_qty, 0)
+
+    frappe.db.set_value("Sales Order", so.name, "pending_order_qty", pending_qty, update_modified=False)
+
 
 def check_rate_qty(self):
 	for item in self.items:

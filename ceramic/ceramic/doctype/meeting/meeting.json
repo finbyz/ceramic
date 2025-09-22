@@ -186,7 +186,7 @@
  "icon": "fa fa-handshake-o",
  "is_submittable": 1,
  "links": [],
- "modified": "2025-05-29 16:48:36.570200",
+ "modified": "2025-09-17 11:07:47.849871",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Meeting",
@@ -236,5 +236,6 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
+ "title_field": "party",
  "track_changes": 1
 }

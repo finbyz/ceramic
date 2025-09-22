@@ -70,6 +70,53 @@ frappe.ui.form.on('Customer', {
         });
     },
     refresh: function (frm){
+        if (frm.doc.lead_name) {
+            frm.add_custom_button(__('Update Meetings from Lead'), function() {
+                frappe.call({
+    method: "ceramic.ceramic.doc_events.customer.get_meetings_for_lead",
+    args: {
+        lead: frm.doc.lead_name
+    },
+    callback: function(r) {
+        if (r.message && r.message.length) {
+            let meetings = r.message;
+            let html_list = meetings.map(m => `<li>${m.name}</li>`).join("");
+
+            let d = new frappe.ui.Dialog({
+                title: "Meetings linked to Lead",
+                fields: [
+                    {
+                        fieldtype: "HTML",
+                        fieldname: "meeting_list",
+                        options: `<ul>${html_list}</ul>`
+                    }
+                ],
+                primary_action_label: "Yes, Update",
+                primary_action(values) {
+                    frappe.call({
+                        method: "ceramic.ceramic.doc_events.customer.update_meetings_to_customer",
+                        args: {
+                            meetings: meetings.map(m => m.name),
+                            customer: frm.doc.name,
+                            customer_name: frm.doc.customer_name
+                        },
+                        callback: function(r) {
+                            frappe.msgprint(__("Meetings updated successfully"));
+                            d.hide();
+                        }
+                    });
+                }
+            });
+
+            d.show();
+        } else {
+            frappe.msgprint(__("No meetings found for this Lead."));
+        }
+    }
+});
+
+            });
+        }
         // if (frm.doc.__onload && frm.doc.__onload.dashboard_info) {
         //     // frm.dashboard.stats_area_row.addClass('hidden');
         //     frm.dashboard.stats_area_row.find('.col-sm-6.indicator-column').addClass('hidden');

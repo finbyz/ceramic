@@ -492,7 +492,7 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends erpnex
 	// 	return current_tax_amount;
 	// }
 	close_sales_order() {
-		this.frm.cscript.update_status("Close", "Closed")
+		this.frm.cscript.update_status("Close", "Closed")   		 
 		frappe.call({
 			method: "ceramic.ceramic.doc_events.pick_list.unpick_item",
 			args: {
@@ -502,6 +502,17 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends erpnex
 				frappe.msgprint(r.message);
 			}
 		})
+		frappe.call({
+            method: "ceramic.ceramic.doc_events.sales_order.update_delivered_quantities",
+            args: {
+                sales_order : this.frm.doc.name
+            },
+            callback: function(r) {
+                if (r.message) {
+                    frappe.msgprint(r.message.message);   
+                }
+            }
+        });
 	}
 	update_status(label, status){
 		var doc = this.frm.doc;
@@ -1049,39 +1060,39 @@ update_item_group_rate:function(frm){
 			cur_frm.set_df_property("tax_paid", "allow_on_submit", 0);
 			cur_frm.set_df_property("taxes_and_charges", "allow_on_submit", 0);
 		}
-		// if (frm.doc.docstatus == 1 && frm.doc.workflow_state != "Approved") {
-		// 	frm.add_custom_button(__("Change Customer"), function () {
-		// 		let me = this;
-		// 		let dialog = new frappe.ui.Dialog({
-		// 			'title': 'Change Customer',
-		// 			'fields': [
-		// 				{ fieldtype: "Link", fieldname: "old_customer", label: __('Old Customer'), options: "Customer", default: frm.doc.customer, read_only: 1 },
-		// 				{ fieldtype: "Link", fieldname: "new_customer", label: __('New Customer'), options: "Customer" },
-		// 			],
-		// 		});
-		// 		dialog.show();
-		// 		dialog.set_primary_action(__('Change'), function () {
-		// 			var values = dialog.get_values();
-		// 			frappe.call({
-		// 				method: "ceramic.ceramic.doc_events.sales_order.change_customer",
-		// 				args: {
-		// 					customer: values.new_customer,
-		// 					doc: frm.doc.name
-		// 				},
-		// 				callback: (r) => {
-		// 					if (r.message) {
-		// 						//frappe.msgprint('Customer changed successfully');
-		// 						dialog.hide();
-		// 						frm.reload_doc();
-		// 					}
-		// 				}
-		// 			})
-		// 		});
-		// 		dialog.get_close_btn().on('click', () => {
-		// 			dialog.hide();
-		// 		});
-		// 	});
-		// }
+		if (frm.doc.docstatus == 1 && frm.doc.workflow_state != "Approved") {
+			frm.add_custom_button(__("Change Customer"), function () {
+				let me = this;
+				let dialog = new frappe.ui.Dialog({
+					'title': 'Change Customer',
+					'fields': [
+						{ fieldtype: "Link", fieldname: "old_customer", label: __('Old Customer'), options: "Customer", default: frm.doc.customer, read_only: 1 },
+						{ fieldtype: "Link", fieldname: "new_customer", label: __('New Customer'), options: "Customer" },
+					],
+				});
+				dialog.show();
+				dialog.set_primary_action(__('Change'), function () {
+					var values = dialog.get_values();
+					frappe.call({
+						method: "ceramic.ceramic.doc_events.sales_order.change_customer",
+						args: {
+							customer: values.new_customer,
+							doc: frm.doc.name
+						},
+						callback: (r) => {
+							if (r.message) {
+								//frappe.msgprint('Customer changed successfully');
+								dialog.hide();
+								frm.reload_doc();
+							}
+						}
+					})
+				});
+				dialog.get_close_btn().on('click', () => {
+					dialog.hide();
+				});
+			});
+		}
 	},
 	customer: function (frm) {
 		if (frm.doc.customer) {
@@ -1101,12 +1112,9 @@ update_item_group_rate:function(frm){
                 frm.set_value("regional_sales_manager", r.message.sales_representative)
 				// console.log(r.message.sales_representative)
             })
-			// frappe.db.get_value("Customer", frm.doc.customer, 'old_customer').then(function(r) {
-            //     frm.set_value("old_customers", r.message.old_customer)
-            // })
-			// frappe.db.get_value("Customer", frm.doc.customer, 'promotional_scheme_applicable').then(function (r) {
-			// 	frm.set_value("promotional_scheme_applicable", r.message.promotional_scheme_applicable)
-			// })
+			frappe.db.get_value("Customer", frm.doc.customer, 'promotional_scheme_applicable').then(function (r) {
+				frm.set_value("promotional_scheme_applicable", r.message.promotional_scheme_applicable)
+			})
 			// if (!frm.doc.primary_customer) {
 			// 	setTimeout(function () {
 			// 		frm.doc.sales_team = []
@@ -1335,6 +1343,7 @@ update_item_group_rate:function(frm){
 			// }
 		}
 	},
+
 	correct_picked_qty: function (frm) {
 			frappe.call({
 				method: "ceramic.ceramic.doc_events.pick_list.correct_picked_qty",
@@ -1506,114 +1515,237 @@ frappe.ui.form.on("Sales Order",{
 			if (frm.doc.status !== 'Closed' && frm.doc.status !== 'On Hold') {
 				frm.add_custom_button(__('Delivery Note '), () => make_delivery_note_based_on_delivery_date(frm), __('Create'));
 			}
-		}
-		
+		}		
 	},
-// 	before_workflow_action: function(frm) {
-// 	if (frm.selected_workflow_action === 'Approve') {
-// 		frappe.call({
-// 			method: "ceramic.ceramic.doc_events.sales_order.fetch_contract_dialog_data",
-// 			args: {
-// 				name: frm.doc.name
-// 			},
-// 			callback: function(r) {
-// 				const res = r.message;
-// 				if (res && res._show_contract_dialog) {
-// 					show_contract_dialog(frm, res._contract_data);
-// 				}
-// 			}
-// 		});
-// 	}
-// },
-before_workflow_action: function(frm) {
-	if (frm.selected_workflow_action === 'Approve') {
-		frappe.call({
-			method: "ceramic.ceramic.doc_events.sales_order.fetch_contract_dialog_data",
-			args: { name: frm.doc.name },
-			callback: function(r) {
-				const res = r.message;
-				if (res && res._show_contract_dialog && (res._contract_data.errors || []).length === 0) {
-					show_contract_dialog(frm, res._contract_data); // show only if no errors
-				}
-			}
-		});
-	}
-},
-	onerror_workflow_action(frm) {
+	before_workflow_action: function(frm) {
 		if (frm.selected_workflow_action === 'Approve') {
-			const res = frappe.last_response;
-			if (res && res._show_contract_dialog) {
-				show_contract_dialog(frm, res._contract_data);
-			} else {
-				frappe.msgprint(__('Approval failed: ') + (frm.error?.message || 'Unknown Error'));
-			}
-		}
-	}
-});
+			frappe.ui.form.is_saving = false;
+			frappe.dom.unfreeze(); 
 
-function show_contract_dialog(frm, data) {
-	const hasErrors = data.errors?.length > 0;
-
-	const d = new frappe.ui.Dialog({
-		title: 'Approval Contract Check',
-		fields: [
-			{ fieldtype: 'Section Break', label: 'Validation Summary' },
-			{ fieldtype: 'HTML', fieldname: 'info_html' },
-			{
-				fieldtype: 'Small Text',
-				label: 'Remarks (Reason to approve without valid data)',
-				fieldname: 'remarks',
-				reqd: hasErrors // dynamically required only if errors are present
-			}
-		],
-		primary_action_label: 'Confirm',
-		primary_action(values) {
-			if (hasErrors && !values.remarks) {
-				frappe.msgprint("Please enter remarks to proceed.");
-				return;
-			}
-			frm.set_value("contract_approval_remarks", values.remarks);
-			d.hide();
-			frm.submit().then(() => {
-				frappe.show_alert("Sales Order approved.");
-			}).catch(err => {
-				console.error("Submit failed:", err);
-				frappe.msgprint("Submission failed. Please check for errors.");
+			return new Promise((resolve, reject) => {
+				frappe.call({
+					method: "ceramic.ceramic.doc_events.sales_order.fetch_contract_dialog_data",
+					args: { name: frm.doc.name },
+					async: true,
+					callback: function(r) {
+						const res = r.message;
+						if (res && res._show_contract_dialog) {
+							show_contract_dialog(frm, res._contract_data, resolve, reject);
+						}
+					},
+					error: function(err) {
+						console.error("Error fetching contract data:", err); // Debug log
+						frappe.msgprint(__("Error fetching contract data: {0}", [err.message]));
+						frappe.dom.unfreeze(); // Ensure UI is unfrozen on error
+						reject(err);
+					}
+				});
 			});
 		}
-	});
+	},
 
-	let html = `
-		<table class="table table-bordered" style="width:100%;">
-			<tr><th style="width:40%;">Customer</th><td>${data.customer_name}</td></tr>
-			<tr><th>Primary Customer</th><td>${data.primary_customer || "-"}</td></tr>
-			<tr><th>Customer Group</th><td>${data.customer_group || "-"}</td></tr>
-			<tr><th>Sales Representative</th><td>${data.sales_representative || "-"}</td></tr>
-			<tr><th>Promotional Scheme Applicable</th>
-				<td>${data.promotional_scheme_applicable
-					? "<span style='color:green; font-weight:bold;'>Yes</span>"
-					: "<span style='color:red; font-weight:bold;'>No</span>"}</td></tr>
-			<tr><th>Dealership Form</th>
-				<td>${data.contract_no
-					? data.contract_no
-					: "<span style='color:red; font-weight:bold;'>Not Set</span>"}</td></tr>
-			<tr><th>Payment Terms</th><td>${data.payment_terms_template || "-"}</td></tr>
-			<tr><th>Credit Limit</th><td>${data.credit_limit || "<span style='color:red;'>Please Set Credit Limit</span>"}</td></tr>
-		</table>
-	`;
+    onerror_workflow_action: function(frm) {
+        frappe.dom.unfreeze(); // Ensure UI is unfrozen
+        if (frm.selected_workflow_action === 'Approve') {
+            const res = frappe.last_response;
+            if (res && res._show_contract_dialog) {
+                show_contract_dialog(frm, res._contract_data);
+            }
+        }
+    }
+});
 
-	d.fields_dict.info_html.$wrapper.html(html);
 
-	// Prefill remarks with cleaned error messages if any
-	if (hasErrors) {
-		const clean_remarks = data.errors
-			.map(e => e.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
-			.join("\n");
-		d.fields_dict.remarks?.set_value(clean_remarks);
-	}
+function show_contract_dialog(frm, data, resolve, reject) {
+    let contractStatusHTML = data.dealership_message
+        ? `<div class="contract-status" style="color: #dc3545; margin-top: -10px; margin-bottom: 10px;">
+               ${data.dealership_message}
+           </div>`
+        : '';
+    let contractDescription = data.dealership_status || (data.contract_no ? "Status: Checking..." : "");
 
-	d.show();
+    const dialog = new frappe.ui.Dialog({
+        title: __('Approval Contract Check'),
+        fields: [
+            { fieldtype: 'Section Break', label: __('Customer Info') },
+            {
+                fieldtype: 'Data',
+                label: __('Customer'),
+                fieldname: 'customer_name',
+                default: data.customer_name || "",
+                read_only: 1
+            },
+            {
+                fieldtype: 'Data',
+                label: __('Primary Customer'),
+                fieldname: 'primary_customer',
+                default: data.primary_customer || "",
+                read_only: 1
+            },
+            {
+                fieldtype: 'Link',
+                label: __('Customer Group'),
+                fieldname: 'customer_group',
+                options: 'Customer Group',
+                reqd: 1,
+                default: data.customer_group || ""
+            },
+            { fieldtype: 'Section Break', label: __('Sales Info') },
+            {
+                fieldtype: 'Link',
+                label: __('Sales Representative'),
+                fieldname: 'sales_representative',
+                options: 'Sales Person',
+                reqd: 1,
+                default: data.sales_representative || ""
+            },
+            {
+                fieldtype: 'Select',
+                label: __('Promotional / Discount Scheme Applicable'),
+                fieldname: 'promotional_scheme_applicable',
+                reqd: 1,
+                options: ['Yes', 'No'],
+                default: data.promotional_scheme_applicable ? 'Yes' : 'No'
+            },
+            {
+                fieldtype: 'Data',
+                label: __('Dealership Form'),
+                fieldname: 'contract_no',
+                reqd: 1,
+                default: data.dealership_status || data.contract_no || "",
+                description: contractDescription
+            },
+            {
+                fieldtype: 'HTML',
+                fieldname: 'contract_status_html',
+                options: contractStatusHTML
+            },
+            { fieldtype: 'Section Break', label: __('Payment Info') },
+            {
+                fieldtype: 'Link',
+                label: __('Payment Terms'),
+                fieldname: 'payment_terms_template',
+                options: 'Payment Terms Template',
+                reqd: 1,
+                default: data.payment_terms_template || ""
+            },
+            {
+				fieldtype: 'Data',
+				label: __('Credit Limit'),
+				fieldname: 'credit_limit',
+				reqd: 1,
+				default: (data && data.credit_limit > 0) ? data.credit_limit : ''
+			}
+
+        ],
+        primary_action_label: __('Confirm & Approve'),
+		primary_action(values) {
+				const updated_values = {};
+				const tracked_fields = [
+					"sales_representative",
+					"customer_group",
+					"payment_terms_template",
+					"contract_no",
+					"credit_limit",
+					"promotional_scheme_applicable"
+				];
+
+			// 	 tracked_fields.forEach(key => {
+            //     if (values[key] !== data[key]) {
+            //         updated_values[key] = values[key];
+            //     }
+            // });
+
+				tracked_fields.forEach(key => {
+				let old_val = data[key];
+				let new_val = values[key];
+
+				if (key === "credit_limit") {
+					
+					if (new_val !== "" && new_val !== null && new_val !== undefined) {
+						if (isNaN(new_val)) {
+							frappe.throw(__('Credit Limit must be a valid number.'));
+						} else {
+							new_val = parseFloat(new_val);
+						}
+					}
+
+					if (old_val !== "" && old_val !== null && old_val !== undefined) {
+						old_val = parseFloat(old_val);
+					}
+				}
+
+				if (new_val !== old_val) {
+					updated_values[key] = values[key];
+				}
+			});
+
+
+			frappe.dom.freeze(__('Processing approval...'));
+			dialog.hide();
+			
+
+            frappe.call({
+                method: "ceramic.ceramic.doc_events.sales_order.update_user_contract_inputs",
+                args: {
+                    sales_order: frm.doc.name,
+                    values: updated_values
+                },
+                async: true,
+                callback: function(r) {
+                    frappe.dom.unfreeze();
+                    if (r.message && r.message.status === "success") {
+                        frm.reload_doc().then(() => {
+                            frappe.show_alert(__('Sales Order approved.'));
+                            frm.page.clear_actions_menu();
+                            resolve();
+                        });
+                    } else {
+                        frappe.msgprint(__('Update failed: {0}', [r.message?.message || 'Unknown error']));
+                        reject(new Error("Update failed"));
+                    }
+                },
+                error: function(err) {
+                    frappe.dom.unfreeze();
+                    frappe.msgprint(__('Update failed: {0}', [err.message || 'Unknown error']));
+                    reject(err);
+                }
+            });
+        },
+        secondary_action_label: __('Cancel'),
+        secondary_action() {
+            dialog.hide();
+            frappe.show_alert(__('Approval Cancelled.'));
+            frappe.dom.unfreeze();
+            reject(new Error("Approval Cancelled"));
+        }
+    });
+	
+
+    function updateSelectColor(val) {
+        let $input = dialog.fields_dict.promotional_scheme_applicable.$input;
+        if (val === 'Yes') {
+            $input.css({'background-color': 'green', 'color': 'white'});
+        } else if (val === 'No') {
+            $input.css({'background-color': 'red', 'color': 'white'});
+        } else {
+            $input.css({'background-color': '', 'color': ''});
+        }
+    }
+
+    dialog.fields_dict.promotional_scheme_applicable.$input.on('change', function () {
+        updateSelectColor($(this).val());
+    });
+
+    // Set initial color
+    updateSelectColor(dialog.fields_dict.promotional_scheme_applicable.$input.val());
+
+    // Wider modal
+    dialog.$wrapper.find('.modal-dialog').css('width', '700px');
+
+    dialog.show();
 }
+
 
 
 function make_delivery_note_based_on_delivery_date(frm) {
@@ -1682,3 +1814,5 @@ function make_delivery_note(frm) {
 		frm: frm
 	});
 }
+
+

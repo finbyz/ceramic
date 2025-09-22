@@ -86,7 +86,7 @@ class TileItemCreationTool(Document):
         else:
             item_group_name = ''
 
-        if self.item_series and not self.is_item_series:
+        if not self.is_item_series:
             for tile in self.tile_quality:
                 category = '-' + tile.tile_quality
                 tile_grade = '-' + frappe.db.get_value("Tile Quality", tile.tile_quality, 'tile_grade')
