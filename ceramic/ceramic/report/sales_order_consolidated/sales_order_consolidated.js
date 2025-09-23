@@ -69,7 +69,7 @@ frappe.query_reports["Sales Order Consolidated"] = {
       get_query: function () {
         return {
           query:
-            "ceramic.ceramic.report.sales_meeting_dashboard.sales_meeting_dashboard.get_sales_persons",
+            "ceramic.ceramic.report.sales_order_consolidated.sales_order_consolidated.get_sales_persons",
         };
       },
     },
@@ -90,12 +90,12 @@ frappe.query_reports["Sales Order Consolidated"] = {
       label: "Dispatch Person",
       fieldtype: "Link",
       options: "Sales Person",
-      get_query: function () {
-        return {
-          query:
-            "ceramic.ceramic.report.sales_meeting_dashboard.sales_meeting_dashboard.get_sales_persons",
-        };
-      },
+      // get_query: function () {
+      //   return {
+      //     query:
+      //       "ceramic.ceramic.report.sales_meeting_dashboard.sales_meeting_dashboard.get_sales_persons",
+      //   };
+      // },
     },
   ],
 
@@ -113,58 +113,58 @@ frappe.query_reports["Sales Order Consolidated"] = {
     });
   },
 
-  onload: function (report) {
-    let me = this;
-    me.setup_charts(report);
-    this.button_action(report);
-    // Insert chart container just after filters (.page-form)
-    if (!report.page.wrapper.find("#charts-container").length) {
-      report.page.wrapper.find(".page-form").after(`
-        <div id="charts-container" 
-            style="display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; height: 100vh; gap: 2px;">
+  // onload: function (report) {
+  //   let me = this;
+  //   me.setup_charts(report);
+  //   this.button_action(report);
+  //   // Insert chart container just after filters (.page-form)
+  //   if (!report.page.wrapper.find("#charts-container").length) {
+  //     report.page.wrapper.find(".page-form").after(`
+  //       <div id="charts-container"
+  //           style="display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; height: 100vh; gap: 2px;">
 
-          <!-- Box 1 (spans 2 rows) -->
-          <div style="grid-row: span 2; ">
-            <div id="meeting-chart1" style="height: 100%; padding: 10px;"></div>
-          </div>
+  //         <!-- Box 1 (spans 2 rows) -->
+  //         <div style="grid-row: span 2; ">
+  //           <div id="meeting-chart1" style="height: 100%; padding: 10px;"></div>
+  //         </div>
 
-          <!-- Box 2 (custom-chart, top-right) -->
-          <div>
-            <div id="custom-chart" style="height: 100%;"></div>
-          </div>
+  //         <!-- Box 2 (custom-chart, top-right) -->
+  //         <div>
+  //           <div id="custom-chart" style="height: 100%;"></div>
+  //         </div>
 
-          <!-- Box 3 (custom-stack-chart, bottom-right) -->
-          <div >
-            <div id="custom-stack-chart" style="height: 100%;"></div>
-          </div>
-        </div>
-        <br><br>
-      `);
-    }
-    frappe.call({
-      method:
-        "ceramic.ceramic.report.sales_order_consolidated.sales_order_consolidated.get_custom_data",
-      args: { filters: report.get_values() },
-      callback: function (r) {
-        console.log("response recieved");
-        console.log(r.message);
-        if (!r.message) return;
+  //         <!-- Box 3 (custom-stack-chart, bottom-right) -->
+  //         <div >
+  //           <div id="custom-stack-chart" style="height: 100%;"></div>
+  //         </div>
+  //       </div>
+  //       <br><br>
+  //     `);
+  //   }
+  //   frappe.call({
+  //     method:
+  //       "ceramic.ceramic.report.sales_order_consolidated.sales_order_consolidated.get_custom_data",
+  //     args: { filters: report.get_values() },
+  //     callback: function (r) {
+  //       console.log("response recieved");
+  //       console.log(r.message);
+  //       if (!r.message) return;
 
-        let item_rows = r.message.data2 || [];
+  //       let item_rows = r.message.data2 || [];
 
-        create_pending_qty_region_chart(item_rows);
-        // Render charts
-        frappe.query_reports["Sales Order Consolidated"].render_sales_chart(
-          item_rows,
-          report.get_values()
-        );
-        frappe.query_reports[
-          "Sales Order Consolidated"
-        ].render_customer_group_stack_chart(item_rows);
-      },
-    });
-    setup_data_watcher(report);
-  },
+  //       create_pending_qty_region_chart(item_rows);
+  //       // Render charts
+  //       frappe.query_reports["Sales Order Consolidated"].render_sales_chart(
+  //         item_rows,
+  //         report.get_values()
+  //       );
+  //       frappe.query_reports[
+  //         "Sales Order Consolidated"
+  //       ].render_customer_group_stack_chart(item_rows);
+  //     },
+  //   });
+  //   setup_data_watcher(report);
+  // },
 
   setup_charts: function (report) {
     // Create charts container only once
@@ -811,7 +811,7 @@ frappe.query_reports["Sales Order Consolidated"] = {
           barOptions: { stacked: 0, spaceRatio: 0.4 },
           tooltipOptions: {
             formatTooltipX: (abbr) => reverseMap[abbr],
-            formatTooltipY: (val) => val.toLocaleString(),
+            formatTooltipY: (val) => val?.toLocaleString(),
           },
         });
       };

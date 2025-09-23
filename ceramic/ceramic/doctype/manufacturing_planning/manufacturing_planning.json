@@ -1,0 +1,168 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "format:MAT-PLA-{####}",
+ "creation": "2025-09-22 14:05:13.616284",
+ "default_view": "List",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "amended_from",
+  "item_code",
+  "item_group",
+  "company",
+  "column_break_lmnti",
+  "workstation",
+  "time_per_unit",
+  "section_break_3pbnk",
+  "get_sales_order",
+  "sales_orders",
+  "section_break_sacdz",
+  "sequence",
+  "status",
+  "planned_date",
+  "total_job_duration",
+  "column_break_pslea",
+  "planned_quantity",
+  "start_date_time",
+  "end_date_time",
+  "changeover_time"
+ ],
+ "fields": [
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item code",
+   "options": "Item"
+  },
+  {
+   "fetch_from": "item_code.item_group",
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "label": "Item Group",
+   "options": "Item Group"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Manufacturing Planning",
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "workstation",
+   "fieldtype": "Link",
+   "label": "Workstation",
+   "options": "Workstation"
+  },
+  {
+   "fieldname": "time_per_unit",
+   "fieldtype": "Float",
+   "label": "Time per Unit"
+  },
+  {
+   "fieldname": "total_job_duration",
+   "fieldtype": "Float",
+   "label": "Total Job Duration"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "sequence",
+   "fieldtype": "Int",
+   "label": "Sequence"
+  },
+  {
+   "fieldname": "planned_quantity",
+   "fieldtype": "Float",
+   "label": "Planned Quantity"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Matching\nCutting\nPacking"
+  },
+  {
+   "fieldname": "planned_date",
+   "fieldtype": "Date",
+   "label": "Planned Date"
+  },
+  {
+   "fieldname": "start_date_time",
+   "fieldtype": "Datetime",
+   "label": "Start Date-time"
+  },
+  {
+   "fieldname": "end_date_time",
+   "fieldtype": "Datetime",
+   "label": "End Date-time"
+  },
+  {
+   "fieldname": "changeover_time",
+   "fieldtype": "Float",
+   "label": "Changeover Time"
+  },
+  {
+   "fieldname": "column_break_lmnti",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_sacdz",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_pslea",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sales_orders",
+   "fieldtype": "Table",
+   "label": "Sales Orders",
+   "options": "Manufacturing Planning Sales Order"
+  },
+  {
+   "fieldname": "section_break_3pbnk",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "get_sales_order",
+   "fieldtype": "Button",
+   "label": "Get Sales Order"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2025-09-23 12:03:08.859874",
+ "modified_by": "Administrator",
+ "module": "Ceramic",
+ "name": "Manufacturing Planning",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

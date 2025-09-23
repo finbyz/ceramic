@@ -9,6 +9,8 @@ from frappe.utils.nestedset import get_descendants_of
 
 def execute(filters=None):
     # Define columns (required by Frappe's query report system)
+    frappe.flags.ignore_permission = True
+
     columns = [
         {
             "fieldname": "sales_order",
@@ -67,7 +69,7 @@ def execute(filters=None):
         {
             "fieldname": "view_details",
             "label": "View Details",
-            "fieldtype": "HTML",
+            "fieldtype": "Data",
             "width": 70
         },
         {
@@ -170,11 +172,12 @@ def execute(filters=None):
 
     # Apply sales head filter
     sales_head_condition = ""
+
     if filters.get("sales_head"):
         sales_head_condition = " AND so.sales_head = %(sales_head)s"
         values["sales_head"] = filters["sales_head"]
+
     else:
-        # Auto restrict to logged-in user's sales person and descendants
         user = frappe.session.user
         root_sales_person = frappe.db.get_value(
             "User Permission", {"user": user,
@@ -182,9 +185,20 @@ def execute(filters=None):
         )
 
         if root_sales_person:
-            descendants = get_descendants_of("Sales Person", root_sales_person)
-            sales_head_condition = " AND so.sales_head in %(sales_persons)s"
-            values["sales_persons"] = tuple(descendants) or ("",)
+            descendants = get_descendants_of(
+                "Sales Person", root_sales_person) or []
+            descendants.append(root_sales_person)  # always include root
+
+            if len(descendants) > 1:
+                # multiple sale
+                #
+                # s heads
+                sales_head_condition = "AND so.sales_head IN %(sales_head)s"
+                values["sales_head"] = tuple(descendants)
+            else:
+                # only root
+                sales_head_condition = "AND so.sales_head = %(sales_head)s"
+                values["sales_head"] = root_sales_person
 
     # Regional manager
     regional_manager_condition = ""
@@ -205,6 +219,7 @@ def execute(filters=None):
         values["company"] = filters["company"]
 
     # 1️⃣ Grouped by Sales Order
+    frappe.flags.ignore_permissions = True
     data = frappe.db.sql(f"""
         SELECT
             so.name AS sales_order,
@@ -231,8 +246,6 @@ def execute(filters=None):
         {item_group_condition}
         {customer_group_condition}
         {sales_head_condition}
-        {regional_manager_condition}
-        {dispatch_person_condition}
         {company_condition}
         GROUP BY so.name
     """, values, as_dict=True)
@@ -245,7 +258,7 @@ def execute(filters=None):
             </button>
         """
     # Return columns and data in the format Frappe expects
-    return columns, data
+    return columns, data, data, data
 
 
 @frappe.whitelist()
@@ -779,3 +792,45 @@ def get_sales_order_item_details(so_ref):
         })
 
     return list(sales_orders.values())
+
+
+@frappe.whitelist()
+def get_sales_persons(doctype, txt, searchfield, start, page_len, filters):
+    user = frappe.session.user
+    root_sales_person = frappe.db.get_value(
+        "User Permission", {"user": user, "allow": "Sales Person"}, "for_value")
+
+    if not root_sales_person:
+        # show all sales persons if no root is set
+        sales_persons = frappe.get_all(
+            "Sales Person",
+            filters={searchfield: ["like", f"%{txt}%"], "name": [
+                "like", "%Head%"]} if txt else {"name": ["like", "%Head%"]},
+            pluck="name"
+        )
+        return [(sp,) for sp in sales_persons]
+
+    # get all descendants
+    descendants = get_descendants(root_sales_person)
+
+    # filter by search text
+    return [(d,) for d in descendants if txt.lower() in d.lower()]
+
+
+def get_descendants(sales_person):
+    """Recursively fetch all child sales persons"""
+    names = [sales_person]
+
+    children = frappe.get_all(
+        "Sales Person",
+        filters={
+            "parent_sales_person": sales_person,
+            "name": ["like", "%Head%"]
+        },
+        pluck="name"
+    )
+
+    for child in children:
+        names.extend(get_descendants(child))
+
+    return names

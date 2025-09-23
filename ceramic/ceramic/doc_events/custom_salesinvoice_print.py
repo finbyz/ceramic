@@ -19,7 +19,7 @@ no_cache = 1
 standard_format = "templates/print_formats/standard.html"
 
 
-def get_context(context):
+def custom_get_context(context):
     """Build context for print"""
     if not ((frappe.form_dict.doctype and frappe.form_dict.name) or frappe.form_dict.doc):
         return {
@@ -29,26 +29,18 @@ def get_context(context):
                 <pre>{escape_html(frappe.as_json(frappe.form_dict, indent=2))}</pre>
                 """
         }
-
     if frappe.form_dict.doc:
         doc = frappe.form_dict.doc
     else:
         doc = frappe.get_doc(frappe.form_dict.doctype, frappe.form_dict.name)
-
     set_link_titles(doc)
-
     settings = frappe.parse_json(frappe.form_dict.settings)
-
     letterhead = frappe.form_dict.letterhead or None
-
     meta = frappe.get_meta(doc.doctype)
-
     print_format = get_print_format_doc(None, meta=meta)
-
     make_access_log(
         doctype=frappe.form_dict.doctype, document=frappe.form_dict.name, file_type="PDF", method="Print"
     )
-
     print_style = None
     body = get_rendered_template(
         doc,
@@ -59,19 +51,11 @@ def get_context(context):
         letterhead=letterhead,
         settings=settings,
     )
-    print_style = get_print_style(frappe.form_dict.style, print_format)
-
-    return {
-        "body": body,
-        "print_style": print_style,
-        "comment": frappe.session.user,
-        "title": frappe.utils.strip_html(doc.get_title() or doc.name),
-        "lang": frappe.local.lang,
-        "layout_direction": "rtl" if is_rtl() else "ltr",
-        "doctype": frappe.form_dict.doctype,
-        "name": frappe.form_dict.name,
-        "key": frappe.form_dict.get("key"),
-    }
+    
+    # Add terms and conditions for Sales Invoice if needed
+    if doc.doctype == "Sales Invoice" and print_format:
+        if print_format.name.startswith("Lot") or "Signed" in print_format.name:
+            body = body + get_terms_and_conditions_html()
 
 
 def get_print_format_doc(print_format_name, meta):
@@ -87,6 +71,7 @@ def get_print_format_doc(print_format_name, meta):
         except frappe.DoesNotExistError:
             # if old name, return standard!
             return None
+
 
 def get_terms_and_conditions_html():
     """Return HTML content for terms and conditions page"""
@@ -265,6 +250,7 @@ Additionally, the Company's "Logo" refers to the logos and emblems of the Compan
     </div>
     """
 
+
 def get_rendered_template(
     doc,
     name=None,
@@ -291,9 +277,11 @@ def get_rendered_template(
 
     if doc.meta.is_submittable:
         if doc.docstatus.is_draft() and not cint(print_settings.allow_print_for_draft):
-            frappe.throw(_("Not allowed to print draft documents"), frappe.PermissionError)
+            frappe.throw(_("Not allowed to print draft documents"),
+                         frappe.PermissionError)
         if doc.docstatus.is_cancelled() and not cint(print_settings.allow_print_for_cancelled):
-            frappe.throw(_("Not allowed to print cancelled documents"), frappe.PermissionError)
+            frappe.throw(
+                _("Not allowed to print cancelled documents"), frappe.PermissionError)
 
     doc.run_method("before_print", print_settings)
 
@@ -341,7 +329,8 @@ def get_rendered_template(
     if template == "standard":
         template = jenv.get_template(standard_format)
 
-    letter_head = frappe._dict(get_letter_head(doc, no_letterhead, letterhead) or {})
+    letter_head = frappe._dict(get_letter_head(
+        doc, no_letterhead, letterhead) or {})
     if letter_head.content:
         letter_head.content = frappe.utils.jinja.render_template(
             letter_head.content, {"doc": doc.as_dict()}
@@ -429,13 +418,15 @@ def set_title_values_for_link_and_dynamic_link_fields(meta, doc, parent_doc=None
 
         # If link field, then get doctype from options
         # If dynamic link field, then get doctype from dependent field
-        doctype = field.options if field.fieldtype == "Link" else doc.get(field.options)
+        doctype = field.options if field.fieldtype == "Link" else doc.get(
+            field.options)
 
         meta = frappe.get_meta(doctype)
         if not meta or not (meta.title_field and meta.show_title_field_in_link):
             continue
 
-        link_title = frappe.get_cached_value(doctype, doc.get(field.fieldname), meta.title_field)
+        link_title = frappe.get_cached_value(
+            doctype, doc.get(field.fieldname), meta.title_field)
         if parent_doc:
             parent_doc.__link_titles[f"{doctype}::{doc.get(field.fieldname)}"] = link_title
         elif doc:
@@ -449,7 +440,8 @@ def set_title_values_for_table_and_multiselect_fields(meta, doc):
 
         _meta = frappe.get_meta(field.options)
         for value in doc.get(field.fieldname):
-            set_title_values_for_link_and_dynamic_link_fields(_meta, value, doc)
+            set_title_values_for_link_and_dynamic_link_fields(
+                _meta, value, doc)
 
 
 def convert_markdown(doc, meta):
@@ -482,7 +474,8 @@ def get_html_and_style(
     if isinstance(doc, str):
         doc = frappe.get_doc(json.loads(doc))
 
-    print_format = get_print_format_doc(print_format, meta=meta or frappe.get_meta(doc.doctype))
+    print_format = get_print_format_doc(
+        print_format, meta=meta or frappe.get_meta(doc.doctype))
     set_link_titles(doc)
 
     try:
@@ -499,7 +492,7 @@ def get_html_and_style(
     except frappe.TemplateNotFoundError:
         frappe.clear_last_message()
         html = None
-
+    # frappe.msgprint(f"Getting HTML and Style of {html} {style} {print_format}")
     return {"html": html, "style": get_print_style(style=style, print_format=print_format)}
 
 
@@ -513,11 +506,13 @@ def get_rendered_raw_commands(doc, name=None, print_format=None, meta=None, lang
     if isinstance(doc, str):
         doc = frappe.get_doc(json.loads(doc))
 
-    print_format = get_print_format_doc(print_format, meta=meta or frappe.get_meta(doc.doctype))
+    print_format = get_print_format_doc(
+        print_format, meta=meta or frappe.get_meta(doc.doctype))
 
     if not print_format or (print_format and not print_format.raw_printing):
         frappe.throw(
-            _("{0} is not a raw printing format.").format(print_format), frappe.TemplateNotFoundError
+            _("{0} is not a raw printing format.").format(
+                print_format), frappe.TemplateNotFoundError
         )
 
     return {
@@ -534,7 +529,8 @@ def validate_print_permission(doc):
     if key and isinstance(key, str):
         validate_key(key, doc)
     else:
-        raise frappe.PermissionError(_("You do not have permission to view this document"))
+        raise frappe.PermissionError(
+            _("You do not have permission to view this document"))
 
 
 def validate_key(key, doc):
@@ -565,18 +561,21 @@ def get_letter_head(doc, no_letterhead, letterhead=None):
         return frappe.db.get_value("Letter Head", doc.letter_head, ["content", "footer"], as_dict=True)
     else:
         return (
-            frappe.db.get_value("Letter Head", {"is_default": 1}, ["content", "footer"], as_dict=True) or {}
+            frappe.db.get_value("Letter Head", {"is_default": 1}, [
+                                "content", "footer"], as_dict=True) or {}
         )
 
 
 def get_print_format(doctype, print_format):
     if print_format.disabled:
         frappe.throw(
-            _("Print Format {0} is disabled").format(print_format.name), frappe.DoesNotExistError
+            _("Print Format {0} is disabled").format(
+                print_format.name), frappe.DoesNotExistError
         )
 
     # server, find template
-    module = print_format.module or frappe.db.get_value("DocType", doctype, "module")
+    module = print_format.module or frappe.db.get_value(
+        "DocType", doctype, "module")
     path = os.path.join(
         get_module_path(module, "Print Format", print_format.name),
         frappe.scrub(print_format.name) + ".html",
@@ -591,7 +590,8 @@ def get_print_format(doctype, print_format):
         if print_format.html:
             return print_format.html
 
-        frappe.throw(_("No template found at path: {0}").format(path), frappe.TemplateNotFoundError)
+        frappe.throw(_("No template found at path: {0}").format(
+            path), frappe.TemplateNotFoundError)
 
 
 def make_layout(doc, meta, format_data=None):
@@ -620,7 +620,8 @@ def make_layout(doc, meta, format_data=None):
                 original = meta.get_field(df.fieldname)
                 if original:
                     newdf = original.as_dict()
-                    newdf.hide_in_print_layout = original.get("hide_in_print_layout")
+                    newdf.hide_in_print_layout = original.get(
+                        "hide_in_print_layout")
                     newdf.update(df)
                     df = newdf
 
