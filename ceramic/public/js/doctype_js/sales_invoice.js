@@ -556,6 +556,13 @@ frappe.ui.form.on('Sales Invoice', {
                     },
                     fields: [
                         {
+                            fieldtype: 'Date',
+                            fieldname: "date",
+                            in_list_view: 1,
+                            columns: 1,
+                            label: __('Date')
+                        },
+                        {
                             fieldtype: 'Data',
                             fieldname: "docname",
                             read_only: 1,
@@ -568,7 +575,7 @@ frappe.ui.form.on('Sales Invoice', {
                             read_only: 1,
                             in_list_view: 1,
                             reqd: 1,
-                            columns: 1,
+                            columns: 2,
                             label: __('Item code')
                         },
                         {
@@ -639,13 +646,7 @@ frappe.ui.form.on('Sales Invoice', {
                             columns: 0,
                             label: __('Discount Percentage')
                         },
-                        {
-                            fieldtype: 'Date',
-                            fieldname: "date",
-                            in_list_view: 1,
-                            columns: 1,
-                            label: __('Date')
-                        },
+                        
                         {
                             fieldtype: 'Currency',
                             fieldname: "price_list_rate",
@@ -661,7 +662,8 @@ frappe.ui.form.on('Sales Invoice', {
                             in_list_view: 1,
                             columns: 1,
                             label: __('SQF Price List Rate')
-                        },
+                        }
+                        
                     ]
                 },
                 // sqf_price_list_rate  price_list_rate
@@ -919,6 +921,27 @@ frappe.ui.form.on('Sales Invoice', {
         dialog.show();
     },
     refresh: function(frm) {
+        if (!frm.is_new() && frm.doc.docstatus === 2 && frappe.user_roles.includes("Local Admin")) {
+            frm.add_custom_button(__("Delete Invoice"), function() {
+                frappe.confirm(
+                    __("Are you sure you want to permanently delete this invoice and its linked records?"),
+                    function() {
+                        frappe.call({
+                            method: "ceramic.ceramic.doc_events.sales_invoice.force_delete_invoice",
+                            args: {
+                                invoice_name: frm.doc.name
+                            },
+                            callback: function(r) {
+                                if (!r.exc) {
+                                    frappe.msgprint(r.message);
+                                    frappe.set_route("List", "Sales Invoice");
+                                }
+                            }
+                        });
+                    }
+                );
+            }).addClass("btn-danger"); // 🔴 make button red for clarity
+        }
         if (frm.doc.authority == "Unauthorized"){
             console.log("Unauthorized");
             if (!frm.custom_cancel_override) {
@@ -975,7 +998,7 @@ frappe.ui.form.on('Sales Invoice', {
             });
         }
         }
-        
+       
         // if (frm.doc.docstatus === 1) {
         //     frm.add_custom_button("Force Cancel", () => {
         //         frappe.call({

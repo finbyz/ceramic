@@ -49,12 +49,21 @@
 			<th width="55%" colspan="2" valign="top">
  
 			</th>
-			<th width="22%"  valign="top">
+			{% if filters.party_type == "Customer" %}
+				<th width="22%" valign="top">
+			{% else %}
+				<th width="13%" valign="top">
+			{% endif %}
 				<p style="font-size: 14px;" align="center">
-				<b>	<strong>Debit ({{data[0].currency}})</strong></b>
+					<b><strong>Debit ({{ data[0].currency }})</strong></b>
 				</p>
 			</th>
-			<th width="13%" valign="top">
+
+			{% if filters.party_type == "Supplier" %}
+				<th width="22%" valign="top">
+			{% else %}
+				<th width="13%" valign="top">
+			{% endif %}
 				<p style="font-size: 14px; " align="center">
 					<b><strong>Credit ({{data[0].currency}})</strong></b>
 				</p>
@@ -172,7 +181,7 @@
 			</td>
 		  
 			{% } %}
-			<td width="12%" valign="top">
+			<td width="8%" valign="top">
 			{% if(i != 0 && i != l - 2 && i != l - 1){ %}
 			{% if data[i].voucher_type == 'Payment Entry' ||  data[i].voucher_type == 'Journal Entry' %}  
 			{% if data[i].billed_debit %}
@@ -214,7 +223,7 @@
 				{% } %}
 			   
 			</td>
-			<td width="8%" valign="top">
+			<td width="12%" valign="top">
 			{% if(i != 0 && i != l - 2 && i != l - 1){ %}
 			{% if data[i].voucher_type == 'Payment Entry' ||  data[i].voucher_type == 'Journal Entry' %}  
 			{% if data[i].cash_credit %}
@@ -243,6 +252,9 @@
 				  {% if(data[i].qty != 0 && data[i].qty && data[i].voucher_type == 'Purchase Invoice'){ %}
 				  
 					<p><span style="float:left !important;font-weight:bold">Qty:</span> <span style="text-align: right !important;font-weight:bold">{{ frappe.format(data[i].qty, {'fieldtype': 'Float','precision': 2}) }}</span></p>
+					{% if (filters.print_with_item == 1) { %}
+						{{ data[i].pi_details }}
+					{% } %}
 					{% } %}
 					 <p>
 					  <span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold"> {{ frappe.format(data[i].billed_credit, {'fieldtype': 'Float','precision': 2}) }}</span>

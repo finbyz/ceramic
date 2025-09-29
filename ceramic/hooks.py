@@ -299,7 +299,7 @@ doctype_js = {
 	"User":"public/js/doctype_js/user.js",
 	"Bank Statement Transaction Entry": "public/js/doctype_js/bank_statement_transaction_entry.js",
 	"Contact":"public/js/doctype_js/contact.js",
-	
+	"File": "public/js/doctype_js/file.js",
 }
 
 doc_events = {
@@ -472,7 +472,10 @@ doc_events = {
 		'validate':"ceramic.ceramic.doc_events.lead.validate",
 	},
 	"Journal Entry":{
-		"on_submit":"ceramic.ceramic.doc_events.journal_entry.on_submit"
+		"on_submit":"ceramic.ceramic.doc_events.journal_entry.on_submit",
+		"before_cancel": "ceramic.ceramic.doc_events.journal_entry.before_cancel",
+		"validate": "ceramic.ceramic.doc_events.journal_entry.validate_links",
+		"on_trash": "ceramic.ceramic.doc_events.journal_entry.on_trash",
 	},
     "Quotation":{
 		"before_validate": "ceramic.ceramic.doc_events.quotation.validate"

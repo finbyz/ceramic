@@ -921,3 +921,23 @@ def delete_old_data_sync_logs():
 		for sync_log in old_data_sync_logs:
 			frappe.delete_doc("Data Sync logs", sync_log.name, ignore_permissions=True)
 			frappe.db.commit()
+
+
+import frappe
+from werkzeug.wrappers import Response
+from frappe.utils.file_manager import get_file_path
+
+@frappe.whitelist(allow_guest=True)
+def serve_html_file(filename):
+
+	docname = frappe.db.get_value("File", {"file_name": filename}, "name")
+
+	html_file_path = get_file_path(docname)
+
+	try:
+		with open(html_file_path, "r") as f:
+			html_content = f.read()
+		
+		return Response(html_content, mimetype="text/html")
+	except FileNotFoundError:
+		frappe.throw("HTML file not found", frappe.DoesNotExistError)

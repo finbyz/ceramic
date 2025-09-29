@@ -12,6 +12,7 @@ from frappe.utils import getdate
 from frappe.utils import get_url_to_form
 from frappe.utils.pdf import get_pdf
 from frappe.utils.file_manager import save_file
+from datetime import datetime
 
 from erpnext import get_company_currency
 
@@ -110,12 +111,12 @@ def generate_data(filters, res):
     # 	reference_doc_map = {(i.party, i.voucher_no): (i.credit, i.debit, i.balance, i.qty) for i in res if i.company == filters.company and i.reference_doc}
 
     for d in res:
-        if filters.get('show_only_unlinked_transactions') and (d.authority == 'Authorized' and d.reference_doc):
-            continue
-        elif filters.get('show_only_unlinked_transactions') and d.authority == 'Unauthorized':
-            continue
-        elif not filters.get('show_unlinked_transactions') and d.authority == 'Authorized' and not d.reference_doc:
-            continue
+        # if filters.get('show_only_unlinked_transactions') and (d.authority == 'Authorized' and d.reference_doc):
+        #     continue
+        # elif filters.get('show_only_unlinked_transactions') and d.authority == 'Unauthorized':
+        #     continue
+        # elif not filters.get('show_unlinked_transactions') and d.authority == 'Authorized' and not d.reference_doc:
+        #     continue
         flag = False
                      
         if d.company != filters.company:
@@ -483,7 +484,7 @@ def get_result(filters, account_details):
             IFNULL(si.is_return, 0) as is_return, jv.user_remark as remark,
             IFNULL(si.authority, IFNULL(pi.authority, IFNULL(pe.authority,jv.authority))) as authority,
             si.sales_head, si.regional_sales_manager,
-            IFNULL(si.si_ref, IFNULL(pi.pi_ref, pe.pe_ref)) as reference_doc{primary_customer_pe_fields}
+            IFNULL(si.si_ref, IFNULL(pi.pi_ref, pe.pe_ref), IFNULL(jv.jv_ref, jv.jv_ref)) as reference_doc{primary_customer_pe_fields}
             
         FROM
             `tabGL Entry` as gle
@@ -558,8 +559,20 @@ def get_sales_invoice_data(filters):
     conditions += f" AND gle.`posting_date` >= '{filters.from_date}'"
     conditions += f" AND gle.`posting_date` <= '{filters.to_date}'"
     conditions += " AND gle.voucher_type = 'Sales Invoice'"
-    conditions += f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-    conditions += f" AND gle.`party` = '{filters.party}'" if filters.get('party') else ''
+    conditions += (
+        f" AND gle.`party_type` = '{filters.party_type}'"
+        if filters.get("party_type")
+        else " AND gle.`party_type` in ('Customer', 'Supplier')"
+    )
+
+    # Party filter handling
+    if filters.get("party"):
+        if isinstance(filters.party, (list, tuple)):
+            party_placeholder = ", ".join(f"'{p}'" for p in filters.party)
+            conditions += f" AND gle.`party` IN ({party_placeholder})"
+        else:
+            conditions += f" AND gle.`party` = '{filters.party}'"
+
     frappe.log_error("query", f"""
         SELECT 
             gle.name, 
@@ -622,7 +635,7 @@ def get_sales_invoice_data(filters):
         WHERE
             {conditions}
     """, as_dict=True)
-    
+
     sales_invoice_map = {}
     total_taxes_and_charges = {}
     additional_details = {}
@@ -677,7 +690,7 @@ def html_sales_invoice_data(sales_invoice_map, total_taxes_and_charges, addition
             table += f"""<p style="font-size:13px;font-weight:bold;">{item_description}</p>"""
             
             if sqf_exists == "Yes":
-                if item["discount_percentage"] and item["discount_percentage"] > 0:
+                if item["discount_percentage"] and item["discount_percentage"] > 0 and item["sqf_price_list_rate"] > 0:
                     table += f"""
                         <p style="font-size:12px">
                             {qty} x [{formatted_sqf_rate}-{formatted_discount}% = {formatted_rate}] × {sqf_calculation} = 
@@ -732,82 +745,150 @@ def html_sales_invoice_data(sales_invoice_map, total_taxes_and_charges, addition
 
     return table
 
-# def html_sales_invoice_data(sales_invoice_map, total_taxes_and_charges, additional_details):
-#     table = ""
-#     for gl_entry, items in sales_invoice_map.items():
-#         # Total quantity for the invoice
-#         total_qty = sum(item["qty"] for item in items)
-#         # table += f"<p><strong>Qty: {total_qty}</strong></p>"
-        
-#         # Item details
-#         for item in items:
-#             item_name = item["item_name"]
-#             item_series_description = item["item_series_description"]
-#             print_value = item["print_value"]
-#             # Combine item_series_description and print_value
-#             base_description = item_series_description if item_series_description else item_name
-#             item_description = f"{base_description} ({print_value})" if print_value else base_description
-            
-#             qty = item["qty"]
-#             rate = item["rate"]
-#             amount = item["amount"]
-#             sqf_exists = item["sqf_exists"]
-#             sqf_calculation = item["sqf_calculation"]
-#             discount_percentage = item["discount_percentage"]
-#             sqf_price_list_rate = item["sqf_price_list_rate"]
 
-#             table += f"""<p style="font-size:13px;font-weight:bold;">{item_description}</p>"""
-#             if sqf_exists == "Yes":
-#                 if discount_percentage and discount_percentage > 0:
-#                    table += f"""
-#                     <p style="font-size:12px">
-#                         {qty} x  [{frappe.format(sqf_price_list_rate, {{'fieldtype': 'Currency','precision': 2}})}-{frappe.format(discount_percentage, {{'fieldtype': 'Float', 'precision': 1}})}% = {frappe.format(rate, {{'fieldtype': 'Currency','precision': 2}})}] 
-#                         × {sqf_calculation} = <span><strong>{frappe.format(amount, {{'fieldtype': 'Currency','precision': 2}})}</strong></span>
-#                     </p>
-#                 """
-#                 else:
-#                     table += f"""
-#                         <p style="font-size:12px">
-#                             {qty} x  {frappe.format(rate, {'fieldtype': 'Currency','precision': 2})} × {sqf_calculation} = 
-#                             <span><strong>{frappe.format(amount, {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                         </p>
-#                     """
-#             else:
-#                 table += f"""
-#                     <p style="font-size:12px">
-#                         {qty} x  {frappe.format(rate, {'fieldtype': 'Currency','precision': 2})} = 
-#                         <span><strong>{frappe.format(amount, {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                     </p>
-#                 """
+def get_purchase_invoice_data(filters):
+    conditions = "gle.is_cancelled = 0"
+    company_placeholder_list = []
+    if filters.company:
+        company_placeholder_list.append(filters.company)
+        alternate_company = [x.name for x in frappe.get_list("Company", {'alternate_company': filters.company}, 'name')]
+        company_placeholder_list += alternate_company
 
-#         # Discounts and taxes
-#         details = additional_details.get(gl_entry, {})
-#         if details.get("apply_for_customer_credit_point_amount"):
-#             table += f"""
-#                 <p style="font-size:13px;font-weight:bold>
-#                     <span><strong>Credit Point Discount = {frappe.format(details['apply_for_customer_credit_point_amount'], {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                 </p>
-#             """
-#         if details.get("apply_for_advance_payment_discount_amount"):
-#             table += f"""
-#                 <p style="font-size:13px;font-weight:bold>
-#                     <span><strong>Advance Payment Discount = {frappe.format(details['apply_for_advance_payment_discount_amount'], {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                 </p>
-#             """
-#         if details.get("discount_amount"):
-#             table += f"""
-#                 <p style="font-size:13px;font-weight:bold>
-#                     <span><strong>Total Discount = {frappe.format(details['discount_amount'], {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                 </p>
-#             """
-#         if not details.get("tax_paid"):
-#             table += f"""
-#                 <p style="font-size:13px;font-weight:bold>
-#                     <span><strong>Taxes & Charges = {frappe.format(details['total_taxes_and_charges'], {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                 </p>
-#             """
+        company_placeholder = ', '.join(f"'{i}'" for i in company_placeholder_list)
+        conditions += f" AND gle.company in ({company_placeholder})"
 
-#     return table
+    conditions += f" AND gle.`posting_date` >= '{filters.from_date}'"
+    conditions += f" AND gle.`posting_date` <= '{filters.to_date}'"
+    conditions += " AND gle.voucher_type = 'Purchase Invoice'"
+    conditions += f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
+    conditions += f" AND gle.`party` = '{filters.party}'" if filters.get('party') else ''
+
+    pi_data = frappe.db.sql(f"""
+        SELECT 
+            gle.name, 
+            pii.parent AS si_name,
+            SUBSTRING_INDEX(pii.item_code, ':', 1) AS item_code,
+            pii.item_name,
+            pii.item_group,
+            pii.description AS item_series_description,
+            pii.rate,
+            pii.qty,
+            pii.base_net_amount AS amount,
+            pii.tile_quality,
+
+            pi_final.total,
+            pi_final.taxes_and_charges_added AS taxes,
+
+            ig.sqf_calculation,
+            item.is_tile
+
+        FROM `tabGL Entry` AS gle
+
+        -- Base PI (from GLE)
+        JOIN `tabPurchase Invoice` AS pi 
+            ON pi.name = gle.voucher_no
+
+        -- Possible reference PI
+        LEFT JOIN `tabPurchase Invoice` AS pi_ref 
+            ON pi_ref.name = pi.pi_ref
+
+        -- Choose which PI is effective (pi_ref if exists, else pi)
+        JOIN `tabPurchase Invoice` AS pi_final
+            ON pi_final.name = COALESCE(pi.pi_ref, gle.voucher_no)
+
+        -- Items from that effective PI
+        JOIN `tabPurchase Invoice Item` AS pii 
+            ON pii.parent = pi_final.name
+
+        LEFT JOIN `tabItem Group` AS ig 
+            ON pii.item_group = ig.name
+        LEFT JOIN `tabItem` AS item 
+            ON pii.item_code = item.item_code
+        WHERE {conditions};
+    """, as_dict=True)
+
+    
+    purchase_invoice_map = {}
+    total_taxes_and_charges = {}
+    additional_details = {}
+    for row in pi_data:
+        # Store taxes and additional details per GL Entry (name)
+        total_taxes_and_charges[row.name] = row.taxes
+        # additional_details[row.name] = {
+        #     "apply_for_customer_credit_point_amount": row.apply_for_customer_credit_point_amount or 0,
+        #     "apply_for_advance_payment_discount_amount": row.apply_for_advance_payment_discount_amount or 0,
+        #     "discount_amount": row.discount_amount or 0,
+        #     "tax_paid": row.tax_paid,
+        #     "total_taxes_and_charges": row.total_taxes_and_charges or 0,
+        #     "grand_total": row.grand_total,
+        #     "total": row.total
+        # }
+        # Map items by GL Entry (name)
+        purchase_invoice_map.setdefault(row.name, []).append({
+            "item_name": row.item_name,
+            "item_series_description": row.item_series_description,
+            "rate": row.rate,
+            "qty": row.qty,
+            "amount": row.amount,
+            "area":row.sqf_calculation,
+            "is_tile":row.is_tile,
+            "tile_quality":row.tile_quality
+        })
+    return purchase_invoice_map, total_taxes_and_charges, additional_details
+
+def html_purchase_invoice_data(purchase_invoice_map, total_taxes_and_charges, additional_details):
+    table = ""
+    for gl_entry, items in purchase_invoice_map.items():
+        for item in items:
+            # format values
+            item_name = item.get("item_name", "")
+            rate = float(item.get("rate", 0))       # numeric rate
+            amount = float(item.get("amount", 0))   # numeric amount
+            area = float(item.get("area", 0)) or 1  # avoid division by zero
+            qty = float(item.get("qty", 1))         # default 1 if missing
+            tile_quality = item.get("tile_quality")
+            # raw math
+            per_area_rate = rate / area
+
+            # formatted display
+            formatted_rate = frappe.format(rate, {'fieldtype': 'Currency', 'precision': 2})
+            formatted_amount = frappe.format(amount, {'fieldtype': 'Currency', 'precision': 2})
+            formatted_per_area = frappe.format(per_area_rate, {'fieldtype': 'Currency', 'precision': 2})
+            is_tile = item.get("is_tile",0)
+            # add row
+            if is_tile:
+                table += f"""
+                    <span style="display:block;font-size:13px;font-weight:400 !important;">
+                        {f"{tile_quality} - " if tile_quality else ""}{item_name}
+                    </span>
+                    <span style="display:block;font-size:12px;">
+                        {qty} × {formatted_per_area} × {area} = <strong>{formatted_amount}</strong>
+                    </span>
+                """
+            else:
+                table += f"""
+                    <span style="display:block;font-size:13px;font-weight:400 !important;">
+                        {f"{tile_quality} - " if tile_quality else ""}{item_name}
+                    </span>
+                    <span style="display:block;font-size:12px;">
+                        {is_tile}
+                        {qty} × {formatted_rate} = <strong>{formatted_amount}</strong>
+                    </span>
+                """
+
+        # show taxes if any
+        details = additional_details.get(gl_entry, {})
+        if not details.get("tax_paid"):
+            taxes = frappe.format(total_taxes_and_charges.get(gl_entry, 0), {'fieldtype': 'Currency', 'precision': 2})
+            table += f"""
+                <span style="display:block;font-size:13px;font-weight:bold;">
+                    Taxes & Charges = <strong>{taxes}</strong>
+                </span>
+            """
+
+    return table
+
+
 
 def get_columns(filters):
     currency = get_company_currency(filters.company)
@@ -1007,3 +1088,349 @@ def create_account_reco_entry(posting_date,company,alternate_company,alternate_a
     doc2.submit()
 
     frappe.msgprint('Transactions has been cancelled')
+
+
+@frappe.whitelist()
+def save_report(filters, data):
+    import os
+    import re
+    from frappe.utils import now_datetime
+    import frappe
+    import json
+
+    filters = frappe.parse_json(filters)
+    data = frappe.parse_json(data)  # convert JSON string to Python list/dict
+
+    # Jinja template - CORRECTED SYNTAX
+    template = """<style>
+	@media print {
+		@page {
+			size: portrait;
+		}
+		.print-format {
+			zoom: 70%;
+			transform-origin: top;
+			padding-top: 0px !important;
+		}
+	}
+
+	/* Global font style */
+	body, .print-format {
+		font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+		font-size: 12px;
+		color: #000;
+	}
+
+	/* Headings */
+	h2, h4, h5, h6 {
+		font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+		font-weight: 500;
+		text-align: center;
+		margin: 7px 10px;
+	}
+
+	/* Table borders */
+	table, td, th {
+		border: 2px solid black;
+		border-collapse: collapse;
+        margin: 7px 10px;
+	}
+
+	.tbspace > tbody > tr > td {
+		padding: 0 2px 0 2px !important;
+		margin: 0 !important;
+		border-spacing: 0 !important;
+	}
+
+	/* Row striping */
+	tbody tr:nth-child(even) {
+		background-color: rgb(247, 246, 248);
+	}
+
+	.print-format {
+		padding: 5px !important;
+	}
+
+	span {
+		font-weight: bold;
+		font-size: 12px;
+	}
+
+	.print-format.landscape {
+		font-size: 9.0pt !important;
+	}
+</style>
+
+<h2 style="text-align: center;font-size: 25px;">{{ _("Statement of Account") }}</h2>
+
+<h4 class="text-align: center">
+	{% if filters.party %}
+		{{ filters.party }}
+	{% endif %}
+</h4>
+
+<h5 style="text-align: center;font-size: 15px;">
+	{{ frappe.utils.formatdate(filters.from_date) }}
+	{{ _("to") }}
+	{{ frappe.utils.formatdate(filters.to_date) }}
+</h5>
+
+<hr>
+
+<table border="2px" cellspacing="0" cellpadding="0" width="100%">
+	<thead>
+		<tr>
+			<th width="55%" colspan="2" valign="top"></th>
+			
+			{% if filters.party_type == "Customer" %}
+				<th width="22%" valign="top">
+			{% else %}
+				<th width="13%" valign="top">
+			{% endif %}
+				<p style="font-size: 16px;margin-top: 7px; margin-bottom: 7px;" align="center">
+					<b><strong>Debit ({{ data[0].currency }})</strong></b>
+				</p>
+			</th>
+
+			{% if filters.party_type == "Supplier" %}
+				<th width="22%" valign="top">
+			{% else %}
+				<th width="13%" valign="top">
+			{% endif %}
+				<p style="font-size: 16px;margin-top: 7px; margin-bottom: 7px; " align="center">
+					<b><strong>Credit ({{ data[0].currency }})</strong></b>
+				</p>
+			</th>
+
+			<th width="15%" valign="top">
+				<p style="font-size: 16px; margin-top: 7px; margin-bottom: 7px;" align="center">
+					<strong>Balance ({{ data[0].currency }})</strong>
+				</p>
+			</th>
+		</tr>
+
+		<tr>
+			<th valign="top">
+				<p style="font-size: 16px;font-weight:bold margin-top: 7px; margin-bottom: 7px;" align="center">
+					<b><strong>Date</strong></b>
+				</p>
+			</th>
+			<th valign="top">
+				<p style="font-size: 16px;margin-top: 7px; margin-bottom: 7px;" align="center">
+					<b><strong>Voucher Type</strong></b>
+				</p>
+			</th>
+			<th valign="top"><p><strong></strong></p></th>
+			<th valign="top"><p><strong></strong></p></th>
+			<th valign="top"><p><strong></strong></p></th>
+		</tr>
+	</thead>
+
+	<tbody>
+		{% for entry in data %}
+		<tr>
+			{% if loop.index0 == 0 %}
+				<td width="16%" valign="top" colspan="2">
+					<p style="font-size: 14px;font-weight:bold" align="center">
+						<strong>Opening Balance</strong>
+					</p>
+				</td>
+			{% elif loop.index0 == (data|length - 3) %}
+				<td width="16%" valign="top" colspan="2">
+					<p style="font-size: 14px;" align="center">
+						<b><strong>Total</strong></b>
+					</p>
+				</td>
+			{% elif loop.index0 == (data|length - 2) %}
+				<td width="16%" valign="top" colspan="2">
+					<p style="font-size: 14px;" align="center">
+						<b><strong>Closing Balance</strong></b>
+					</p>
+				</td>
+			{% elif loop.index0 == (data|length - 1) %}
+				<td width="16%" valign="top" colspan="2"></td>
+			{% else %}
+				<td width="6%">
+					<p style="font-size: 16px;">
+						<strong>{{ frappe.utils.formatdate(entry.posting_date) }}</strong>
+					</p>
+				</td>
+				<td width="16%" valign="top">
+					{% if entry.voucher_no != "Closing (Opening + Total)" %}
+						<p style="font-size: 16px;">
+							{% if entry.voucher_type in ["Payment Entry", "Primary Customer Payment"] %}
+								<strong>Payment</strong>
+							{% elif entry.voucher_type == "Journal Entry" %}
+								<strong>Cr/Db-Note</strong>
+							{% elif entry.is_return == 1 %}
+								<strong>RateChange</strong>
+							{% elif entry.voucher_type == "Sales Invoice" %}
+								<strong>Sales</strong>
+							{% elif entry.voucher_type == "Purchase Invoice" %}
+								<strong>Purchase</strong>
+							{% endif %}
+
+							{% if entry.voucher_no == "Closing" %}
+								<strong>{{ entry.voucher_no }}</strong> <br>[{{ entry.party }}]
+							{% else %}
+								[{{ entry.voucher_no_trim }}]
+							{% endif %}
+
+							{% if (entry.billed_credit or entry.billed_debit) and entry.voucher_type in ["Payment Entry", "Journal Entry", "Primary Customer Payment", "Sales Invoice", "Purchase Invoice"] %}
+								<br>[{{ entry.party }}]
+							{% endif %}
+
+							{% if entry.voucher_type == "Journal Entry" and entry.remark %}
+								<br>[{{ entry.remark }}]
+							{% endif %}
+						</p>
+					{% endif %}
+				</td>
+			{% endif %}
+
+			<td width="8%" valign="top">
+				{% if loop.index0 not in [0, (data|length - 2), (data|length - 1)] %}
+					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
+						{% if entry.billed_debit %}
+							<p><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
+						{% endif %}
+						{% if entry.cash_debit %}
+							<p><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
+						{% endif %}
+					{% else %}
+						{% if entry.billed_debit or entry.cash_debit %}
+							<p><strong style="font-size:16px;">{{ frappe.utils.fmt_money(entry.total_debit) }}</strong></p>
+							{% if entry.qty and entry.qty != 0 and entry.voucher_type == "Sales Invoice" %}
+								<p><strong>Qty: {{ entry.qty }}</strong></p>
+								{% if filters.print_with_item == 1 %}
+									{{ entry.si_details }}
+								{% endif %}
+							{% endif %}
+							{% if entry.voucher_no == "Total" %}
+								<p><strong>Qty: {{ entry.qty }}</strong></p>
+							{% endif %}
+							<p><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
+							<p><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
+						{% endif %}
+					{% endif %}
+				{% endif %}
+			</td>
+
+			<td width="12%" valign="top">
+				{% if loop.index0 not in [0, (data|length - 2), (data|length - 1)] %}
+					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
+						{% if entry.cash_credit %}
+							<p><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
+						{% endif %}
+						{% if entry.billed_credit %}
+							<p><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
+						{% endif %}
+					{% elif entry.voucher_type == "Primary Customer Payment" %}
+						<p><strong>Other: {{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
+					{% else %}
+						{% if entry.billed_credit or entry.cash_credit %}
+							<p><strong>{{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
+							{% if entry.qty and entry.qty != 0 and entry.voucher_type == "Purchase Invoice" %}
+								<p><span style="float:left;font-weight:bold">Qty:</span> {{ entry.qty }}</p>
+								{% if filters.print_with_item == 1 %}
+									{{ entry.pi_details }}
+								{% endif %}
+							{% endif %}
+							<p><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
+							<p><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
+						{% endif %}
+					{% endif %}
+				{% endif %}
+			</td>
+
+			<td width="5%" valign="top">
+				{% if loop.index0 != (data|length - 1) %}
+					<div style="font-size:16px;">
+						<strong>{{ frappe.utils.fmt_money(entry.total_balance) }}</strong>
+					</div>
+					<p><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_balance) }}</p>
+					<p><span style="float:left;font-weight:bold">Cash:</span> {{ frappe.utils.fmt_money(entry.cash_balance) }}</p>
+				{% endif %}
+			</td>
+		</tr>
+		{% endfor %}
+	</tbody>
+</table>
+
+<p class="text-right text-muted">
+	{{ _("Printed On") }} {{ frappe.utils.formatdate(frappe.utils.now_datetime()) }}
+</p>
+
+"""
+
+    context = {
+        "filters": filters,
+        "data": data,
+        "_": frappe._,
+        "frappe": frappe
+    }
+
+    html = frappe.render_template(template, context)
+
+    # Save into public/files/party_ledger_ceramic_reports
+    folder_path = os.path.join(
+        frappe.get_site_path("public", "files"),
+        "HTML Reports"
+    )
+    os.makedirs(folder_path, exist_ok=True)
+
+    # Get filter parameters
+    company = filters.get("company", "All")
+    party_name = filters.get("party_name", "All")  # This will act as customer
+    # Get current date and time in a safe format
+    current_datetime = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+
+    # Create a raw filename
+    raw_filename = f"{company} - {party_name} - {current_datetime}"
+
+    # Replace any unsafe characters with underscore
+    safe_filename = re.sub(r'[^a-zA-Z0-9_\- ]', "_", raw_filename) + ".html"
+
+    # Define full file path
+    file_path = os.path.join(folder_path, safe_filename)
+
+    # Write HTML content to disk
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    # Ensure "HTML Reports" folder exists in File Manager
+    folder_doc = frappe.db.get_value("File", {"file_name": "HTML Reports", "is_folder": 1}, "name")
+    if not folder_doc:
+        folder_doc = frappe.get_doc({
+            "doctype": "File",
+            "file_name": "HTML Reports",
+            "is_folder": 1,
+            "folder": "Home",
+            "is_private": 0
+        }).insert(ignore_permissions=True).name
+
+    shareable_link = f"https://erp.millenniumtiles.com:51264/api/method/ceramic.api.serve_html_file?filename={safe_filename}"
+    
+    # Create the File DocType 
+    file_doc = frappe.get_doc({
+        "doctype": "File",
+        "file_name": safe_filename,
+        "folder": folder_doc,
+        "is_private": 0,
+        "content": None,
+        "attached_to_doctype": None,
+        "attached_to_name": None,
+        "shareable_link":shareable_link
+    })
+
+    # Manually set the file path for Frappe to recognize
+    file_doc.file_url = f"/files/HTML Reports/{safe_filename}"
+    
+    # Insert the document
+    file_doc.insert(ignore_permissions=True)
+    frappe.db.commit()
+
+    return {
+        "status": "success",
+        "file_url": shareable_link
+    }

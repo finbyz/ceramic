@@ -124,81 +124,152 @@ frappe.ui.form.on('Primary Customer Payment', {
 		}
 		frm.trigger('get_primary_customer')
 	},
-	get_primary_customer:function(frm){
-	var company_currency = frm.doc.company? frappe.get_doc(":Company", frm.doc.company).default_currency: "";
+	// get_primary_customer:function(frm){
+	// var company_currency = frm.doc.company? frappe.get_doc(":Company", frm.doc.company).default_currency: "";
 
-		var args = {
-			"posting_date": frm.doc.posting_date,
-			"company": frm.doc.company,
-			"party_type": 'Customer',
-			"payment_type": frm.doc.payment_type,
-			"party_account": frm.doc.payment_type=="Receive" ? frm.doc.paid_from : frm.doc.paid_to,
-			"cost_center": frm.doc.cost_center,
-			"primary_customer": frm.doc.primary_customer
-		}
-		frappe.call({
-			//method: 'erpnext.accounts.doctype.payment_entry.payment_entry.get_outstanding_reference_documents',
-			// get primary customer 
-			method: 'ceramic.ceramic.doctype.primary_customer_payment.primary_customer_payment.get_primary_customer_reference_documents',
-			args: {
-				args:args
-			},
-			callback: function(r, rt) {
-				if(r.message) {
-					var total_positive_outstanding = 0;
-					var total_negative_outstanding = 0;
+	// 	var args = {
+	// 		"posting_date": frm.doc.posting_date,
+	// 		"company": frm.doc.company,
+	// 		"party_type": 'Customer',
+	// 		"payment_type": frm.doc.payment_type,
+	// 		"party_account": frm.doc.payment_type=="Receive" ? frm.doc.paid_from : frm.doc.paid_to,
+	// 		"cost_center": frm.doc.cost_center,
+	// 		"primary_customer": frm.doc.primary_customer
+	// 	}
+	// 	frappe.call({
+	// 		//method: 'erpnext.accounts.doctype.payment_entry.payment_entry.get_outstanding_reference_documents',
+	// 		// get primary customer 
+	// 		method: 'ceramic.ceramic.doctype.primary_customer_payment.primary_customer_payment.get_primary_customer_reference_documents',
+	// 		args: {
+	// 			args:args
+	// 		},
+	// 		callback: function(r, rt) {
+	// 			if(r.message) {
+	// 				var total_positive_outstanding = 0;
+	// 				var total_negative_outstanding = 0;
 					
-					// iterate loop over the invoices
-					$.each(r.message, function (i, d) {
-						var c = frm.add_child("references");
-						c.reference_doctype = d.voucher_type;
-						c.reference_name = d.voucher_no;
-						c.due_date = d.due_date;
-						c.customer = d.party;
-						c.total_amount = d.invoice_amount;
-						c.outstanding_amount = d.diff_amt;
-						c.bill_no = d.bill_no;
-						frm.refresh_field('references')
-						if(!in_list(["Sales Order", "Purchase Order", "Expense Claim", "Fees"], d.voucher_type)) {
-							if(flt(d.outstanding_amount) > 0)
-								total_positive_outstanding += flt(d.outstanding_amount);
-							else
-								total_negative_outstanding += Math.abs(flt(d.outstanding_amount));
-						}
+	// 				// iterate loop over the invoices
+	// 				$.each(r.message, function (i, d) {
+	// 					var c = frm.add_child("references");
+	// 					c.reference_doctype = d.voucher_type;
+	// 					c.reference_name = d.voucher_no;
+	// 					c.due_date = d.due_date;
+	// 					c.customer = d.party;
+	// 					c.total_amount = d.invoice_amount;
+	// 					c.outstanding_amount = d.diff_amt;
+	// 					c.bill_no = d.bill_no;
+	// 					frm.refresh_field('references')
+	// 					if(!in_list(["Sales Order", "Purchase Order", "Expense Claim", "Fees"], d.voucher_type)) {
+	// 						if(flt(d.outstanding_amount) > 0)
+	// 							total_positive_outstanding += flt(d.outstanding_amount);
+	// 						else
+	// 							total_negative_outstanding += Math.abs(flt(d.outstanding_amount));
+	// 					}
 
-						var party_account_currency = frm.doc.payment_type=="Receive" ?
-							frm.doc.paid_from_account_currency : frm.doc.paid_to_account_currency;
+	// 					var party_account_currency = frm.doc.payment_type=="Receive" ?
+	// 						frm.doc.paid_from_account_currency : frm.doc.paid_to_account_currency;
 
-						if(party_account_currency != company_currency) {
-							c.exchange_rate = d.exchange_rate;
-						} else {
-							c.exchange_rate = 1;
-						}
-						if (in_list(['Sales Invoice', 'Purchase Invoice', "Expense Claim", "Fees"], d.reference_doctype)){
-							c.due_date = d.due_date;
-						}
-					})
-					if(frm.doc.payment_type=="Receive" && frm.doc.primary_customer)
-					{
-						if(total_positive_outstanding > total_negative_outstanding)
-							if (!frm.doc.paid_amount)
-								frm.set_value("paid_amount",
-									total_positive_outstanding - total_negative_outstanding);
-					} else if (
-						total_negative_outstanding &&
-						total_positive_outstanding < total_negative_outstanding
-					) {
-						if (!frm.doc.received_amount)
-							frm.set_value("received_amount",
-								total_negative_outstanding - total_positive_outstanding);
-					}
-				}
+	// 					if(party_account_currency != company_currency) {
+	// 						c.exchange_rate = d.exchange_rate;
+	// 					} else {
+	// 						c.exchange_rate = 1;
+	// 					}
+	// 					if (in_list(['Sales Invoice', 'Purchase Invoice', "Expense Claim", "Fees"], d.reference_doctype)){
+	// 						c.due_date = d.due_date;
+	// 					}
+	// 				})
+	// 				if(frm.doc.payment_type=="Receive" && frm.doc.primary_customer)
+	// 				{
+	// 					if(total_positive_outstanding > total_negative_outstanding)
+	// 						if (!frm.doc.paid_amount)
+	// 							frm.set_value("paid_amount",
+	// 								total_positive_outstanding - total_negative_outstanding);
+	// 				} else if (
+	// 					total_negative_outstanding &&
+	// 					total_positive_outstanding < total_negative_outstanding
+	// 				) {
+	// 					if (!frm.doc.received_amount)
+	// 						frm.set_value("received_amount",
+	// 							total_negative_outstanding - total_positive_outstanding);
+	// 				}
+	// 			}
 
-				frm.events.allocate_party_amount_against_ref_docs(frm,
-					(frm.doc.payment_type=="Receive" ? frm.doc.paid_amount : frm.doc.received_amount));
-				}
-		});					
-	},
+	// 			frm.events.allocate_party_amount_against_ref_docs(frm,
+	// 				(frm.doc.payment_type=="Receive" ? frm.doc.paid_amount : frm.doc.received_amount));
+	// 			}
+	// 	});					
+	// },
+	get_primary_customer: function(frm) {
+    if (!frm.doc.company) {
+        frappe.throw(__('Please select company'));
+    }
+
+    var args = {
+        posting_date: frm.doc.posting_date,
+        company: frm.doc.company,
+        party_type: 'Customer',
+        payment_type: frm.doc.payment_type,
+        party_account: frm.doc.payment_type=="Receive" ? frm.doc.paid_from : frm.doc.paid_to,
+        cost_center: frm.doc.cost_center,
+        primary_customer: frm.doc.primary_customer
+    };
+
+    frappe.call({
+        method: 'ceramic.ceramic.doctype.primary_customer_payment.primary_customer_payment.get_primary_customer_reference_documents',
+        args: { args: args },
+        callback: function(r) {
+            if (r.message) {
+                frappe.msgprint(__(
+                    "Found {0} customers under primary customer {1}<br>Total {2} outstanding invoices found for {0} customers",
+                    [r.message.customers_count, frm.doc.primary_customer, r.message.invoices_count]
+                ));
+
+                frm.clear_table("references");  // clear old rows
+                var total_positive_outstanding = 0;
+                var total_negative_outstanding = 0;
+
+                // Add each invoice to child table
+                $.each(r.message.invoices, function(i, d) {
+                    let row = frm.add_child("references");
+                    row.reference_doctype = d.voucher_type;
+                    row.reference_name = d.voucher_no;
+                    row.due_date = d.due_date;
+                    row.customer = d.party;
+                    row.total_amount = d.invoice_amount;
+                    row.outstanding_amount = d.diff_amt;  // use diff_amt as actual outstanding
+                    row.bill_no = d.bill_no || "";
+                    row.allocated_amount = 0;
+                    row.unallocated_amount = 0;
+					row.real_difference_amount = d.real_difference_amount;
+
+                    if (flt(d.outstanding_amount) > 0)
+                        total_positive_outstanding += flt(d.outstanding_amount);
+                    else
+                        total_negative_outstanding += Math.abs(flt(d.outstanding_amount));
+                });
+
+                frm.refresh_field("references");
+
+                // Auto set Paid/Received amount if not entered
+                if (frm.doc.payment_type=="Receive" && frm.doc.primary_customer) {
+                    if (total_positive_outstanding > total_negative_outstanding && !frm.doc.paid_amount) {
+                        frm.set_value("paid_amount", total_positive_outstanding - total_negative_outstanding);
+                    }
+                } else if (total_negative_outstanding && total_positive_outstanding < total_negative_outstanding) {
+                    if (!frm.doc.received_amount) {
+                        frm.set_value("received_amount", total_negative_outstanding - total_positive_outstanding);
+                    }
+                }
+
+                // Allocate amounts
+                frm.events.allocate_party_amount_against_ref_docs(
+                    frm,
+                    (frm.doc.payment_type=="Receive" ? frm.doc.paid_amount : frm.doc.received_amount)
+                );
+            }
+        }
+    });
+},
 
 	// set Account paid_to and set account currency and account balance 
 	paid_to: function(frm) {

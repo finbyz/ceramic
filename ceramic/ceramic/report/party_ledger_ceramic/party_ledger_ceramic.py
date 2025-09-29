@@ -476,13 +476,13 @@ def get_result(filters, account_details):
     data = frappe.db.sql(f"""
         SELECT 
             gle.name, gle.posting_date, gle.account, gle.party_type, gle.party, sum(gle.debit) as debit, sum(gle.credit) as credit,
-            gle.voucher_type, gle.voucher_no, SUM(gle.debit - gle.credit) AS balance, gle.cost_center, gle.company,
+            gle.voucher_type, gle.voucher_no, SUM(gle.debit - gle.credit) AS balance, gle.cost_center, gle.company,jv.total_credit,
             IFNULL(IF(jv.primary_customer = '', null, jv.primary_customer), IFNULL(IF(si.primary_customer = '', null, si.primary_customer), IFNULL(IF(pe.primary_customer = '', null, pe.primary_customer), gle.party))) as primary_customer,
             IFNULL(pi.total_qty, IFNULL(si.total_qty, 0)) as qty,
             IFNULL(si.is_return, 0) as is_return, jv.user_remark as remark,
             IFNULL(si.authority, IFNULL(pi.authority, IFNULL(pe.authority,jv.authority))) as authority,
             si.sales_head, si.regional_sales_manager,
-            IFNULL(si.si_ref, IFNULL(pi.pi_ref, pe.pe_ref)) as reference_doc{primary_customer_pe_fields}
+            IFNULL(si.si_ref, IFNULL(pi.pi_ref, pe.pe_ref), IFNULL(jv.jv_ref, jv.jv_ref)) as reference_doc{primary_customer_pe_fields}
             
         FROM
             `tabGL Entry` as gle
@@ -500,7 +500,7 @@ def get_result(filters, account_details):
     """, as_dict = True)
     company_currency = get_company_currency(filters['company'])
     currency_symbol = frappe.db.get_value("Currency", company_currency, "symbol")
-
+    
     if filters.get('primary_customer'):
         data_map = {}
         new_data = []

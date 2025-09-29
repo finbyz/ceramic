@@ -3,6 +3,29 @@
 /* eslint-disable */
 
 frappe.query_reports["Party Ledger Ceramic with Primary Customer"] = {
+	onload: function (report) {
+    report.page.add_inner_button(__("Save Report"), function () {
+      const report_data = report.data || []; // get the already loaded report data
+
+      frappe.call({
+        method:
+          "ceramic.ceramic.report.party_ledger_ceramic_with_primary_customer.party_ledger_ceramic_with_primary_customer.save_report",
+        args: {
+          filters: report.get_values(),
+          data: report_data, // pass rows to server
+        },
+        callback: function (r) {
+		console.log(r);
+		if (!r.exc && r.message && r.message.status === "success") {
+			frappe.msgprint(
+			__("Report saved successfully!") + "<br><br>" +
+			`<a href="${r.message.file_url}" target="_blank">${r.message.file_url}</a>`
+			);
+		}
+		},
+      });
+    });
+  },
 "filters": [
 		{
 			"fieldname":"company",
@@ -155,11 +178,11 @@ frappe.query_reports["Party Ledger Ceramic with Primary Customer"] = {
 			"label": __("Show Primary Customers"),
 			"fieldtype": "Check"
 		},
-		// {
-		// 	"label": __("Print With Item"),
-		// 	"fieldname": "print_with_item",
-		// 	"fieldtype": "Check"
-		// },	
+		{
+			"label": __("Print With Item"),
+			"fieldname": "print_with_item",
+			"fieldtype": "Check"
+		},	
 		// {
 		// 	"label": __("Show Unlinked Transactions"),
 		// 	"fieldname": "show_unlinked_transactions",

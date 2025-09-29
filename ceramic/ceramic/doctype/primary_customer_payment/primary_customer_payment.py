@@ -190,32 +190,81 @@ def get_account_details(account, date, cost_center=None):
 	})
 
 
+# @frappe.whitelist()
+# def get_primary_customer_reference_documents(args):
+# 	if isinstance(args, string_types):
+# 		args = json.loads(args)
+	
+# 	# customer_list- get list of the customer those are primary customer with current company and outstanding amount > 0 
+# 	customer_list = frappe.get_list("Sales Invoice",{'primary_customer':args.get('primary_customer'),'company':args.get('company'),'outstanding_amount':('>',0)},'customer')
+# 	#customer_list = set(customer_list)
+# 	# unique_customer_list- it will remove duplicate entries in the customer_list
+# 	unique_customer_list = list(set(val for dic in customer_list for val in dic.values()))
+# 	#frappe.msgprint(str(unique_customer_list))
+# 	invoices = []
+	
+# 	# iterate loop over every customer from the unique_customer_list and check that diff amount > 0
+# 	for customer in unique_customer_list:
+# 		args.update({'party': customer})
+# 		#args.update({'primary_customer':customer})
+# 		data = get_outstanding_reference_document(args)
+# 		for invoice in data:
+# 			diff_amt= flt(frappe.db.get_value("Sales Invoice",invoice.voucher_no,"pay_amount_left"))
+# 			if diff_amt > 0:
+# 				invoice.update({'party': customer})
+# 				invoice.update({'diff_amt':diff_amt})
+# 				invoices.append(invoice)
+# 	#frappe.msgprint(str(invoices))
+# 	return invoices
+
 @frappe.whitelist()
 def get_primary_customer_reference_documents(args):
-	if isinstance(args, string_types):
-		args = json.loads(args)
-	
-	# customer_list- get list of the customer those are primary customer with current company and outstanding amount > 0 
-	customer_list = frappe.get_list("Sales Invoice",{'primary_customer':args.get('primary_customer'),'company':args.get('company'),'outstanding_amount':('>',0)},'customer')
-	#customer_list = set(customer_list)
-	# unique_customer_list- it will remove duplicate entries in the customer_list
-	unique_customer_list = list(set(val for dic in customer_list for val in dic.values()))
-	#frappe.msgprint(str(unique_customer_list))
-	invoices = []
-	
-	# iterate loop over every customer from the unique_customer_list and check that diff amount > 0
-	for customer in unique_customer_list:
-		args.update({'party': customer})
-		#args.update({'primary_customer':customer})
-		data = get_outstanding_reference_document(args)
-		for invoice in data:
-			diff_amt= flt(frappe.db.get_value("Sales Invoice",invoice.voucher_no,"pay_amount_left"))
-			if diff_amt > 0:
-				invoice.update({'party': customer})
-				invoice.update({'diff_amt':diff_amt})
-				invoices.append(invoice)
-	#frappe.msgprint(str(invoices))
-	return invoices
+    if isinstance(args, string_types):
+        args = json.loads(args)
 
+    primary_customer = args.get("primary_customer")
+    company = args.get("company")
+    
+    if not primary_customer or not company:
+        frappe.throw(_("Primary Customer and Company are required"))
 
+    # Step 1: Get customers under primary_customer
+    customer_list = frappe.get_all(
+        "Customer",
+        filters={"primary_customer": primary_customer, "disabled": 0},
+        fields=["name"]
+    )
 
+    invoices = []
+    for cust in customer_list:
+        cust_name = cust.name
+        si_list = frappe.get_all(
+            "Sales Invoice",
+            filters={
+                "customer": cust_name,
+                "company": company,
+                "outstanding_amount": (">", 0),
+                "docstatus": 1
+            },
+            fields=["name", "posting_date", "due_date", "total", "outstanding_amount","real_difference_amount"]
+        )
+        for si in si_list:
+            diff_amt = flt(frappe.db.get_value("Sales Invoice", si.name, "pay_amount_left") or 0)
+            if diff_amt > 0:
+                invoices.append({
+                    "party": cust_name,
+                    "voucher_type": "Sales Invoice",
+                    "voucher_no": si.name,
+                    "posting_date": si.posting_date,
+                    "due_date": si.due_date,
+                    "invoice_amount": si.total,
+                    "outstanding_amount": si.outstanding_amount,
+                    "diff_amt": diff_amt,
+					"real_difference_amount":si.real_difference_amount
+                })
+
+    return {
+        "customers_count": len(customer_list),
+        "invoices_count": len(invoices),
+        "invoices": invoices
+    }
