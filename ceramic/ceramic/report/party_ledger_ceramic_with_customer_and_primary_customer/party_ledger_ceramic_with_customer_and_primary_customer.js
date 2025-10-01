@@ -239,6 +239,11 @@ frappe.query_reports["Party Ledger Ceramic with Customer and Primary Customer"] 
 		// 	"label": __("180 Days"),
 		// 	"fieldname": "180_days",
 		// 	"fieldtype": "Check"
-		// },	
+		// },
+		{
+			"label": __("Show Partywise Closing"),
+			"fieldname": "show_party_wise_closing",
+			"fieldtype": "Check"
+		},
 	],
 };

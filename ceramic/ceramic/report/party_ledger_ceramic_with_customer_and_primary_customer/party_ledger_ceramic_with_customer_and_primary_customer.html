@@ -31,10 +31,19 @@
 	}
 </style>
 <h2 class="text-center">{%= __("Statement of Account") %}</h2>
+
 <h4 class="text-center">
-	{% if (filters.party) { %}
-		{%= filters.party %}
-	{% } %}
+{% 
+    var parties = new Set();
+	parties.add(filters.party);
+    for (var i = 0, l = data.length; i < l; i++) {
+        if (data[i].party && data[i].party.trim() !== "") {
+            parties.add(data[i].party.trim());
+        }
+    }
+    var party_list = Array.from(parties);
+%}
+{%= party_list.length ? party_list.join(", ") : "" %}
 </h4>
 
 <h5 class="text-center">
@@ -167,10 +176,14 @@
 					{% } %}
 					{% if((data[i].voucher_no == "Closing")){ %}
 						<strong>{{ data[i].voucher_no }}</strong> <br>[{{ data[i].party }}]
+					{% } else if(data[i].voucher_no == "Total") { %}
+						<strong> Total </strong>
+					{% } else if(data[i].voucher_no == "") { %}
+						<strong>  </strong>
 					{% } else { %}
-						[{{ data[i].voucher_no_trim }}]
+						{{ data[i].voucher_no_trim }}
 					{% } %}  
-					{% if((data[i].billed_credit || data[i].billed_debit) && (data[i].voucher_type == "Payment Entry" || data[i].voucher_type == "Journal Entry" || data[i].voucher_type == "Primary Customer Payment") || (data[i].voucher_type == "Sales Invoice" || data[i].voucher_type == "Purchase Invoice")){ %}
+					{% if(data[i].voucher_no == "Closing" || (data[i].billed_credit || data[i].billed_debit) && (data[i].voucher_type == "Payment Entry" || data[i].voucher_type == "Journal Entry" || data[i].voucher_type == "Primary Customer Payment") || (data[i].voucher_type == "Sales Invoice" || data[i].voucher_type == "Purchase Invoice") || (data[i].voucher_no != "Closing")){ %}
 						<br> [{{ data[i].party }}]
 					{% } %} 
 					{% if((data[i].voucher_type == "Journal Entry") && (data[i].remark)) { %}
@@ -185,12 +198,12 @@
 			{% if(i != 0 && i != l - 2 && i != l - 1){ %}
 			{% if data[i].voucher_type == 'Payment Entry' ||  data[i].voucher_type == 'Journal Entry' %}  
 			{% if data[i].billed_debit %}
-			<p style="font-weight:bold"><span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold"> {{ frappe.format(data[i].billed_debit, {'fieldtype': 'Float','precision': 2})  }}</span>
+			<p style="font-weight:bold;"><span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold;font-size:16px;"> {{ frappe.format(data[i].billed_debit, {'fieldtype': 'Float','precision': 2})  }}</span>
 			</p>
 			{% endif %}
 			{% if data[i].cash_debit %}
 			<p style="font-weight:bold"><span style="float:left !important">Other:</span> 
-				<span style="float:left !important;font-weight:bold">{{ frappe.format(data[i].cash_debit, {'fieldtype': 'Float','precision': 2}) }}</span>
+				<span style="float:left !important;font-weight:bold;font-size:16px;">{{ frappe.format(data[i].cash_debit, {'fieldtype': 'Float','precision': 2}) }}</span>
 			</p>
 	  
 			{% endif %}
@@ -207,10 +220,10 @@
 				{% } %}
 				{% } %}
 				{% if(data[i].voucher_no == 'Total'){ %}
-				<p><strong><span style="float:left !important;font-weight:bold">Qty:</span> <span style="text-align: right !important;font-weight:bold">{{ frappe.format(data[i].qty, {'fieldtype': 'Float','precision': 2}) }}</span></strong></p>
+				<p><strong><span style="float:left !important;font-weight:bold">Qty:</span> <span style="text-align: right !important;font-weight:bold;font-size: 16px;">{{ frappe.format(data[i].qty, {'fieldtype': 'Float','precision': 2}) }}</span></strong></p>
 				{% } %}
 				<p><strong>
-					<span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold"> {{ frappe.format(data[i].billed_debit, {'fieldtype': 'Float','precision': 2}) }}</span>
+					<span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold;font-size:16px;"> {{ frappe.format(data[i].billed_debit, {'fieldtype': 'Float','precision': 2}) }}</span>
 					</strong>
 				</p>
 				<p><strong>
@@ -227,21 +240,21 @@
 			{% if(i != 0 && i != l - 2 && i != l - 1){ %}
 			{% if data[i].voucher_type == 'Payment Entry' ||  data[i].voucher_type == 'Journal Entry' %}  
 			{% if data[i].cash_credit %}
-			<p style="font-size:12px !important; font-weight:bold;">
+			<p style="font-size:16px !important; font-weight:bold;">
 			<span style="float:left !important;font-weight:bold;">Other:</span> 
-			<span style="float:left !important;font-weight:bold;font-size:12px;">{{ frappe.format(data[i].cash_credit, {'fieldtype': 'Float','precision': 2}) }}</span>
+			<span style="float:left !important;font-weight:bold;font-size:16px;">{{ frappe.format(data[i].cash_credit, {'fieldtype': 'Float','precision': 2}) }}</span>
 			</p>
 	  
 			{% endif %}
 
 			{% if data[i].billed_credit %}
-			<p style="font-size:12px !important; font-weight:bold;"><span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold;font-size:12px"> {{ frappe.format(data[i].billed_credit, {'fieldtype': 'Float','precision': 2})  }}</span>
+			<p style="font-size:16px !important; font-weight:bold;"><span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold;font-size:16px"> {{ frappe.format(data[i].billed_credit, {'fieldtype': 'Float','precision': 2})  }}</span>
 			</p>
 			{% endif %}
 		{% } else if(data[i].voucher_type == "Primary Customer Payment") { %}
 
 		<p>			
-			<strong style="font-size:16px;font-weight:bold"><span style="float:left !important;font-weight:bold">Other:{{ frappe.format(data[i].total_credit, {'fieldtype': 'Float','precision': 2}) }}</span> </strong>
+			<strong style="font-size:16px;font-weight:bold"><span style="float:left !important;font-weight:bold;font-size:16px">Other:{{ frappe.format(data[i].total_credit, {'fieldtype': 'Float','precision': 2}) }}</span> </strong>
 		  </p>
 	
 		  {% } else { %}
@@ -257,10 +270,10 @@
 					{% } %}
 					{% } %}
 					 <p>
-					  <span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold"> {{ frappe.format(data[i].billed_credit, {'fieldtype': 'Float','precision': 2}) }}</span>
+					  <span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold;font-size:16px"> {{ frappe.format(data[i].billed_credit, {'fieldtype': 'Float','precision': 2}) }}</span>
 				  </p>
 				  <p>
-				  <span style="float:left !important;font-weight:bold">Other:</span> <span style="float:left !important;font-weight:bold">{{ frappe.format(data[i].cash_credit, {'fieldtype': 'Float','precision': 2}) }}</span>
+				  <span style="float:left !important;font-weight:bold">Other:</span> <span style="float:left !important;font-weight:bold;font-size:16px">{{ frappe.format(data[i].cash_credit, {'fieldtype': 'Float','precision': 2}) }}</span>
   
 				  </p>
 				 
@@ -278,7 +291,7 @@
 					<span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold"></span> {{ frappe.format(data[i].billed_balance, {'fieldtype': 'Float','precision': 2}) }}
 				</p>
 				<p>
-					<span style="float:left !important;font-weight:bold">Cash:</span> <span style="float:left !important;font-weight:bold"></span> {{ frappe.format(data[i].cash_balance, {'fieldtype': 'Float','precision': 2}) }}
+					<span style="float:left !important;font-weight:bold">Other:</span> <span style="float:left !important;font-weight:bold"></span> {{ frappe.format(data[i].cash_balance, {'fieldtype': 'Float','precision': 2}) }}
 				</p>
 				{% } %}
 			</td>

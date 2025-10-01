@@ -229,9 +229,16 @@ def get_opening_query(primary_customer_select, company, from_date, conditions, g
     return data
 
 def get_closing_query(primary_customer_select, company, to_date, conditions, group_by_having_conditions):
+    # Add HAVING clause to filter out zero balances
+    having_clause = " HAVING ABS(SUM(gle.debit - gle.credit)) > 0"
+    
     data = frappe.db.sql(f"""
         SELECT 
-            gle.party as party, SUM(gle.debit) as debit, SUM(gle.credit) as credit, SUM(gle.debit - gle.credit) as balance{primary_customer_select}
+            gle.party as party, 
+            SUM(gle.debit) as debit, 
+            SUM(gle.credit) as credit, 
+            SUM(gle.debit - gle.credit) as balance
+            {primary_customer_select}
         FROM
             `tabGL Entry` as gle
             LEFT JOIN `tabJournal Entry` as jv on jv.name = gle.voucher_no
@@ -239,14 +246,106 @@ def get_closing_query(primary_customer_select, company, to_date, conditions, gro
             LEFT JOIN `tabPurchase Invoice` as pi on pi.name = gle.voucher_no
             LEFT JOIN `tabPayment Entry` as pe on pe.name = gle.voucher_no
         WHERE 
-            gle.is_cancelled = 0 and gle.`company` = '{company}' AND gle.docstatus < 2 AND (gle.party is not null and gle.party != '') AND
-            (gle.`posting_date` <= '{to_date}') {conditions} {group_by_having_conditions}
-    """, as_dict = True)
+            gle.is_cancelled = 0 
+            AND gle.`company` = '{company}' 
+            AND gle.docstatus < 2 
+            AND (gle.party is not null and gle.party != '') 
+            AND (gle.`posting_date` <= '{to_date}') 
+            {conditions} 
+        GROUP BY gle.party {group_by_having_conditions}
+        {having_clause}
+    """, as_dict=True)
     
-    # if not data:
-    # 	data = {'debit': 0, 'credit': 0, 'balance': 0, 'primary_customer': None,'party':None}
-    if data:
-        return data
+    return data if data else []
+
+def get_party_wise_closing(filters):
+    conditions = f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
+    conditions += " AND gle.`party` in {}".format("(" + ", ".join([f'"{l}"' for l in filters.get('party')]) + ")") if filters.get('party') else ''
+    
+    alternate_company = frappe.db.get_value("Company", filters.company, 'alternate_company')
+    company_currency = get_company_currency(filters.company)
+
+    group_by_having_conditions = primary_customer_select = ''
+    if filters.get('primary_customer'):
+        primary_customer_select = ", IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer"
+        group_by_having_conditions = f" AND IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) = '{filters.primary_customer}' GROUP BY party"
+    
+    total_data_list = get_closing_query(primary_customer_select, filters.company, filters.to_date, conditions, group_by_having_conditions)
+    authorized_data_list = get_closing_query(primary_customer_select, alternate_company, filters.to_date, conditions, group_by_having_conditions)
+    authorized_data_map, total_data_map = {},{}
+
+    party_list = []
+    if authorized_data_list:
+        for d in authorized_data_list:
+            authorized_data_map[d['party']] = d
+            if d['party'] not in party_list:
+                party_list.append(d['party'])
+
+    if total_data_list:
+        for d in total_data_list:
+            total_data_map[d['party']] = d
+            if d['party'] not in party_list:
+                party_list.append(d['party'])
+    
+    data = []
+
+    for party in party_list:
+        auth_debit = flt(authorized_data_map.get(party).get('debit'), 2) if authorized_data_map.get(party) else 0
+        auth_credit = flt(authorized_data_map.get(party).get('credit'), 2) if authorized_data_map.get(party) else 0
+        auth_balance = flt(authorized_data_map.get(party).get('balance'), 2) if authorized_data_map.get(party) else 0
+        
+        total_debit = flt(total_data_map.get(party).get('debit'), 2) if total_data_map.get(party) else 0
+        total_credit = flt(total_data_map.get(party).get('credit'), 2) if total_data_map.get(party) else 0
+        total_balance = flt(total_data_map.get(party).get('balance'), 2) if total_data_map.get(party) else 0
+
+        # Calculate draft invoices amount (similar to your template logic)
+        draft_amount = frappe.db.sql("""
+            SELECT SUM(grand_total) 
+            FROM `tabSales Invoice` 
+            WHERE customer = %s AND company = %s AND status = 'Draft' AND docstatus = 0
+        """, (party, filters.company))
+        
+        draft_value = flt(draft_amount[0][0]) if draft_amount and draft_amount[0][0] else 0
+
+        # Calculate total outstanding including draft invoices
+        total_outstanding = draft_value + total_balance
+
+        # Calculate billed_debit, cash_debit, billed_credit, cash_credit based on your logic
+        billed_debit = auth_debit
+        billed_credit = auth_credit
+        billed_balance = auth_balance
+        
+        cash_debit = total_debit - billed_debit
+        cash_credit = total_credit - billed_credit
+        cash_balance = total_balance - billed_balance
+
+        # Only show if total_outstanding is non-zero OR draft_value is non-zero
+        if abs(total_outstanding) > 0 or abs(draft_value) > 0:
+            data += [{
+                "voucher_no": "Party Closing",
+                "party": party,
+                "posting_date": filters.to_date,
+                "draft_amount": draft_value,
+                
+                # Debit fields
+                # "billed_debit": billed_debit,
+                # "cash_debit": cash_debit,
+                # "total_debit": total_debit,
+                
+                # Credit fields
+                # "billed_credit": billed_credit,
+                # "cash_credit": cash_credit,
+                # "total_credit": total_credit,
+                
+                # Balance fields
+                "billed_balance": billed_balance,
+                "cash_balance": cash_balance,
+                "total_balance": total_balance,
+                "total_outstanding": total_outstanding,
+                "currency": company_currency
+            }]
+
+    return data
 
 def get_opening(filters):
     conditions = f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
@@ -282,66 +381,67 @@ def get_opening(filters):
 
     return data
 
-def get_party_wise_closing(filters):
-    conditions = f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-    conditions += f" AND gle.`party` = '{filters.party}'" if filters.get('party') else ''
+# def get_party_wise_closing(filters):
+#     conditions = f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
+#     conditions += f" AND gle.`party` = '{filters.party}'" if filters.get('party') else ''
     
-    alternate_company = frappe.db.get_value("Company", filters.company, 'alternate_company')
+#     alternate_company = frappe.db.get_value("Company", filters.company, 'alternate_company')
 
-    group_by_having_conditions = primary_customer_select = ''
-    if filters.get('primary_customer'):
-        primary_customer_select = ", IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer"
-        group_by_having_conditions = f" AND IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) = '{filters.primary_customer}' GROUP BY party"
+#     group_by_having_conditions = primary_customer_select = ''
+#     if filters.get('primary_customer'):
+#         primary_customer_select = ", IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer"
+#         group_by_having_conditions = f" AND IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) = '{filters.primary_customer}' GROUP BY party"
     
-    total_data_list = get_closing_query(primary_customer_select, filters.company, filters.to_date, conditions, group_by_having_conditions)
-    authorized_data_list = get_closing_query(primary_customer_select, alternate_company, filters.to_date, conditions, group_by_having_conditions)
-    authorized_data_map, total_data_map = {},{}
+#     total_data_list = get_closing_query(primary_customer_select, filters.company, filters.to_date, conditions, group_by_having_conditions)
+#     authorized_data_list = get_closing_query(primary_customer_select, alternate_company, filters.to_date, conditions, group_by_having_conditions)
+#     authorized_data_map, total_data_map = {},{}
 
-    party_list = []
-    if authorized_data_list:
-        for d in authorized_data_list:
-            authorized_data_map[d['party']] = d
-            if d['party'] not in party_list:
-                party_list.append(d['party'])
+#     party_list = []
+#     if authorized_data_list:
+#         for d in authorized_data_list:
+#             authorized_data_map[d['party']] = d
+#             if d['party'] not in party_list:
+#                 party_list.append(d['party'])
 
-    if total_data_list:
-        for d in total_data_list:
-            total_data_map[d['party']] = d
-            if d['party'] not in party_list:
-                party_list.append(d['party'])
+#     if total_data_list:
+#         for d in total_data_list:
+#             total_data_map[d['party']] = d
+#             if d['party'] not in party_list:
+#                 party_list.append(d['party'])
     
-    data = []
+#     data = []
 
-    for party in party_list:
-        auth_debit = flt(authorized_data_map.get(party).get('debit'), 2) if authorized_data_map.get(party) else 0
-        auth_credit = flt(authorized_data_map.get(party).get('credit'), 2) if authorized_data_map.get(party) else 0
-        auth_balance = flt(authorized_data_map.get(party).get('balance'), 2) if authorized_data_map.get(party) else 0
+#     for party in party_list:
+#         auth_debit = flt(authorized_data_map.get(party).get('debit'), 2) if authorized_data_map.get(party) else 0
+#         auth_credit = flt(authorized_data_map.get(party).get('credit'), 2) if authorized_data_map.get(party) else 0
+#         auth_balance = flt(authorized_data_map.get(party).get('balance'), 2) if authorized_data_map.get(party) else 0
 
-        total_debit = flt(total_data_map.get(party).get('debit'), 2) if total_data_map.get(party) else 0
-        total_credit = flt(total_data_map.get(party).get('credit'), 2) if total_data_map.get(party) else 0
-        total_balance = flt(total_data_map.get(party).get('balance'), 2) if total_data_map.get(party) else 0
+#         total_debit = flt(total_data_map.get(party).get('debit'), 2) if total_data_map.get(party) else 0
+#         total_credit = flt(total_data_map.get(party).get('credit'), 2) if total_data_map.get(party) else 0
+#         total_balance = flt(total_data_map.get(party).get('balance'), 2) if total_data_map.get(party) else 0
 
-        if auth_balance:
-            data += [{
-                "voucher_no": 'Closing',
-                "party": party,
-                "billed_balance": auth_balance		
-            }]
-            # data += [{
-            # 	"voucher_no": 'Closing',
-            # 	"party": party,
-            # 	"billed_debit": auth_debit,
-            # 	"cash_debit": total_debit - auth_debit,
-            # 	"total_debit": total_debit,
-            # 	"billed_credit": auth_credit,
-            # 	"cash_credit": total_credit - auth_credit,
-            # 	"total_credit": total_credit,
-            # 	"billed_balance": auth_balance,
-            # 	"cash_balance": total_balance - auth_balance,
-            # 	"total_balance": total_balance,
-            # }]
+#         if auth_balance:
+#             data += [{
+#                 "voucher_no": 'Closing',
+#                 "party": party,
+#                 "billed_balance": auth_balance		
+#             }]
+#             # data += [{
+#             # 	"voucher_no": 'Closing',
+#             # 	"party": party,
+#             # 	"billed_debit": auth_debit,
+#             # 	"cash_debit": total_debit - auth_debit,
+#             # 	"total_debit": total_debit,
+#             # 	"billed_credit": auth_credit,
+#             # 	"cash_credit": total_credit - auth_credit,
+#             # 	"total_credit": total_credit,
+#             # 	"billed_balance": auth_balance,
+#             # 	"cash_balance": total_balance - auth_balance,
+#             # 	"total_balance": total_balance,
+#             # }]
 
-    return data
+#     return data
+
 
 def get_conditional_balance(filters, res):
     data = []
