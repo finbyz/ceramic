@@ -251,7 +251,6 @@ def execute(filters=None):
         {company_condition}
         GROUP BY so.name
     """, values, as_dict=True)
-    frappe.msgprint(str(data))
     # Return columns and data in the format Frappe expects
     data = [
         {

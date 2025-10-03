@@ -1200,6 +1200,8 @@ def validate(self, method):
     calculate_area(self)
     calculate_sqm_area(self)
     contract_status_validate(self)
+    if not self.tax_category and self.is_opening == "No":
+        frappe.throw("Please Select Tax Category")
     # redeem_customer_credit_points(self)
     # customer_credit_points_fetch(self)
     # check_customer_credit_limit(customer=self.customer, company=self.company, draft_value=self.outstanding_amount)

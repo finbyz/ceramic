@@ -2320,6 +2320,10 @@ def update_delivered_quantities(sales_order):
             items_to_remove.append(item.name)
 
     if not updated_items:
+        return {
+            "status": "error",
+            "message": "❗Please cancel undelivered sales order."
+        }
         frappe.throw(_("❗Please cancel undelivered sales order."))
 
     # ❌ Remove undelivered items
