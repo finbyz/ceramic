@@ -195,6 +195,16 @@ doctype_list_js = {
 # 		"ceramic.tasks.monthly"
 # 	]
 
+fixtures = [
+    {
+        "dt": "Custom Field",
+        "filters": {"module": ["in", ["Ceramic"]]},
+    },
+	{
+        "dt": "Property Setter",
+        "filters": {"module": ["in", ["Ceramic"]]},
+    }
+]
 scheduler_events = {
 	"daily": [
 		"ceramic.ceramic.doc_events.sales_order.schedule_daily",
@@ -421,7 +431,8 @@ doc_events = {
 		"on_submit": "ceramic.ceramic.doc_events.purchase_invoice.on_submit",
 		"before_cancel": "ceramic.ceramic.doc_events.purchase_invoice.before_cancel",
 		"on_cancel": "ceramic.ceramic.doc_events.purchase_invoice.on_cancel",
-		"on_amend":"ceramic.ceramic.doc_events.purchase_invoice.on_amend"
+		"on_amend":"ceramic.ceramic.doc_events.purchase_invoice.on_amend",
+		"on_trash": "ceramic.ceramic.doc_events.purchase_invoice.on_trash",
 	},
 	"BOM": {
 		"before_naming": "ceramic.ceramic.doc_events.bom.before_naming",

@@ -20,7 +20,72 @@ this.frm.cscript.onload = function (frm) {
 }
 frappe.ui.form.on('Purchase Invoice', {
 	refresh: function(frm){
-    
+		// if (!frm.is_new() && frm.doc.docstatus === 2 && frappe.user_roles.includes("Local Admin")) {
+        //     frm.add_custom_button(__("Delete Invoice"), function() {
+        //         frappe.confirm(
+        //             __("Are you sure you want to permanently delete this Purchase Invoice and its linked records?"),
+        //             function() {
+        //                 frappe.call({
+        //                     method: "ceramic.ceramic.doc_events.purchase_invoice.force_delete_purchase_invoice",
+        //                     args: {
+        //                         invoice_name: frm.doc.name
+        //                     },
+        //                     callback: function(r) {
+        //                         if (!r.exc) {
+        //                             frappe.msgprint(r.message);
+        //                             frappe.set_route("List", "Purchase Invoice");
+        //                         }
+        //                     }
+        //                 });
+        //             }
+        //         );
+        //     }).addClass("btn-danger"); // 🔴 make button red for clarity
+        // }
+		// if (!frm.is_new() && frm.doc.docstatus === 2 && frappe.user_roles.includes("Local Admin")) {
+
+        //     // 🧹 Prevent duplicate buttons or comments
+        //     frm.dashboard.clear_headline();
+        //     frm.dashboard.clear_comment();
+        //     frm.custom_delete_button_added = false;
+
+        //     frappe.db.get_value('Purchase Invoice', { 'amended_from': frm.doc.name }, 'name')
+        //         .then(r => {
+        //             if (!r || !r.message || !r.message.name) {
+        //                 // ✅ No amendment exists → show delete button
+        //                 if (!frm.custom_delete_button_added) {
+        //                     frm.add_custom_button(__("Delete Invoice"), function () {
+        //                         frappe.confirm(
+        //                             __("Are you sure you want to permanently delete this Purchase Invoice and its linked records?"),
+        //                             function () {
+        //                                 frappe.call({
+        //                                     method: "ceramic.ceramic.doc_events.purchase_invoice.force_delete_purchase_invoice",
+        //                                     args: { invoice_name: frm.doc.name },
+        //                                     callback: function (r) {
+        //                                         if (!r.exc) {
+        //                                             frappe.msgprint(r.message);
+        //                                             frappe.set_route("List", "Purchase Invoice");
+        //                                         }
+        //                                     }
+        //                                 });
+        //                             }
+        //                         );
+        //                     }).addClass("btn-danger");
+
+        //                     frm.custom_delete_button_added = true;
+        //                 }
+
+        //             } else {
+        //                 // 🚫 Amendment exists → show message only once
+        //                 let amended_invoice = r.message.name;
+        //                 frm.dashboard.add_comment(
+        //                     __('This Purchase Invoice has already been amended as {0}. Delete option is disabled.',
+        //                         [repl('<a href="/app/purchase-invoice/' + amended_invoice + '">' + amended_invoice + '</a>')]
+        //                     ),
+        //                     'red'
+        //                 );
+        //             }
+        //         });
+        // }
 		if (frm.doc.docstatus == 1) {
             cur_frm.add_custom_button(__('Purchase Invoice Testing'), function() {
                 frm.events.make_purchase_invoice_test(frm);

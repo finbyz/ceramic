@@ -381,66 +381,6 @@ def get_opening(filters):
 
     return data
 
-# def get_party_wise_closing(filters):
-#     conditions = f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-#     conditions += f" AND gle.`party` = '{filters.party}'" if filters.get('party') else ''
-    
-#     alternate_company = frappe.db.get_value("Company", filters.company, 'alternate_company')
-
-#     group_by_having_conditions = primary_customer_select = ''
-#     if filters.get('primary_customer'):
-#         primary_customer_select = ", IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer"
-#         group_by_having_conditions = f" AND IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) = '{filters.primary_customer}' GROUP BY party"
-    
-#     total_data_list = get_closing_query(primary_customer_select, filters.company, filters.to_date, conditions, group_by_having_conditions)
-#     authorized_data_list = get_closing_query(primary_customer_select, alternate_company, filters.to_date, conditions, group_by_having_conditions)
-#     authorized_data_map, total_data_map = {},{}
-
-#     party_list = []
-#     if authorized_data_list:
-#         for d in authorized_data_list:
-#             authorized_data_map[d['party']] = d
-#             if d['party'] not in party_list:
-#                 party_list.append(d['party'])
-
-#     if total_data_list:
-#         for d in total_data_list:
-#             total_data_map[d['party']] = d
-#             if d['party'] not in party_list:
-#                 party_list.append(d['party'])
-    
-#     data = []
-
-#     for party in party_list:
-#         auth_debit = flt(authorized_data_map.get(party).get('debit'), 2) if authorized_data_map.get(party) else 0
-#         auth_credit = flt(authorized_data_map.get(party).get('credit'), 2) if authorized_data_map.get(party) else 0
-#         auth_balance = flt(authorized_data_map.get(party).get('balance'), 2) if authorized_data_map.get(party) else 0
-
-#         total_debit = flt(total_data_map.get(party).get('debit'), 2) if total_data_map.get(party) else 0
-#         total_credit = flt(total_data_map.get(party).get('credit'), 2) if total_data_map.get(party) else 0
-#         total_balance = flt(total_data_map.get(party).get('balance'), 2) if total_data_map.get(party) else 0
-
-#         if auth_balance:
-#             data += [{
-#                 "voucher_no": 'Closing',
-#                 "party": party,
-#                 "billed_balance": auth_balance		
-#             }]
-#             # data += [{
-#             # 	"voucher_no": 'Closing',
-#             # 	"party": party,
-#             # 	"billed_debit": auth_debit,
-#             # 	"cash_debit": total_debit - auth_debit,
-#             # 	"total_debit": total_debit,
-#             # 	"billed_credit": auth_credit,
-#             # 	"cash_credit": total_credit - auth_credit,
-#             # 	"total_credit": total_credit,
-#             # 	"billed_balance": auth_balance,
-#             # 	"cash_balance": total_balance - auth_balance,
-#             # 	"total_balance": total_balance,
-#             # }]
-
-#     return data
 
 
 def get_conditional_balance(filters, res):
@@ -536,18 +476,6 @@ def get_conditional_balance(filters, res):
 
     return data[::-1]
 
-
-# def get_closing(data):
-# 	debit = credit = balance = qty = 0
-
-# 	for item in data:
-# 		debit += item.debit	 	
-# 		credit += item.credit
-# 		balance += item.balance
-# 		qty += item.qty
-    
-# 	return [{'account': 'Closing', 'debit': debit, 'credit': credit, 'balance': balance, 'qty':qty}]
-
 def validate_filters(filters, account_details):
     if not filters.get('company'):
         frappe.throw(_('{0} is mandatory').format(_('Company')))
@@ -580,7 +508,7 @@ def get_result(filters, account_details):
     conditions += " AND gle.`party` in {}".format("(" + ", ".join([f'"{l}"' for l in filters.get('party')]) + ")") if filters.get('party') else ''
     having_cond = f" HAVING primary_customer = '{filters.primary_customer}'" if filters.get('primary_customer') else ''
     primary_customer_pe_fields = f", pe.reference_doctype as pe_ref_doctype, pe.reference_docname as pe_ref_doc" if filters.get('primary_customer') else ''
-    # IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer,
+    
     data = frappe.db.sql(f"""
         SELECT 
             gle.name, gle.posting_date, gle.account, gle.party_type, gle.party, sum(gle.debit) as debit, sum(gle.credit) as credit,
@@ -604,8 +532,18 @@ def get_result(filters, account_details):
         GROUP BY
             gle.voucher_no, gle.party {having_cond}
         ORDER BY
-            gle.posting_date, gle.party
+            gle.posting_date ASC,
+            CASE 
+                WHEN gle.voucher_type = 'Journal Entry' THEN jv.creation
+                WHEN gle.voucher_type = 'Sales Invoice' THEN si.creation
+                WHEN gle.voucher_type = 'Purchase Invoice' THEN pi.creation  
+                WHEN gle.voucher_type = 'Payment Entry' THEN pe.creation
+                ELSE gle.creation
+            END ASC,
+            gle.voucher_type ASC,
+            gle.party ASC
     """, as_dict = True)
+    
     company_currency = get_company_currency(filters['company'])
     currency_symbol = frappe.db.get_value("Currency", company_currency, "symbol")
 
@@ -613,8 +551,6 @@ def get_result(filters, account_details):
         data_map = {}
         new_data = []
         for i in data:
-            # i["currency"] = frappe.db.get_value("Customer", i.party, "default_currency")
-            
             if i.voucher_type == "Payment Entry" and i.pe_ref_doctype == "Primary Customer Payment":
                 if not data_map.get(i.pe_ref_doc):
                     data_map[i.pe_ref_doc] = i
@@ -632,7 +568,9 @@ def get_result(filters, account_details):
                 value.party = filters.get('primary_customer')
                 new_data.append(value)
         
-        data = sorted(new_data, key = lambda i: i['posting_date'])
+        # Re-sort the data after processing primary customer payments
+        data = sorted(new_data, key=lambda i: (i['posting_date'], i.get('creation', '')))
+    
     if filters.get('print_with_item'):
         sales_invoice_map, total_taxes_and_charges, additional_details = get_sales_invoice_data(filters)
         for d in data:
@@ -648,8 +586,8 @@ def get_result(filters, account_details):
     for i in data:
         i['currency'] = company_currency
         i['currency_symbol'] = currency_symbol
+    
     return data
-
 
 def get_sales_invoice_data(filters):
     conditions = "gle.is_cancelled = 0"

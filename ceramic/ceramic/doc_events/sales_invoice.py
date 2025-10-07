@@ -1268,36 +1268,36 @@ def update_amended_ref(self):
 
 
 
-@frappe.whitelist()
-def force_delete_invoice(invoice_name):
-    if not frappe.db.exists("Sales Invoice", invoice_name):
-        return f"⚠️ Sales Invoice {invoice_name} not found, skipping..."
+# @frappe.whitelist()
+# def force_delete_invoice(invoice_name):
+#     if not frappe.db.exists("Sales Invoice", invoice_name):
+#         return f"⚠️ Sales Invoice {invoice_name} not found, skipping..."
 
-    si = frappe.get_doc("Sales Invoice", invoice_name)
+#     si = frappe.get_doc("Sales Invoice", invoice_name)
 
-    # --- Cancel Sales Invoice ---
-    if si.docstatus == 1:
-        si.cancel()
-        frappe.db.commit()
-        frappe.msgprint(f"Cancelled Sales Invoice: {invoice_name}")
+#     # --- Cancel Sales Invoice ---
+#     if si.docstatus == 1:
+#         si.cancel()
+#         frappe.db.commit()
+#         frappe.msgprint(f"Cancelled Sales Invoice: {invoice_name}")
 
-    # --- Cancel & Delete linked Customer Credit Points ---
-    linked_ccps = frappe.get_all(
-        "Customer Credit Points",
-        filters={"voucher_no": invoice_name},
-        fields=["name", "docstatus"]
-    )
-    for ccp in linked_ccps:
-        ccp_doc = frappe.get_doc("Customer Credit Points", ccp.name)
-        if ccp_doc.docstatus == 1:
-            ccp_doc.cancel()
-        frappe.delete_doc("Customer Credit Points", ccp_doc.name, force=1)
+#     # --- Cancel & Delete linked Customer Credit Points ---
+#     linked_ccps = frappe.get_all(
+#         "Customer Credit Points",
+#         filters={"voucher_no": invoice_name},
+#         fields=["name", "docstatus"]
+#     )
+#     for ccp in linked_ccps:
+#         ccp_doc = frappe.get_doc("Customer Credit Points", ccp.name)
+#         if ccp_doc.docstatus == 1:
+#             ccp_doc.cancel()
+#         frappe.delete_doc("Customer Credit Points", ccp_doc.name, force=1)
 
-    # --- Force Delete GL Entries ---
-    frappe.db.sql("DELETE FROM `tabGL Entry` WHERE voucher_no=%s", invoice_name)
+#     # --- Force Delete GL Entries ---
+#     frappe.db.sql("DELETE FROM `tabGL Entry` WHERE voucher_no=%s", invoice_name)
 
-    # --- Force Delete Sales Invoice ---
-    frappe.db.sql("DELETE FROM `tabSales Invoice` WHERE name=%s", invoice_name)
+#     # --- Force Delete Sales Invoice ---
+#     frappe.db.sql("DELETE FROM `tabSales Invoice` WHERE name=%s", invoice_name)
 
-    frappe.db.commit()
-    return f"✅ Force deleted Sales Invoice {invoice_name}, its GL Entries, and linked Customer Credit Points."
+#     frappe.db.commit()
+#     return f"✅ Force deleted Sales Invoice {invoice_name}, its GL Entries, and linked Customer Credit Points."

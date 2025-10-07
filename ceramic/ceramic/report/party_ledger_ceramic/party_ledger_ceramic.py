@@ -105,7 +105,13 @@ def generate_data(filters, res):
     # customer_currency = frappe.db.get_value("Customer", filters.get("primary_customer"), "default_currency")
     company_currency = get_company_currency(filters.company)
     # if filters.get('print_with_item'):
-    reference_doc_map = {(i.voucher_no): (i.credit, i.debit, i.balance,i.qty, i.si_details) for i in res if i.company == filters.company and i.reference_doc}
+    # reference_doc_map = {(i.voucher_no): (i.credit, i.debit, i.balance,i.qty, i.si_details) for i in res if i.company == filters.company and i.reference_doc}
+    reference_doc_map = {
+        i.voucher_no: (i.credit, i.debit, i.balance, i.qty, i.bill_no)
+        for i in res
+            if i.company == filters.company and i.reference_doc
+    }
+
     # else:
     # 	reference_doc_map = {(i.party, i.voucher_no): (i.credit, i.debit, i.balance, i.qty) for i in res if i.company == filters.company and i.reference_doc}
 
@@ -126,7 +132,9 @@ def generate_data(filters, res):
 
             # Replace line 124 with:
             if d.reference_doc in reference_doc_map:
-                d.total_credit, d.total_debit, d.total_balance, d.qty, d.si_details = reference_doc_map[(d.reference_doc)]
+                # d.total_credit, d.total_debit, d.total_balance, d.qty, d.si_details = reference_doc_map[(d.reference_doc)]
+                d.total_credit, d.total_debit, d.total_balance, d.qty, d.bill_no = reference_doc_map[(d.reference_doc)]
+
             else:
                 # Handle missing reference doc case
                 d.total_credit = d.total_debit = d.total_balance = d.qty = 0
@@ -482,6 +490,7 @@ def get_result(filters, account_details):
             IFNULL(si.is_return, 0) as is_return, jv.user_remark as remark,
             IFNULL(si.authority, IFNULL(pi.authority, IFNULL(pe.authority,jv.authority))) as authority,
             si.sales_head, si.regional_sales_manager,
+            IFNULL(pi.bill_no) as bill_no,
             IFNULL(si.si_ref, IFNULL(pi.pi_ref, pe.pe_ref), IFNULL(jv.jv_ref, jv.jv_ref)) as reference_doc{primary_customer_pe_fields}
             
         FROM
@@ -838,7 +847,6 @@ def html_purchase_invoice_data(purchase_invoice_map, total_taxes_and_charges, ad
                         {f"{tile_quality} - " if tile_quality else ""}{item_name}
                     </span>
                     <span style="display:block;font-size:12px;">
-                        {is_tile}
                         {qty} × {formatted_rate} = <strong>{formatted_amount}</strong>
                     </span>
                 """

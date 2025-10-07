@@ -35,7 +35,7 @@
 <h4 class="text-center">
 {% 
     var parties = new Set();
-	parties.add(filters.party);
+    parties.add(filters.party);
     for (var i = 0, l = data.length; i < l; i++) {
         if (data[i].party && data[i].party.trim() !== "") {
             parties.add(data[i].party.trim());
@@ -43,7 +43,7 @@
     }
     var party_list = Array.from(parties);
 %}
-{%= party_list.length ? party_list.join(", ") : "" %}
+{%= party_list.length ? party_list.join("<br>") : "" %}
 </h4>
 
 <h5 class="text-center">

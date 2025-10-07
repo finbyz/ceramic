@@ -62,6 +62,11 @@ def on_cancel(doc, method):
     # optional: only if ERPNext blocks cancel because of pi_ref
     doc.ignore_linked_doctypes = ("Purchase Invoice", *getattr(doc, "ignore_linked_doctypes", []))
 
+def on_trash(doc, method):
+    if doc.pi_ref and frappe.db.exists("Purchase Invoice", doc.pi_ref):
+        frappe.db.set_value("Purchase Invoice", doc.pi_ref, "pi_ref", '')
+    doc.ignore_linked_doctypes = tuple(["Purchase Invoice", *getattr(doc, "ignore_linked_doctypes", [])])
+    # doc.delete_purchase_invoice()
 
 def change_purchase_reciept_authority(name):
     pass
@@ -693,3 +698,26 @@ def create_test_purchase_invoice(docname):
 #         doc = frappe.get_doc("Purchase Invoice",pi.pi_ref)
 #         doc.db_set("pi_ref",None)
 #         pi.db_set("pi_ref",None)
+
+
+# @frappe.whitelist()
+# def force_delete_purchase_invoice(invoice_name):
+#     if not frappe.db.exists("Purchase Invoice", invoice_name):
+#         return f"⚠️ Purchase Invoice {invoice_name} not found, skipping..."
+
+#     pi = frappe.get_doc("Purchase Invoice", invoice_name)
+
+#     # --- Cancel Purchase Invoice if submitted ---
+#     if pi.docstatus == 1:
+#         pi.cancel()
+#         frappe.db.commit()
+#         frappe.msgprint(f"Cancelled Purchase Invoice: {invoice_name}")
+
+#     # --- Delete all related GL Entries ---
+#     frappe.db.sql("DELETE FROM `tabGL Entry` WHERE voucher_no=%s", invoice_name)
+
+#     # --- Force Delete Purchase Invoice ---
+#     frappe.db.sql("DELETE FROM `tabPurchase Invoice` WHERE name=%s", invoice_name)
+
+#     frappe.db.commit()
+#     return f"✅ Force deleted Purchase Invoice {invoice_name} and its GL Entries."

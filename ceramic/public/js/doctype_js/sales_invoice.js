@@ -921,28 +921,76 @@ frappe.ui.form.on('Sales Invoice', {
         dialog.show();
     },
     refresh: function(frm) {
-        if (!frm.is_new() && frm.doc.docstatus === 2 && frappe.user_roles.includes("Local Admin")) {
-            frm.add_custom_button(__("Delete Invoice"), function() {
-                frappe.confirm(
-                    __("Are you sure you want to permanently delete this invoice and its linked records?"),
-                    function() {
-                        frappe.call({
-                            method: "ceramic.ceramic.doc_events.sales_invoice.force_delete_invoice",
-                            args: {
-                                invoice_name: frm.doc.name
-                            },
-                            callback: function(r) {
-                                if (!r.exc) {
-                                    frappe.msgprint(r.message);
-                                    frappe.set_route("List", "Sales Invoice");
-                                }
-                            }
-                        });
-                    }
-                );
-            }).addClass("btn-danger"); // 🔴 make button red for clarity
-        }
-        if (frm.doc.authority == "Unauthorized"){
+        // if (!frm.is_new() && frm.doc.docstatus === 2 && frappe.user_roles.includes("Local Admin")) {
+        //     frm.add_custom_button(__("Delete Invoice"), function() {
+        //         frappe.confirm(
+        //             __("Are you sure you want to permanently delete this invoice and its linked records?"),
+        //             function() {
+        //                 frappe.call({
+        //                     method: "ceramic.ceramic.doc_events.sales_invoice.force_delete_invoice",
+        //                     args: {
+        //                         invoice_name: frm.doc.name
+        //                     },
+        //                     callback: function(r) {
+        //                         if (!r.exc) {
+        //                             frappe.msgprint(r.message);
+        //                             frappe.set_route("List", "Sales Invoice");
+        //                         }
+        //                     }
+        //                 });
+        //             }
+        //         );
+        //     }).addClass("btn-danger"); // 🔴 make button red for clarity
+        // }/
+
+        // if (!frm.is_new() && frm.doc.docstatus === 2 && frappe.user_roles.includes("Local Admin")) {
+
+        //     // 🧹 Clean up duplicate buttons/comments if refresh called multiple times
+        //     frm.dashboard.clear_headline();
+        //     frm.dashboard.clear_comment();
+        //     frm.custom_delete_button_added = false;
+
+        //     frappe.db.get_value('Sales Invoice', { 'amended_from': frm.doc.name }, 'name')
+        //         .then(r => {
+        //             if (!r || !r.message || !r.message.name) {
+        //                 // ✅ No amendment exists → show delete button
+        //                 if (!frm.custom_delete_button_added) {
+        //                     frm.add_custom_button(__("Delete Invoice"), function () {
+        //                         frappe.confirm(
+        //                             __("Are you sure you want to permanently delete this invoice and its linked records?"),
+        //                             function () {
+        //                                 frappe.call({
+        //                                     method: "ceramic.ceramic.doc_events.sales_invoice.force_delete_invoice",
+        //                                     args: { invoice_name: frm.doc.name },
+        //                                     callback: function (r) {
+        //                                         if (!r.exc) {
+        //                                             frappe.msgprint(r.message);
+        //                                             frappe.set_route("List", "Sales Invoice");
+        //                                         }
+        //                                     }
+        //                                 });
+        //                             }
+        //                         );
+        //                     }).addClass("btn-danger");
+
+        //                     frm.custom_delete_button_added = true;
+        //                 }
+
+        //             } else {
+        //                 // 🚫 Amendment exists → show message only once
+        //                 let amended_invoice = r.message.name;
+        //                 frm.dashboard.add_comment(
+        //                     __('This Sales Invoice has already been amended as {0}. Delete option is disabled.',
+        //                         [repl('<a href="/app/sales-invoice/' + amended_invoice + '">' + amended_invoice + '</a>')]
+        //                     ),
+        //                     'red'
+        //                 );
+        //             }
+        //         });
+        // }
+
+    
+        if (frm.doc.authority == "Unauthorized" && frm.doc.docstatus === 1){
             console.log("Unauthorized");
             if (!frm.custom_cancel_override) {
             frm.custom_cancel_override = true;

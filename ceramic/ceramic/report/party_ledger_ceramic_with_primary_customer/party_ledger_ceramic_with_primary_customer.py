@@ -1434,3 +1434,110 @@ def save_report(filters, data):
         "status": "success",
         "file_url": shareable_link
     }
+
+import frappe
+import re
+
+@frappe.whitelist()
+def save_direct_report(filters, data):
+    filters = frappe.parse_json(filters)
+    data = frappe.parse_json(data)
+
+    template_path = frappe.get_app_path(
+        "ceramic",
+        "ceramic",
+        "report",
+        "party_ledger_ceramic_with_primary_customer",
+        "party_ledger_ceramic_with_primary_customer.html"
+    )
+
+    with open(template_path, "r", encoding="utf-8") as f:
+        template = f.read()
+
+    # Wrap the whole template in raw block
+    # Then selectively allow {{ ... }} expressions for context variables
+    # For example, replace {{ filters }} and {{ data }} with placeholders first
+    template = re.sub(r"\{\{\s*(filters|data)\s*\}\}", r"@@\1@@", template)
+
+    # Wrap everything else in raw
+    template = "{% raw %}" + template + "{% endraw %}"
+
+    # Restore context placeholders as real Jinja expressions
+    template = template.replace("@@filters@@", "{{ filters }}")
+    template = template.replace("@@data@@", "{{ data }}")
+
+    context = {
+        "filters": filters,
+        "data": data,
+        "_": frappe._,
+        "frappe": frappe
+    }
+
+    try:
+        html = frappe.render_template(template, context)
+    except Exception as e:
+        frappe.throw("Nhi ho rha")
+        frappe.log_error(f"Template rendering failed: {e}", "save_report")
+        html = template  # fallback
+
+    folder_path = os.path.join(
+        frappe.get_site_path("public", "files"),
+        "HTML Reports"
+    )
+    os.makedirs(folder_path, exist_ok=True)
+
+    # Get filter parameters
+    company = filters.get("company", "All")
+    party_name = filters.get("party_name", "All")  # This will act as customer
+    # Get current date and time in a safe format
+    current_datetime = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+
+    # Create a raw filename
+    raw_filename = f"{company} - {party_name} - {current_datetime}"
+
+    # Replace any unsafe characters with underscore
+    safe_filename = re.sub(r'[^a-zA-Z0-9_\- ]', "_", raw_filename) + ".html"
+
+    # Define full file path
+    file_path = os.path.join(folder_path, safe_filename)
+
+    # Write HTML content to disk
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    # Ensure "HTML Reports" folder exists in File Manager
+    folder_doc = frappe.db.get_value("File", {"file_name": "HTML Reports", "is_folder": 1}, "name")
+    if not folder_doc:
+        folder_doc = frappe.get_doc({
+            "doctype": "File",
+            "file_name": "HTML Reports",
+            "is_folder": 1,
+            "folder": "Home",
+            "is_private": 0
+        }).insert(ignore_permissions=True).name
+
+    shareable_link = f"https://erp.millenniumtiles.com:51264/api/method/ceramic.api.serve_html_file?filename={safe_filename}"
+    
+    # Create the File DocType 
+    file_doc = frappe.get_doc({
+        "doctype": "File",
+        "file_name": safe_filename,
+        "folder": folder_doc,
+        "is_private": 0,
+        "content": None,
+        "attached_to_doctype": None,
+        "attached_to_name": None,
+        "shareable_link":shareable_link
+    })
+
+    # Manually set the file path for Frappe to recognize
+    file_doc.file_url = f"/files/HTML Reports/{safe_filename}"
+    
+    # Insert the document
+    file_doc.insert(ignore_permissions=True)
+    frappe.db.commit()
+
+    return {
+        "status": "success",
+        "file_url": shareable_link
+    }

@@ -464,6 +464,7 @@ def _execute(filters=None, additional_table_columns=None):
 				"description": d.description,
 				"invoice": d.parent,
 				"posting_date": d.posting_date,
+				"pi_ref":d.pi_ref,
 				"supplier": d.supplier,
 				"supplier_name": d.supplier_name,
 				"bill_no": d.bill_no,
@@ -471,6 +472,7 @@ def _execute(filters=None, additional_table_columns=None):
 				"sqf_calculation":d.sqf_calculation,
 				"tile_quality":d.tile_quality,
 				"sqf_rate":d.sqf_rate,
+				"item_series_description":d.item_series_description,
 				**get_values_for_columns(additional_table_columns, d),
 				"credit_to": d.credit_to,
 				"mode_of_payment": d.mode_of_payment,
@@ -569,6 +571,12 @@ def get_columns(additional_table_columns, filters):
 				"fieldname": "invoice",
 				"fieldtype": "Link",
 				"options": "Purchase Invoice",
+				"width": 120,
+			},
+			{
+				"label": _("PI Reff"),
+				"fieldname": "pi_ref",
+				"fieldtype": "Data",
 				"width": 120,
 			},
 			{
@@ -683,6 +691,12 @@ def get_columns(additional_table_columns, filters):
 			"width": 100,
 		},
 		{
+			"label": _("Item Series Description"),
+			"fieldname": "item_series_description",
+			"fieldtype": "Data",
+			"width": 100,
+		},
+		{
 			"label": _("Area Per Box"),
 			"fieldname": "sqf_calculation",
 			"fieldtype": "Float",
@@ -736,10 +750,10 @@ def get_items(filters, additional_query_columns):
 		"""
 		select
 			`tabPurchase Invoice Item`.`name`, `tabPurchase Invoice Item`.`parent`,
-			`tabPurchase Invoice`.posting_date, `tabPurchase Invoice`.credit_to, `tabPurchase Invoice`.company,
+			`tabPurchase Invoice`.posting_date, `tabPurchase Invoice`.credit_to, `tabPurchase Invoice`.company,`tabPurchase Invoice`.pi_ref,
 			`tabPurchase Invoice`.supplier, `tabPurchase Invoice`.remarks, `tabPurchase Invoice`.base_net_total,
 			`tabPurchase Invoice`.unrealized_profit_loss_account,
-			`tabPurchase Invoice Item`.`item_code`, `tabPurchase Invoice Item`.description,
+			`tabPurchase Invoice Item`.`item_code`, `tabPurchase Invoice Item`.description,`tabPurchase Invoice Item`.item_series_description,
 			`tabPurchase Invoice Item`.`item_name` as pi_item_name, `tabPurchase Invoice Item`.`item_group` as pi_item_group,
 			`tabItem`.`item_name` as i_item_name, `tabItem`.`item_group` as i_item_group,
 			`tabPurchase Invoice Item`.`project`, `tabPurchase Invoice Item`.`purchase_order`,
