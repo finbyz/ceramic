@@ -13,7 +13,7 @@ from frappe.utils import get_url_to_form
 from frappe.utils.pdf import get_pdf
 from frappe.utils.file_manager import save_file
 from datetime import datetime
-
+import hashlib
 from erpnext import get_company_currency
 
 def execute(filters=None):
@@ -1388,8 +1388,10 @@ def save_report(filters, data):
     # Create a raw filename
     raw_filename = f"{company} - {party_name} - {current_datetime}"
 
+    hash_code = hashlib.sha256(raw_filename.encode()).hexdigest()[:10]
+
     # Replace any unsafe characters with underscore
-    safe_filename = re.sub(r'[^a-zA-Z0-9_\- ]', "_", raw_filename) + ".html"
+    safe_filename = re.sub(r'[^a-zA-Z0-9_\- ]', "_", hash_code) + ".html"
 
     # Define full file path
     file_path = os.path.join(folder_path, safe_filename)
@@ -1409,7 +1411,7 @@ def save_report(filters, data):
             "is_private": 0
         }).insert(ignore_permissions=True).name
 
-    shareable_link = f"https://erp.millenniumtiles.com:51264/api/method/ceramic.api.serve_html_file?filename={safe_filename}"
+    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{safe_filename}"
     
     # Create the File DocType 
     file_doc = frappe.get_doc({
@@ -1420,7 +1422,6 @@ def save_report(filters, data):
         "content": None,
         "attached_to_doctype": None,
         "attached_to_name": None,
-        "shareable_link":shareable_link
     })
 
     # Manually set the file path for Frappe to recognize
@@ -1429,6 +1430,8 @@ def save_report(filters, data):
     # Insert the document
     file_doc.insert(ignore_permissions=True)
     frappe.db.commit()
+
+    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{file_doc.dfp_external_storage_s3_key}"
 
     return {
         "status": "success",

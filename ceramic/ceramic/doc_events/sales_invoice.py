@@ -1084,7 +1084,10 @@ def create_invoice_test(source_name, target_doc=None):
                         target.taxes[index].cost_center = source.taxes[index].cost_center.replace(source_company_abbr, target_company_abbr)
                     if source.taxes[index].account_head:
                         target.taxes[index].account_head = source.taxes[index].account_head.replace(source_company_abbr, target_company_abbr)
-
+        else:
+            # 🔸 If no tax rows found, remove any template reference
+            target.taxes_and_charges = ''
+        
         target.run_method("set_missing_values")
         target.run_method("set_po_nos")
 

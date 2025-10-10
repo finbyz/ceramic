@@ -17,11 +17,35 @@ frappe.query_reports["Party Ledger Ceramic with Primary Customer"] = {
         callback: function (r) {
 		console.log(r);
 		if (!r.exc && r.message && r.message.status === "success") {
-			frappe.msgprint(
-			__("Report saved successfully!") + "<br><br>" +
-			`<a href="${r.message.file_url}" target="_blank">${r.message.file_url}</a>`
-			);
-		}
+				const file_url = r.message.file_url;
+
+				const message_html = `
+					<div>
+						<p>${__("Report saved successfully!")}<br><br>
+						<a href="${file_url}" target="_blank">${file_url}</a></p>
+						<br>
+						<button class="btn btn-primary copy-url-btn">${__("Copy Link")}</button>
+					</div>
+				`;
+
+				const d = frappe.msgprint({
+					title: __("Success"),
+					indicator: "green",
+					message: message_html,
+				});
+
+				// Add event listener for the copy button after rendering
+				d.$wrapper.find(".copy-url-btn").on("click", async function () {
+					try {
+						await navigator.clipboard.writeText(file_url);
+						frappe.show_alert({ message: __("Link copied to clipboard!"), indicator: "green" });
+					} catch (err) {
+						console.error("Clipboard copy failed", err);
+						frappe.show_alert({ message: __("Failed to copy link"), indicator: "red" });
+					}
+				});
+			}
+
 		},
       });
     });

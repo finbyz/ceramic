@@ -12,27 +12,9 @@ from frappe.utils import getdate
 from frappe.utils import get_url_to_form
 from frappe.utils.pdf import get_pdf
 from frappe.utils.file_manager import save_file
-
+from datetime import datetime
+import hashlib
 from erpnext import get_company_currency
-
-# Whatsapp Import Start:
-from PIL import Image
-from io import BytesIO
-from selenium import webdriver
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support.ui import Select
-from selenium.webdriver.common.by import By
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.support import expected_conditions as EC
-#Ritik's code changes start
-from selenium.webdriver.chrome.service import Service
-from webdriver_manager.chrome import ChromeDriverManager, ChromeType
-#Ritik's code changes end
-# from selenium.webdriver.firefox.options import Options
-from selenium.webdriver.chrome.options import Options
-from selenium.common.exceptions import NoSuchElementException
-
-# Whatapp Import End
 
 def execute(filters=None):
     if not filters:
@@ -43,12 +25,31 @@ def execute(filters=None):
 
     if filters.get('180_days'): filters.from_date = add_to_date(filters.to_date, days=-180)
 
+    if filters.get("party"):
+        if isinstance(filters.party, str):
+            filters.party = [filters.party]
+        filters.party = expand_party_list(filters.party)
+
     columns = get_columns(filters)
     res = get_result(filters, account_details)
-    # frappe.msgprint(str(res))
     data = process_data(filters, res)
     return columns, data
 
+def expand_party_list(selected_parties):
+    """Expands the selected parties by including all customers related to the primary customer."""
+    expanded_parties = set(selected_parties)
+
+    for party in selected_parties:
+        primary_customer = frappe.db.get_value("Customer", party, "primary_customer")
+        
+        if primary_customer:
+            related_customers = frappe.get_all(
+                "Customer", filters={"primary_customer": primary_customer}, pluck="name"
+            )
+            expanded_parties.update(related_customers)
+
+    return list(expanded_parties)
+	
 def process_data(filters, res):
     result, closing, condition = [], [], []
     result += get_opening(filters)
@@ -105,23 +106,17 @@ def generate_data(filters, res):
     # customer_currency = frappe.db.get_value("Customer", filters.get("primary_customer"), "default_currency")
     company_currency = get_company_currency(filters.company)
     # if filters.get('print_with_item'):
-    # reference_doc_map = {(i.voucher_no): (i.credit, i.debit, i.balance,i.qty, i.si_details) for i in res if i.company == filters.company and i.reference_doc}
-    reference_doc_map = {
-        i.voucher_no: (i.credit, i.debit, i.balance, i.qty, i.bill_no)
-        for i in res
-            if i.company == filters.company and i.reference_doc
-    }
-
+    reference_doc_map = {(i.voucher_no): (i.credit, i.debit, i.balance,i.qty, i.si_details) for i in res if i.company == filters.company and i.reference_doc}
     # else:
     # 	reference_doc_map = {(i.party, i.voucher_no): (i.credit, i.debit, i.balance, i.qty) for i in res if i.company == filters.company and i.reference_doc}
 
     for d in res:
-        if filters.get('show_only_unlinked_transactions') and (d.authority == 'Authorized' and d.reference_doc):
-            continue
-        elif filters.get('show_only_unlinked_transactions') and d.authority == 'Unauthorized':
-            continue
-        elif not filters.get('show_unlinked_transactions') and d.authority == 'Authorized' and not d.reference_doc:
-            continue
+        # if filters.get('show_only_unlinked_transactions') and (d.authority == 'Authorized' and d.reference_doc):
+        #     continue
+        # elif filters.get('show_only_unlinked_transactions') and d.authority == 'Unauthorized':
+        #     continue
+        # elif not filters.get('show_unlinked_transactions') and d.authority == 'Authorized' and not d.reference_doc:
+        #     continue
         flag = False
                      
         if d.company != filters.company:
@@ -132,9 +127,7 @@ def generate_data(filters, res):
 
             # Replace line 124 with:
             if d.reference_doc in reference_doc_map:
-                # d.total_credit, d.total_debit, d.total_balance, d.qty, d.si_details = reference_doc_map[(d.reference_doc)]
-                d.total_credit, d.total_debit, d.total_balance, d.qty, d.bill_no = reference_doc_map[(d.reference_doc)]
-
+                d.total_credit, d.total_debit, d.total_balance, d.qty, d.si_details = reference_doc_map[(d.reference_doc)]
             else:
                 # Handle missing reference doc case
                 d.total_credit = d.total_debit = d.total_balance = d.qty = 0
@@ -251,7 +244,8 @@ def get_closing_query(primary_customer_select, company, to_date, conditions, gro
 
 def get_opening(filters):
     conditions = f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-    conditions += f" AND gle.`party` = '{filters.party}'" if filters.get('party') else ''
+    conditions += " AND gle.`party` in {}".format("(" + ", ".join([f'"{l}"' for l in filters.get('party')]) + ")") if filters.get('party') else ''
+
     
     alternate_company = frappe.db.get_value("Company", filters.company, 'alternate_company')
 
@@ -477,20 +471,19 @@ def get_result(filters, account_details):
     conditions += f" AND gle.`posting_date` >= '{filters.from_date}'"	
     conditions += f" AND gle.`posting_date` <= '{filters.to_date}'"
     conditions += f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-    conditions += f" AND gle.`party` = '{filters.party}'" if filters.get('party') else ''
+    conditions += " AND gle.`party` in {}".format("(" + ", ".join([f'"{l}"' for l in filters.get('party')]) + ")") if filters.get('party') else ''
     having_cond = f" HAVING primary_customer = '{filters.primary_customer}'" if filters.get('primary_customer') else ''
     primary_customer_pe_fields = f", pe.reference_doctype as pe_ref_doctype, pe.reference_docname as pe_ref_doc" if filters.get('primary_customer') else ''
     # IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer,
     data = frappe.db.sql(f"""
         SELECT 
             gle.name, gle.posting_date, gle.account, gle.party_type, gle.party, sum(gle.debit) as debit, sum(gle.credit) as credit,
-            gle.voucher_type, gle.voucher_no, SUM(gle.debit - gle.credit) AS balance, gle.cost_center, gle.company,jv.total_credit,
+            gle.voucher_type, gle.voucher_no, SUM(gle.debit - gle.credit) AS balance, gle.cost_center, gle.company,
             IFNULL(IF(jv.primary_customer = '', null, jv.primary_customer), IFNULL(IF(si.primary_customer = '', null, si.primary_customer), IFNULL(IF(pe.primary_customer = '', null, pe.primary_customer), gle.party))) as primary_customer,
             IFNULL(pi.total_qty, IFNULL(si.total_qty, 0)) as qty,
             IFNULL(si.is_return, 0) as is_return, jv.user_remark as remark,
             IFNULL(si.authority, IFNULL(pi.authority, IFNULL(pe.authority,jv.authority))) as authority,
             si.sales_head, si.regional_sales_manager,
-            IFNULL(pi.bill_no) as bill_no,
             IFNULL(si.si_ref, IFNULL(pi.pi_ref, pe.pe_ref), IFNULL(jv.jv_ref, jv.jv_ref)) as reference_doc{primary_customer_pe_fields}
             
         FROM
@@ -509,7 +502,7 @@ def get_result(filters, account_details):
     """, as_dict = True)
     company_currency = get_company_currency(filters['company'])
     currency_symbol = frappe.db.get_value("Currency", company_currency, "symbol")
-    
+
     if filters.get('primary_customer'):
         data_map = {}
         new_data = []
@@ -534,7 +527,7 @@ def get_result(filters, account_details):
                 new_data.append(value)
         
         data = sorted(new_data, key = lambda i: i['posting_date'])
-    if filters.get('print_with_item') and filters.get('party_type') == "Customer" : #
+    if filters.get('print_with_item'):
         sales_invoice_map, total_taxes_and_charges, additional_details = get_sales_invoice_data(filters)
         for d in data:
             try:
@@ -545,18 +538,7 @@ def get_result(filters, account_details):
                 )
             except KeyError:
                 d.si_details = ''
-    if filters.get('print_with_item') and filters.get('party_type') == "Supplier":
-        purchase_invoice_map, total_taxes_and_charges, additional_details = get_purchase_invoice_data(filters)
-        for d in data:
-            
-            try:
-                d.pi_details = html_purchase_invoice_data(
-                    {d.name: purchase_invoice_map.get(d.name, [])},
-                    {d.name: total_taxes_and_charges.get(d.name, 0)},
-                    {d.name: additional_details.get(d.name, {})}
-                )
-            except KeyError as e:
-                d.pi_details = ''
+
     for i in data:
         i['currency'] = company_currency
         i['currency_symbol'] = currency_symbol
@@ -577,9 +559,51 @@ def get_sales_invoice_data(filters):
     conditions += f" AND gle.`posting_date` >= '{filters.from_date}'"
     conditions += f" AND gle.`posting_date` <= '{filters.to_date}'"
     conditions += " AND gle.voucher_type = 'Sales Invoice'"
-    conditions += f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-    conditions += f" AND gle.`party` = '{filters.party}'" if filters.get('party') else ''
+    conditions += (
+        f" AND gle.`party_type` = '{filters.party_type}'"
+        if filters.get("party_type")
+        else " AND gle.`party_type` in ('Customer', 'Supplier')"
+    )
 
+    # Party filter handling
+    if filters.get("party"):
+        if isinstance(filters.party, (list, tuple)):
+            party_placeholder = ", ".join(f"'{p}'" for p in filters.party)
+            conditions += f" AND gle.`party` IN ({party_placeholder})"
+        else:
+            conditions += f" AND gle.`party` = '{filters.party}'"
+
+    frappe.log_error("query", f"""
+        SELECT 
+            gle.name, 
+            sii.parent as si_name, 
+            sii.item_name, 
+            sii.item_group, 
+            sii.item_series_description as item_series_description, 
+            ig.print_value as print_value, 
+            IF(sii.sqf_rate > 0, sii.sqf_rate, sii.rate) as rate, 
+            sii.qty, 
+            IF(sii.sqf_rate > 0, 'Yes', 'No') as sqf_exists, 
+            IF(ig.sqf_calculation > 0, ig.sqf_calculation, 1) as sqf_calculation,
+            sii.discount_percentage,
+            sii.sqf_price_list_rate,
+            sii.amount,
+            si.apply_for_customer_credit_point_amount,
+            si.apply_for_advance_payment_discount_amount,
+            si.discount_amount,
+            si.tax_paid,
+            si.total_taxes_and_charges,
+            si.grand_total,
+            si.rounded_total,
+            si.total
+        FROM
+            `tabGL Entry` as gle
+            JOIN `tabSales Invoice Item` as sii ON sii.parent = gle.voucher_no
+            JOIN `tabSales Invoice` as si ON si.name = gle.voucher_no
+            LEFT JOIN `tabItem Group` as ig ON sii.item_group = ig.name
+        WHERE
+            {conditions}
+    """)
     si_data = frappe.db.sql(f"""
         SELECT 
             gle.name, 
@@ -847,6 +871,7 @@ def html_purchase_invoice_data(purchase_invoice_map, total_taxes_and_charges, ad
                         {f"{tile_quality} - " if tile_quality else ""}{item_name}
                     </span>
                     <span style="display:block;font-size:12px;">
+                       
                         {qty} × {formatted_rate} = <strong>{formatted_amount}</strong>
                     </span>
                 """
@@ -863,167 +888,7 @@ def html_purchase_invoice_data(purchase_invoice_map, total_taxes_and_charges, ad
 
     return table
 
-# def html_purchase_invoice_data(purchase_invoice_map, total_taxes_and_charges, additional_details):
-#     table = ""
-#     for gl_entry, items in purchase_invoice_map.items():
-#         for item in items:
-#             # Format all values first
-#             # formatted_sqf_rate = frappe.format(item["sqf_price_list_rate"], {'fieldtype': 'Currency', 'precision': 2})
-#             # formatted_discount = frappe.format(item["discount_percentage"], {'fieldtype': 'Float', 'precision': 1})
-#             formatted_rate = frappe.format(item.get("rate", 0), {'fieldtype': 'Currency', 'precision': 2})
-#             # formatted_amount = frappe.format(item["amount"], {'fieldtype': 'Currency', 'precision': 2})
-            
-#             item_name = item.get("item_name", "")
-#             # item_series_description = item["item_series_description"]
-#             # print_value = item["print_value"]
-#             # base_description = item_series_description if item_series_description else item_name
-#             # item_description = f"{base_description} [{print_value}]" if print_value else base_description
-            
-#             qty = item.get("qty", 0)
-#             table += f"""
-#                 <tr>
-#                     <td>{item_name}</td>
-#                     <td>{qty}</td>
-#                     <td>{formatted_rate}</td>
-#                 </tr>
-#             """
-#             # sqf_exists = item["sqf_exists"]
-#             # sqf_calculation = item["sqf_calculation"]
 
-#         #     table += f"""<p style="font-size:13px;font-weight:bold;">{item_description}</p>"""
-            
-#         #     if sqf_exists == "Yes":
-#         #         if item["discount_percentage"] and item["discount_percentage"] > 0 and item["sqf_price_list_rate"] > 0:
-#         #             table += f"""
-#         #                 <p style="font-size:12px">
-#         #                     {qty} x [{formatted_sqf_rate}-{formatted_discount}% = {formatted_rate}] × {sqf_calculation} = 
-#         #                     <span><strong>{formatted_amount}</strong></span>
-#         #                 </p>
-#         #             """
-#         #         else:
-#         #             table += f"""
-#         #                 <p style="font-size:12px">
-#         #                     {qty} x {formatted_rate} × {sqf_calculation} = 
-#         #                     <span><strong>{formatted_amount}</strong></span>
-#         #                 </p>
-#         #             """
-#         #     else:
-#         #         table += f"""
-#         #             <p style="font-size:12px">
-#         #                 {qty} x {formatted_rate} = 
-#         #                 <span><strong>{formatted_amount}</strong></span>
-#         #             </p>
-#         #         """
-
-#         # # Format discount and tax values
-#         # details = additional_details.get(gl_entry, {})
-#         # if details.get("apply_for_customer_credit_point_amount"):
-#         #     credit_point = frappe.format(details['apply_for_customer_credit_point_amount'], {'fieldtype': 'Currency', 'precision': 2})
-#         #     table += f"""
-#         #         <p style="font-size:13px;font-weight:bold;">
-#         #             <span><strong>Credit Point Discount = {credit_point}</strong></span>
-#         #         </p>
-#         #     """
-#         # if details.get("apply_for_advance_payment_discount_amount"):
-#         #     advance_discount = frappe.format(details['apply_for_advance_payment_discount_amount'], {'fieldtype': 'Currency', 'precision': 2})
-#         #     table += f"""
-#         #         <p style="font-size:13px;font-weight:bold;">
-#         #             <span><strong>Advance Payment Discount = {advance_discount}</strong></span>
-#         #         </p>
-#         #     """
-#         # if details.get("discount_amount"):
-#         #     total_discount = frappe.format(details['discount_amount'], {'fieldtype': 'Currency', 'precision': 2})
-#         #     table += f"""
-#         #         <p style="font-size:13px;font-weight:bold;">
-#         #             <span><strong>Total Discount = {total_discount}</strong></span>
-#         #         </p>
-#         #     """
-#         # if not details.get("tax_paid"):
-#         #     taxes = frappe.format(details['total_taxes_and_charges'], {'fieldtype': 'Currency', 'precision': 2})
-#         #     table += f"""
-#         #         <p style="font-size:13px;font-weight:bold;">
-#         #             <span><strong>Taxes & Charges = {taxes}</strong></span>
-#         #         </p>
-#         #     """
-
-#     return table
-
-# def html_sales_invoice_data(sales_invoice_map, total_taxes_and_charges, additional_details):
-#     table = ""
-#     for gl_entry, items in sales_invoice_map.items():
-#         # Total quantity for the invoice
-#         total_qty = sum(item["qty"] for item in items)
-#         # table += f"<p><strong>Qty: {total_qty}</strong></p>"
-        
-#         # Item details
-#         for item in items:
-#             item_name = item["item_name"]
-#             item_series_description = item["item_series_description"]
-#             print_value = item["print_value"]
-#             # Combine item_series_description and print_value
-#             base_description = item_series_description if item_series_description else item_name
-#             item_description = f"{base_description} ({print_value})" if print_value else base_description
-            
-#             qty = item["qty"]
-#             rate = item["rate"]
-#             amount = item["amount"]
-#             sqf_exists = item["sqf_exists"]
-#             sqf_calculation = item["sqf_calculation"]
-#             discount_percentage = item["discount_percentage"]
-#             sqf_price_list_rate = item["sqf_price_list_rate"]
-
-#             table += f"""<p style="font-size:13px;font-weight:bold;">{item_description}</p>"""
-#             if sqf_exists == "Yes":
-#                 if discount_percentage and discount_percentage > 0:
-#                    table += f"""
-#                     <p style="font-size:12px">
-#                         {qty} x  [{frappe.format(sqf_price_list_rate, {{'fieldtype': 'Currency','precision': 2}})}-{frappe.format(discount_percentage, {{'fieldtype': 'Float', 'precision': 1}})}% = {frappe.format(rate, {{'fieldtype': 'Currency','precision': 2}})}] 
-#                         × {sqf_calculation} = <span><strong>{frappe.format(amount, {{'fieldtype': 'Currency','precision': 2}})}</strong></span>
-#                     </p>
-#                 """
-#                 else:
-#                     table += f"""
-#                         <p style="font-size:12px">
-#                             {qty} x  {frappe.format(rate, {'fieldtype': 'Currency','precision': 2})} × {sqf_calculation} = 
-#                             <span><strong>{frappe.format(amount, {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                         </p>
-#                     """
-#             else:
-#                 table += f"""
-#                     <p style="font-size:12px">
-#                         {qty} x  {frappe.format(rate, {'fieldtype': 'Currency','precision': 2})} = 
-#                         <span><strong>{frappe.format(amount, {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                     </p>
-#                 """
-
-#         # Discounts and taxes
-#         details = additional_details.get(gl_entry, {})
-#         if details.get("apply_for_customer_credit_point_amount"):
-#             table += f"""
-#                 <p style="font-size:13px;font-weight:bold>
-#                     <span><strong>Credit Point Discount = {frappe.format(details['apply_for_customer_credit_point_amount'], {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                 </p>
-#             """
-#         if details.get("apply_for_advance_payment_discount_amount"):
-#             table += f"""
-#                 <p style="font-size:13px;font-weight:bold>
-#                     <span><strong>Advance Payment Discount = {frappe.format(details['apply_for_advance_payment_discount_amount'], {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                 </p>
-#             """
-#         if details.get("discount_amount"):
-#             table += f"""
-#                 <p style="font-size:13px;font-weight:bold>
-#                     <span><strong>Total Discount = {frappe.format(details['discount_amount'], {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                 </p>
-#             """
-#         if not details.get("tax_paid"):
-#             table += f"""
-#                 <p style="font-size:13px;font-weight:bold>
-#                     <span><strong>Taxes & Charges = {frappe.format(details['total_taxes_and_charges'], {'fieldtype': 'Currency','precision': 2})}</strong></span>
-#                 </p>
-#             """
-
-#     return table
 
 def get_columns(filters):
     currency = get_company_currency(filters.company)
@@ -1199,720 +1064,6 @@ def get_columns(filters):
         },
     ]
     return columns
-
-# Whatsapp Manager Start:
-
-@frappe.whitelist()
-def get_report_data_pdf(filters):
-    report = frappe.get_doc("Report","Party Ledger Ceramic")
-    filters = frappe.parse_json(filters) if filters else {}
-
-    columns, data = report.get_data(user = frappe.session.user,
-        filters = filters, as_dict=True, ignore_prepared_report=True)
-
-    return columns, data
-
-
-@frappe.whitelist()
-def generate_report_pdf(html,filters):
-    filters = json.loads(filters)
-    filecontent = get_pdf(html,{"orientation":"Portrait"})
-    pdf_hash = frappe.utils.generate_hash(length=10)
-    try:
-        primary_customer = filters['primary_customer']
-    except:
-        primary_customer = None
-    if not primary_customer:
-        file_name = "party_ledger_ceramic" + pdf_hash + ".pdf"
-    else:
-        file_name = primary_customer + pdf_hash + ".pdf"
-    file_data = save_file(file_name, filecontent, "Report","Party Ledger Ceramic",is_private=1)
-    return {"file_name":file_name,"file_url":file_data.file_url,'filters':filters}
-
-@frappe.whitelist()
-def whatsapp_login_check():
-    user = frappe.db.get_value("User",{'default_user':1},'name')
-
-    profiledir = os.path.join("./profiles/", "{}".format(user))
-    if not os.path.exists(profiledir):
-        os.makedirs(profiledir)
-
-    options = webdriver.ChromeOptions()
-    options.add_argument("--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/66.0.3359.139 Safari/537.36")
-    options.add_argument("--headless=new")
-    options.add_argument("user-data-dir={}".format(os.path.join("./profiles/", "{}".format(frappe.session.user))))
-    options.add_argument("--disable-infobars")
-    options.add_argument("--disable-extensions")
-    options.add_argument("--disable-crash-reporter")
-    options.add_argument('--no-sandbox')
-    options.add_argument('--disable-gpu')
-    options.add_argument("--disable-dev-shm-usage")
-    options.add_argument("--no-default-browser-check")
-    options.add_argument("--remote-debugging-port=9222")
-    options.add_argument("--user-data-dir=/tmp/chrome-profile")
-    options.binary_location = "/snap/bin/chromium"
-    # options.binary_location = "/snap/bin/chromium"   # 👈 ensure this path is correct    
-    service = Service(ChromeDriverManager().install())
-
-    # Create driver instance
-    driver = webdriver.Chrome(service=service, options=options)
-
-    driver.get("https://web.whatsapp.com/")
-    loggedin = False
-
-    try:
-        WebDriverWait(driver, 180).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two' + ',' + 'canvas')))
-    except:
-        ss_name_first =  'whatsapp error ' + frappe.session.user + 'first' +  frappe.generate_hash(length=5) +'.png'
-        f_first = save_file(ss_name_first, '', '','')
-        driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ f_first.file_name)
-        error_log_first = frappe.log_error(frappe.get_traceback(),"Unable to connect your whatsapp")
-        f_first.db_set('attached_to_doctype','Error Log')
-        f_first.db_set('attached_to_name',error_log_first.name)
-        frappe.db.commit()
-        driver.quit()
-        return False
-
-    try:
-        driver.find_element_by_css_selector('.two')
-        loggedin = True
-    except NoSuchElementException:
-        element = driver.find_element_by_css_selector('canvas')
-    except:
-        ss_name_second =  'whatsapp error ' + frappe.session.user + 'second' + frappe.generate_hash(length=5) + '.png'
-        f_second = save_file(ss_name_second, '', '','')
-        driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ f_second.file_name)
-        error_log_second = frappe.log_error(frappe.get_traceback(),"Unable to connect your whatsapp")
-        f_second.db_set('attached_to_doctype','Error Log')
-        f_second.db_set('attached_to_name',error_log_second.name)
-        frappe.db.commit()
-        driver.quit()
-        return False
-
-    if not loggedin:
-        qr_hash = frappe.generate_hash(length = 15)
-        path_private_files = frappe.get_site_path('public','files') + '/{}.png'.format(user + qr_hash)
-        try:
-            driver.find_element_by_css_selector('._1a-np')
-            driver.find_element_by_name('rememberMe').click()
-        except:
-            pass
-        try:
-            WebDriverWait(driver, 15).until(EC.visibility_of_element_located((By.CSS_SELECTOR, 'canvas')))
-        except:
-            ss_name_third =  'whatsapp error ' + frappe.session.user + 'third' + frappe.generate_hash(length=5) +'.png'
-            f_third = save_file(ss_name_third, '', '','')
-            driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ f_third.file_name)
-            error_log_third = frappe.log_error(frappe.get_traceback(),"Unable to generate QRCode")
-            f_third.db_set('attached_to_doctype','Error Log')
-            f_third.db_set('attached_to_name',error_log_third.name)
-            frappe.db.commit()
-            driver.quit()
-            return False
-
-        try:
-            driver.find_element_by_css_selector("div[data-ref] > span > div").click()
-        except:
-            pass
-
-        element = driver.find_element_by_css_selector('canvas')
-        png = driver.get_screenshot_as_png()
-        qr = Image.open(BytesIO(png))
-        qr = qr.crop((element.location['x'], element.location['y'], element.location['x'] + element.size['width'], element.location['y'] + element.size['height']))
-        qr.save(path_private_files)
-        msg = "<img src='/files/{}.png' alt='No Image' data-pagespeed-no-transform>".format(user + qr_hash)
-        event = str('Party Ledger Ceramic' + frappe.session.user)
-        frappe.publish_realtime(event=event, message=msg,user=frappe.session.user)
-
-
-        try:
-            WebDriverWait(driver, 180).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two')))
-            driver.quit()
-            remove_qr_code(user,qr_hash)
-            frappe.db.set_value("System Settings","System Settings","default_login",1)
-            # return [driver,user,qr_hash]
-        except:
-            ss_name_fourth =  'whatsapp error ' + frappe.session.user + 'fourth' + frappe.generate_hash(length=5) + '.png'
-            f_fourth = save_file(ss_name_fourth, '', '','')
-            driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ f_fourth.file_name)
-            error_log_fourth = frappe.log_error(frappe.get_traceback(),"Unable to Save Profile.")
-            f_fourth.db_set('attached_to_doctype','Error Log')
-            f_fourth.db_set('attached_to_name',error_log_fourth.name)
-            frappe.db.commit()
-            driver.quit()
-            remove_qr_code(user,qr_hash)
-            return False
-    else:
-        # return [driver,user]
-        driver.quit()
-        frappe.db.set_value("System Settings","System Settings","default_login",1)
-
-
-@frappe.whitelist()
-def get_report_pdf_whatsapp(mobile_number,content,file_url,file_name,filters):
-    if mobile_number.find(" ") != -1:
-        mobile_number = mobile_number.replace(" ","")
-    if mobile_number.find("+") != -1:
-        mobile_number = mobile_number.replace("+","")
-    if mobile_number[0] == '9' and mobile_number[1] == '1':
-        mobile_number = mobile_number[2:]
-    if len(mobile_number) != 10:
-        frappe.throw("Please Enter Only 10 Digit Contact Number.")
-
-    # if frappe.db.get_value("System Settings","System Settings","default_login") == '0':
-        # whatsapp_login_check()
-    # send_msg_background(mobile_number, content, file_url,file_name,filters)
-    frappe.enqueue(send_whatsapp_report,queue= "short",mobile_number = mobile_number, content = content, file_url = file_url, file_name = file_name, filters = filters)
-
-def send_whatsapp_report(mobile_number, content, file_url,file_name,filters):
-    try:
-        filters = json.loads(filters)
-        path = frappe.get_site_path('private','files') + "/" + file_name
-        path_url = frappe.utils.get_bench_path() + "/sites" + path[1:]
-
-        send_msg = send_media_whatsapp(mobile_number, content, path_url, filters)
-
-        if send_msg == True:
-            comment_whatsapp = frappe.new_doc("Comment")
-            comment_whatsapp.comment_type = "Info"
-            comment_whatsapp.subject = "Whatsapp"
-            comment_whatsapp.mobile_no = mobile_number
-            comment_whatsapp.comment_email = frappe.session.user
-            comment_whatsapp.reference_doctype = "Customer"
-            comment_whatsapp.reference_name = filters.get('primary_customer')
-
-            comment_whatsapp.content = "You Have Sent the Whatsapp Message To: " + str(mobile_number) + " At: " + now()
-
-            comment_whatsapp.save(ignore_permissions=True)
-
-            doc = frappe.new_doc("Whatsapp Details")
-            message_info = "You Have Sent the Whatsapp Message To: " + str(mobile_number) + " At: " + now()
-            doc.primary_customer = filters.get('primary_customer')
-            doc.company = filters.get('company')
-            doc.status = "Success"
-            doc.mobile_no = mobile_number
-            doc.from_date = filters.get('from_date')
-            doc.to_date = filters.get('to_date')
-            doc.message_info = message_info
-            doc.message = str(content)
-            
-            doc.save(ignore_permissions=True)
-
-        
-        if not send_msg == True and send_msg:
-
-            doc = frappe.new_doc("Whatsapp Details")
-            doc.primary_customer = filters.get('primary_customer')
-            doc.company = filters.get('company')
-            doc.status = "Fail"
-            doc.mobile_no = mobile_number
-            doc.from_date = filters.get('from_date')
-            doc.to_date = filters.get('to_date')
-            doc.message_info = "Failed to Send Message, Please Check Error Log For More Info"
-            doc.error_log = send_msg[0]
-            doc.message = str(content)
-
-            doc.save(ignore_permissions=True)
-            if send_msg[1]:
-                error_file = frappe.new_doc("File")
-                error_file.file_url = send_msg[1]
-                error_file.attached_to_doctype = 'Whatsapp Details'
-                error_file.attached_to_name = doc.name
-                error_file.flags.ignore_permissions = True
-                error_file.insert()
-
-        remove_file_from_os(path)
-
-        frappe.db.sql("delete from `tabFile` where file_name='{}'".format(file_name))
-        frappe.db.sql("delete from `tabComment` where reference_doctype='{}' and reference_name='{}' and comment_type='Attachment' and content LIKE '%{}%'"
-            .format('Report','Party Ledger Ceramic',file_name))
-
-        frappe.db.commit()
-    except Exception as e:
-        frappe.log_error(frappe.get_traceback(),"Error in Sending Whatsapp")
-        return str(e)
-    # if not send_msg == True and send_msg:
-    # 	return str(get_url_to_form("Error Log", str(send_msg)))
-
-
-def send_media_whatsapp(mobile_number, content, path_url, filters):
-    # user = frappe.db.get_value("User",{'default_user':1},'name')
-    user = frappe.db.get_value("Company",filters.get("company"),"abbr")
-    if len(mobile_number) == 10:
-        mobile_number = "91" + mobile_number
-
-    profiledir = os.path.join("./profiles/", "{}".format(user))
-    if not os.path.exists(profiledir):
-        os.makedirs(profiledir)
-
-    options = webdriver.ChromeOptions()
-    options.add_argument("--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/66.0.3359.139 Safari/537.36")
-    options.add_argument("--headless")
-    options.add_argument("user-data-dir={}".format(os.path.join("./profiles/", "{}".format(user))))
-    options.add_argument("--disable-infobars")
-    options.add_argument("--disable-extensions")
-    options.add_argument("--disable-crash-reporter")
-    options.add_argument('--no-sandbox')
-    options.add_argument('--disable-gpu')
-    options.add_argument("--disable-dev-shm-usage")
-    options.add_argument("--no-default-browser-check")
-    options.binary_location = "/usr/bin/chromium-browser"
-    # ✅ Use Service for Selenium 4+
-    service = Service("/usr/bin/chromedriver")
-
-    driver = webdriver.Chrome(service=service, options=options)
-    driver.get('https://web.whatsapp.com/')
-    time.sleep(5)
-    try:
-        loading = wait.until(
-            EC.presence_of_element_located((By.XPATH, "//*[contains(text(),'Loading your chats')]"))
-        )
-        frappe.publish_realtime(
-            event='whatsapp_alert',
-            message={'message': 'Loading chats', 'indicator': 'green'},
-            user=frappe.session.user
-        )
-    except:
-        frappe.publish_realtime(
-            event='whatsapp_alert',
-            message={'message': 'Your chats might be already loaded.', 'indicator': 'green'},
-            user=frappe.session.user
-        )
-    loggedin = False
-
-    try:
-        WebDriverWait(driver, 180).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two' + ',' + 'canvas')))
-    except:
-        ss_name_first =  'whatsapp error ' + frappe.session.user + 'first' +  frappe.generate_hash(length=5) +'.png'
-        # f_first = save_file(ss_name_first, '', '','')
-        driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_first)
-        error_log_first = frappe.log_error(frappe.get_traceback(),"Unable to connect your whatsapp")
-        f_first = frappe.new_doc("File")
-        f_first.file_url = "/files/"+ss_name_first
-        f_first.attached_to_doctype = 'Error Log'
-        f_first.attached_to_name = error_log_first.name
-        f_first.flags.ignore_permissions = True
-        f_first.insert()
-        frappe.db.set_value("System Settings","System Settings","default_login",0)
-        frappe.db.commit()
-        driver.quit()
-        return [error_log_first.name, f_first.file_url]
-
-    try:
-        driver.find_element(By.CSS_SELECTOR, '.two')
-        loggedin = True
-    except NoSuchElementException:
-        element = driver.find_element(By.CSS_SELECTOR, 'canvas')
-    except:
-        ss_name_second =  'whatsapp error ' + frappe.session.user + 'second' + frappe.generate_hash(length=5) + '.png'
-        # f_second = save_file(ss_name_second, '', '','')
-        driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_second)
-        error_log_second = frappe.log_error(frappe.get_traceback(),"Unable to connect your whatsapp")
-        f_first = frappe.new_doc("File")
-        f_first.file_url = "/files/"+ss_name_second
-        f_first.attached_to_doctype = 'Error Log'
-        f_first.attached_to_name = error_log_second.name
-        f_first.flags.ignore_permissions = True
-        f_first.insert()
-        frappe.db.set_value("System Settings","System Settings","default_login",0)
-        frappe.db.commit()
-        driver.quit()
-        return [error_log_second.name, f_first.file_url]
-    
-    if not loggedin:
-        frappe.publish_realtime(
-            event='whatsapp_error',
-            message={'message': 'No Login Found', 'indicator': 'red'},
-            user=frappe.session.user
-        )
-        frappe.publish_realtime(
-            event='whatsapp_alert',
-            message={'message': 'Generating QR for Login', 'indicator': 'green'},
-            user=frappe.session.user
-        )
-        qr_hash = frappe.generate_hash(length = 15)
-        path_private_files = frappe.get_site_path('public','files') + '/{}.png'.format(user + qr_hash)
-        try:
-            driver.find_element_by_css_selector('._1a-np')
-            driver.find_element_by_name('rememberMe').click()
-        except:
-            pass
-        try:
-            WebDriverWait(driver, 15).until(EC.visibility_of_element_located((By.CSS_SELECTOR, 'canvas')))
-        except:
-            ss_name_third =  'whatsapp error ' + frappe.session.user + 'third' + frappe.generate_hash(length=5) +'.png'
-            # f_third = save_file(ss_name_third, '', '','')
-            driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_third)
-            error_log_third = frappe.log_error(frappe.get_traceback(),"Unable to generate QRCode in whatsapp.")
-            f_first = frappe.new_doc("File")
-            f_first.file_url = "/files/"+ss_name_third
-            f_first.attached_to_doctype = 'Error Log'
-            f_first.attached_to_name = error_log_third.name
-            f_first.flags.ignore_permissions = True
-            f_first.insert()
-            frappe.db.commit()
-            driver.quit()
-            frappe.publish_realtime(
-                event='whatsapp_error',
-                message={'message': 'Failed to Create Login QR', 'indicator': 'red'},
-                user=frappe.session.user
-            )
-            return [error_log_third.name, f_first.file_url]
-
-        try:
-            driver.find_element_by_css_selector("div[data-ref] > span > div").click()
-        except:
-            pass
-        
-        # try:
-        # 	WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.XPATH, '//canvas[@aria-label="Scan me!"]')))
-        # except:
-        # 	frappe.log_error("Error in whatsapp")
-
-        png = driver.get_screenshot_as_png()
-        page_for_login = Image.open(BytesIO(png))
-
-        # Create consistent paths
-        filename = user + qr_hash + "whatsapp.png"
-        qr_filename = user + qr_hash + ".png"  # For cropped QR
-
-        frappe.publish_realtime(
-            event='whatsapp_alert',
-            message={'message': 'Saving QR Image', 'indicator': 'red'},
-            user=frappe.session.user
-        )
-        # Use Frappe's public files directory
-        public_files_path = frappe.get_site_path("public", "files")
-        if not os.path.exists(public_files_path):
-            os.makedirs(public_files_path)
-
-        # Full paths
-        full_page_path = os.path.join(public_files_path, filename)
-        qr_crop_path = os.path.join(public_files_path, qr_filename)
-
-        # Save full page screenshot
-        page_for_login.save(full_page_path)
-
-        # Create and save cropped QR
-        qr = Image.open(BytesIO(png))
-        qr = qr.crop((element.location['x'], element.location['y'], 
-                    element.location['x'] + element.size['width'], 
-                    element.location['y'] + element.size['height']))
-        qr.save(qr_crop_path)  # Use consistent path
-        frappe.publish_realtime(
-            event='whatsapp_alert',
-            message={'message': 'QR Image Saved', 'indicator': 'red'},
-            user=frappe.session.user
-        )
-
-        msg = f"<img src='/files/{qr_filename}' alt='No Image' data-pagespeed-no-transform>"
-        error_log_test = frappe.log_error(title="QR Image For WhatsApp", 
-                                        message=f"Publish realtime qr code whatsapp {qr_crop_path}")
-
-        f_first = frappe.new_doc("File")
-        f_first.file_url = f"/files/{filename}"
-        f_first.attached_to_doctype = 'Error Log'
-        f_first.attached_to_name = error_log_test.name
-        f_first.flags.ignore_permissions = True
-        f_first.insert()
-        frappe.db.commit()
-
-        event = str('Party Ledger Ceramic' + frappe.session.user)
-        frappe.publish_realtime(event=event, message=msg, user=frappe.session.user)
-        # frappe.log_error(f"publish_realtime {msg}")
-
-
-        try:
-            try:
-                WebDriverWait(driver, 120).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '.two')))
-            except:
-                WebDriverWait(driver, 20).until(EC.visibility_of_element_located((By.XPATH, '//canvas[@aria-label="Scan me!"]')))
-            login = frappe.db.set_value("System Settings","System Settings","default_login",1)
-        except:
-            ss_name_fourth =  'whatsapp error ' + frappe.session.user + 'fourth' + frappe.generate_hash(length=5) + '.png'
-            # f_fourth = save_file(ss_name_fourth, '', '','')
-            driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_fourth)
-            error_log_fourth = frappe.log_error(frappe.get_traceback(),"Unable to Save Profile in whatsapp.")
-            f_first = frappe.new_doc("File")
-            f_first.file_url = "/files/"+ss_name_fourth
-            f_first.attached_to_doctype = 'Error Log'
-            f_first.attached_to_name = error_log_fourth.name
-            f_first.flags.ignore_permissions = True
-            f_first.insert()
-            frappe.db.commit()
-            driver.quit()
-            remove_qr_code(user,qr_hash)
-            frappe.publish_realtime(
-                event='whatsapp_error',
-                message={'message': 'Error while Opening Whatsapp', 'indicator': 'green'},
-                user=frappe.session.user
-            )
-            return [error_log_fourth.name, f_first.file_url]
-
-    frappe.publish_realtime(
-        event='whatsapp_alert',
-        message={'message': 'Authenticated Successfully', 'indicator': 'green'},
-        user=frappe.session.user
-    )
-
-
-    link = "https://web.whatsapp.com/send?phone='{}'&text&source&data&app_absent".format(mobile_number)
-    driver.get(link)
-    try:
-        loading = wait.until(
-            EC.presence_of_element_located((By.XPATH, "//*[contains(text(),'Loading your chats')]"))
-        )
-        frappe.publish_realtime(
-            event='whatsapp_alert',
-            message={'message': 'Loading chats', 'indicator': 'green'},
-            user=frappe.session.user
-        )
-    except:
-        frappe.publish_realtime(
-            event='whatsapp_alert',
-            message={'message': 'Your chats might be already loaded.', 'indicator': 'green'},
-            user=frappe.session.user
-        )
-    attach_list = []
-
-    frappe.publish_realtime(
-        event='whatsapp_alert',
-        message={'message': 'Opening Whatsapp', 'indicator': 'green'},
-        user=frappe.session.user
-    )
-    
-    try:
-        disappearing_msg = driver.find_element_by_css_selector('._2Zdgs')
-        disappearing_msg.click()
-    except:
-        pass
-
-    if content:
-        try:
-            WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.XPATH, '//div[@role="textbox" and @contenteditable="true"]')))	
-        except:
-            ss_name_sixth_1 = 'whatsapp error ' + frappe.session.user + 'sixth 1' + frappe.generate_hash(length=5) +  '.png'
-            # f_sixth_1 = save_file(ss_name_sixth_1, '', '','')
-            driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_sixth_1)
-            error_log_sixth_1 = frappe.log_error(frappe.get_traceback(),"Unable to send the whatsapp message")
-            f_first = frappe.new_doc("File")
-            f_first.file_url = "/files/"+ss_name_sixth_1
-            f_first.attached_to_doctype = 'Error Log'
-            f_first.attached_to_name = error_log_sixth_1.name
-            f_first.flags.ignore_permissions = True
-            f_first.insert()
-            frappe.db.commit()
-            frappe.publish_realtime(
-                event='whatsapp_error',
-                message={'message': 'Error While Opening chat', 'indicator': 'green'},
-                user=frappe.session.user
-            )
-        try:
-            driver.find_element(By.XPATH, '//div[@role="textbox" and @contenteditable="true"]')
-        except:
-            ss_name_sixth_1 = 'whatsapp error ' + frappe.session.user + 'sixth 1' + frappe.generate_hash(length=5) +  '.png'
-            # f_sixth_1 = save_file(ss_name_sixth_1, '', '','')
-            driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_sixth_1)
-            error_log_sixth_1 = frappe.log_error(frappe.get_traceback(),"Unable to send the whatsapp message")
-            f_first = frappe.new_doc("File")
-            f_first.file_url = "/files/"+ss_name_sixth_1
-            f_first.attached_to_doctype = 'Error Log'
-            f_first.attached_to_name = error_log_sixth_1.name
-            f_first.flags.ignore_permissions = True
-            f_first.insert()
-            frappe.db.commit()
-            driver.refresh()
-            driver.quit()
-            frappe.publish_realtime(
-                event='whatsapp_error',
-                message={'message': 'Error While Opening chat', 'indicator': 'green'},
-                user=frappe.session.user
-            )
-            return [error_log_sixth_1.name, f_first.file_url]
-
-        try:
-            disappearing_msg = driver.find_element_by_css_selector('._2Zdgs')
-            disappearing_msg.click()
-        except:
-            pass
-
-        frappe.publish_realtime(
-            event='whatsapp_alert',
-            message={'message': 'Sending Text Message', 'indicator': 'green'},
-            user=frappe.session.user
-        )
-        
-        try:
-            # input_box = driver.find_element_by_css_selector('.fd365im1')
-            #find text box for message conent by title = "Type a message" and role = "role" and contenteditable = "true"
-            # input_box = driver.find_element_by_css_selector('.fd365im1')
-            input_box = driver.find_element(By.XPATH, '//div[@role="textbox" and @contenteditable="true"]')
-            input_box.send_keys(content)
-        except:
-            ss_name_sixth =  'whatsapp error ' + frappe.session.user + 'sixth' + frappe.generate_hash(length=5) +  '.png'
-            # f_sixth = save_file(ss_name_sixth, '', '','')
-            driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_sixth)
-            error_log_sixth = frappe.log_error(frappe.get_traceback(),"Error while trying to send the media file in whatsapp.")
-            f_first = frappe.new_doc("File")
-            f_first.file_url = "/files/"+ss_name_sixth
-            f_first.attached_to_doctype = 'Error Log'
-            f_first.attached_to_name = error_log_sixth.name
-            f_first.flags.ignore_permissions = True
-            f_first.insert()
-            frappe.db.commit()
-            driver.quit()
-            frappe.publish_realtime(
-                event='whatsapp_error',
-                message={'message': 'Error While Typing Message', 'indicator': 'green'},
-                user=frappe.session.user
-            )
-            return [error_log_sixth.name, f_first.file_url]
-
-        try:
-            disappearing_msg = driver.find_element_by_css_selector('._2Zdgs')
-            disappearing_msg.click()
-        except:
-            pass
-
-        try:
-            WebDriverWait(driver, 60).until(
-                EC.presence_of_all_elements_located((By.XPATH, '//div[@contenteditable="true" and @data-tab]'))
-            )
-
-            # Get all matching elements
-            input_boxes = driver.find_elements(By.XPATH, '//div[@contenteditable="true" and @data-tab]')
-
-            # Select the second one (index 1)
-            input_box = input_boxes[1]
-
-            # 2. Send message text
-            input_box.send_keys(content)
-
-            # 3. Press ENTER to send
-            input_box.send_keys(Keys.ENTER)
-            
-        except:
-            ss_name_sixth_1 =  'whatsapp error ' + frappe.session.user + 'sixth_1' + frappe.generate_hash(length=5) +  '.png'
-            # f_sixth = save_file(ss_name_sixth_1, '', '','')
-            driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_sixth_1)
-            error_log_sixth_1 = frappe.log_error(frappe.get_traceback(),"Error while trying to send the media file in whatsapp")
-            f_sixth_1 = frappe.new_doc("File")
-            f_sixth_1.file_url = "/files/"+ss_name_sixth_1
-            f_sixth_1.attached_to_doctype = 'Error Log'
-            f_sixth_1.attached_to_name = error_log_sixth_1.name
-            f_sixth_1.flags.ignore_permissions = True
-            f_sixth_1.insert()
-            frappe.db.commit()
-            driver.quit()
-            frappe.publish_realtime(
-                event='whatsapp_error',
-                message={'message': 'Error While Sending Message', 'indicator': 'green'},
-                user=frappe.session.user
-            )
-            return [error_log_sixth_1.name, f_sixth_1.file_url]
-
-    try:
-        disappearing_msg = driver.find_element_by_css_selector('._2Zdgs')
-        disappearing_msg.click()
-    except:
-        pass
-
-    frappe.publish_realtime(
-        event='whatsapp_alert',
-        message={'message': 'Attaching Report PDF', 'indicator': 'green'},
-        user=frappe.session.user
-    )
-    try:
-        input_box = WebDriverWait(driver, 30).until(
-            EC.presence_of_element_located((By.XPATH, '//div[@contenteditable="true" and @data-tab]'))
-        )
-
-        # Locate and click the attachment button (paperclip icon)
-        attach_button = WebDriverWait(driver, 20).until(
-            EC.element_to_be_clickable((By.CSS_SELECTOR, 'span[data-icon="plus-rounded"]'))
-        )
-        driver.execute_script("arguments[0].click();", attach_button)
-
-        # Wait for the file input to appear
-        file_input = WebDriverWait(driver, 20).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, 'input[type="file"]'))
-        )
-
-        # Upload the file
-        frappe.log_error(path_url, "Path Url")
-        file_input.send_keys(path_url)
-        time.sleep(2) 
-        send_button = WebDriverWait(driver, 20).until(
-            EC.element_to_be_clickable((By.XPATH, '//div[@role="button" and @aria-label="Send" and @aria-disabled="false"]'))
-        )
-
-        # Click it safely
-        driver.execute_script("arguments[0].click();", send_button)
-
-    except:
-        ss_name_eight =  'whatsapp error ' + frappe.session.user + 'eight' + frappe.generate_hash(length=5) +  '.png'
-        # f_eight = save_file(ss_name_eight, '', '','')
-        driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_eight)
-        error_log_eight = frappe.log_error(frappe.get_traceback(),"Error while trying to send the whatsapp message.")
-        f_first = frappe.new_doc("File")
-        f_first.file_url = "/files/"+ss_name_eight
-        f_first.attached_to_doctype = 'Error Log'
-        f_first.attached_to_name = error_log_eight.name
-        f_first.flags.ignore_permissions = True
-        f_first.insert()
-        frappe.db.commit()
-        driver.quit()
-        frappe.publish_realtime(
-            event='whatsapp_error',
-            message={'message': 'Error While Sending PDF', 'indicator': 'green'},
-            user=frappe.session.user
-        )
-        return [error_log_eight.name, f_first.file_url]
-
-    try:
-        disappearing_msg = driver.find_element_by_css_selector('._2Zdgs')
-        disappearing_msg.click()
-    except:
-        pass
-
-    # try:
-    #     WebDriverWait(driver, 60).until(EC.visibility_of_element_located((By.CSS_SELECTOR, '._33pCO')))
-    #     driver.find_element_by_css_selector('._33pCO').click()
-
-    # except:
-    #     ss_name_nine =  'whatsapp error ' + frappe.session.user + 'nine' + frappe.generate_hash(length=5) +  '.png'
-    #     # f_eight = save_file(ss_name_nine, '', '','')
-    #     driver.save_screenshot(frappe.get_site_path('public','files') + '/'+ ss_name_nine)
-    #     error_log_nine = frappe.log_error(frappe.get_traceback(),"Error while trying to send the whatsapp message.")
-    #     f_first = frappe.new_doc("File")
-    #     f_first.file_url = "/files/"+ss_name_nine
-    #     f_first.attached_to_doctype = 'Error Log'
-    #     f_first.attached_to_name = error_log_nine.name
-    #     f_first.flags.ignore_permissions = True
-    #     f_first.insert()
-    #     frappe.db.commit()
-    #     driver.quit()
-    #     return [error_log_nine.name, f_first.file_url]
-
-    frappe.publish_realtime(
-        event='whatsapp_alert',
-        message={'message': 'Message Sent Successfully 👍', 'indicator': 'green'},
-        user=frappe.session.user
-    )
-    time.sleep(30)
-    driver.quit()
-    return True
-
-
-def remove_file_from_os(path):
-    if os.path.exists(path):
-        os.remove(path)
-
-def remove_qr_code(user,qr_hash):
-    qr_path = frappe.get_site_path('public','files') + "/{}.png".format(user + qr_hash)
-    remove_file_from_os(qr_path)
-
-# Whatsapp Manager End
 
 @frappe.whitelist()
 def create_account_reco_entry(posting_date,company,alternate_company,alternate_account,account,reconciled_amount,alternate_reconciled_amount,party_type,party):

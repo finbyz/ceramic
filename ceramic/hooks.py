@@ -225,7 +225,8 @@ scheduler_events = {
 }
 
 override_doctype_class = {
-	"Stock Entry": "ceramic.override_default_class_method.CustomStockEntry"
+	"Stock Entry": "ceramic.override_default_class_method.CustomStockEntry",
+	# "DFP External Storage" : "ceramic.ceramic.override.dfp_external_storage.CustomDFPExternalStorageFile"
 }
 
 # Testing
