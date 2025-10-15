@@ -43,6 +43,7 @@ def execute(filters=None):
 
 def expand_party_list(selected_parties):
     """Expands the selected parties by including all customers related to the primary customer."""
+    
     expanded_parties = set(selected_parties)
 
     for party in selected_parties:
@@ -50,7 +51,7 @@ def expand_party_list(selected_parties):
         
         if primary_customer:
             related_customers = frappe.get_all(
-                "Customer", filters={"primary_customer": primary_customer}, pluck="name"
+                "Customer", filters={"primary_customer": primary_customer}, pluck="customer_name"
             )
             expanded_parties.update(related_customers)
 
@@ -511,7 +512,13 @@ def get_result(filters, account_details):
     
     data = frappe.db.sql(f"""
         SELECT 
-            gle.name, gle.posting_date, gle.account, gle.party_type, gle.party, sum(gle.debit) as debit, sum(gle.credit) as credit,
+            gle.name, gle.posting_date, gle.account, gle.party_type, gle.party, 
+            CASE 
+                WHEN gle.party_type = 'Customer' THEN cust.customer_name
+                WHEN gle.party_type = 'Supplier' THEN supp.supplier_name
+                ELSE gle.party
+            END as party_name,
+            sum(gle.debit) as debit, sum(gle.credit) as credit,
             gle.voucher_type, gle.voucher_no, SUM(gle.debit - gle.credit) AS balance, gle.cost_center, gle.company,
             IFNULL(IF(jv.primary_customer = '', null, jv.primary_customer), IFNULL(IF(si.primary_customer = '', null, si.primary_customer), IFNULL(IF(pe.primary_customer = '', null, pe.primary_customer), gle.party))) as primary_customer,
             IFNULL(pi.total_qty, IFNULL(si.total_qty, 0)) as qty,
@@ -526,6 +533,8 @@ def get_result(filters, account_details):
             LEFT JOIN `tabSales Invoice` as si on si.name = gle.voucher_no
             LEFT JOIN `tabPurchase Invoice` as pi on pi.name = gle.voucher_no
             LEFT JOIN `tabPayment Entry` as pe on pe.name = gle.voucher_no
+            LEFT JOIN `tabCustomer` as cust on cust.name = gle.party AND gle.party_type = 'Customer'
+            LEFT JOIN `tabSupplier` as supp on supp.name = gle.party AND gle.party_type = 'Supplier'
         WHERE
             gle.is_cancelled = 0 and (gle.transaction_status = 'New' or gle.transaction_status IS NULL)
             {conditions}
@@ -572,16 +581,28 @@ def get_result(filters, account_details):
         data = sorted(new_data, key=lambda i: (i['posting_date'], i.get('creation', '')))
     
     if filters.get('print_with_item'):
-        sales_invoice_map, total_taxes_and_charges, additional_details = get_sales_invoice_data(filters)
-        for d in data:
-            try:
-                d.si_details = html_sales_invoice_data(
-                    {d.name: sales_invoice_map.get(d.name, [])},
-                    {d.name: total_taxes_and_charges.get(d.name, 0)},
-                    {d.name: additional_details.get(d.name, {})}
-                )
-            except KeyError:
-                d.si_details = ''
+        if filters.get('party_type') != "Supplier":
+            sales_invoice_map, total_taxes_and_charges, additional_details = get_sales_invoice_data(filters)
+            for d in data:
+                try:
+                    d.si_details = html_sales_invoice_data(
+                        {d.name: sales_invoice_map.get(d.name, [])},
+                        {d.name: total_taxes_and_charges.get(d.name, 0)},
+                        {d.name: additional_details.get(d.name, {})}
+                    )
+                except KeyError:
+                    d.si_details = ''
+        if filters.get('party_type') == "Supplier":
+            purchase_invoice_map, purchase_total_taxes_and_charges, purchase_additional_details = get_purchase_invoice_data(filters)
+            for d in data:
+                try:
+                    d.pi_details = html_purchase_invoice_data(
+                        {d.name: purchase_invoice_map.get(d.name, [])},
+                        {d.name: purchase_total_taxes_and_charges.get(d.name, 0)},
+                        {d.name: purchase_additional_details.get(d.name, {})}
+                    )
+                except KeyError:
+                    d.si_details = ''
 
     for i in data:
         i['currency'] = company_currency
@@ -792,6 +813,8 @@ def html_sales_invoice_data(sales_invoice_map, total_taxes_and_charges, addition
 
 def get_purchase_invoice_data(filters):
     conditions = "gle.is_cancelled = 0"
+    values = {}
+    
     company_placeholder_list = []
     if filters.company:
         company_placeholder_list.append(filters.company)
@@ -801,11 +824,22 @@ def get_purchase_invoice_data(filters):
         company_placeholder = ', '.join(f"'{i}'" for i in company_placeholder_list)
         conditions += f" AND gle.company in ({company_placeholder})"
 
-    conditions += f" AND gle.`posting_date` >= '{filters.from_date}'"
-    conditions += f" AND gle.`posting_date` <= '{filters.to_date}'"
+    conditions += " AND gle.`posting_date` >= %(from_date)s"
+    conditions += " AND gle.`posting_date` <= %(to_date)s"
     conditions += " AND gle.voucher_type = 'Purchase Invoice'"
-    conditions += f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-    conditions += f" AND gle.`party` = '{filters.party}'" if filters.get('party') else ''
+    
+    values['from_date'] = filters.from_date
+    values['to_date'] = filters.to_date
+    
+    if filters.get('party_type'):
+        conditions += " AND gle.`party_type` = %(party_type)s"
+        values['party_type'] = filters.party_type
+    else:
+        conditions += " AND gle.`party_type` in ('Customer', 'Supplier')"
+    
+    if filters.get('party'):
+        conditions += " AND gle.`party` = %(party)s"
+        values['party'] = filters.party
 
     pi_data = frappe.db.sql(f"""
         SELECT 
@@ -848,9 +882,8 @@ def get_purchase_invoice_data(filters):
             ON pii.item_group = ig.name
         LEFT JOIN `tabItem` AS item 
             ON pii.item_code = item.item_code
-        WHERE {conditions};
-    """, as_dict=True)
-
+        WHERE {conditions}
+    """, values, as_dict=True)
     
     purchase_invoice_map = {}
     total_taxes_and_charges = {}
@@ -1144,6 +1177,38 @@ def save_report(filters, data):
 
     filters = frappe.parse_json(filters)
     data = frappe.parse_json(data)  # convert JSON string to Python list/dict
+    parties = []
+
+    def get_party_name(party_type, party):
+        """Return the readable name for the given party based on party_type."""
+        if not party_type or not party:
+            return ""
+        fieldname_map = {
+            "Customer": "customer_name",
+            "Supplier": "supplier_name"
+        }
+        fieldname = fieldname_map.get(party_type, "name")
+        return frappe.db.get_value(party_type, party, fieldname) or party
+
+    # 1️⃣ Add party from filters first
+    if filters.get("party_type") and filters.get("party"):
+        filter_party_name = get_party_name(filters.get("party_type").strip(), filters.get("party").strip())
+        if filter_party_name and filter_party_name.strip():
+            parties.append(filter_party_name.strip())
+
+    # 2️⃣ Add remaining unique parties from data
+    added = set(parties)
+    for row in data:
+        party_type = (row.get("party_type") or "").strip()
+        party = (row.get("party") or "").strip()
+        if party and party_type:
+            name = get_party_name(party_type, party)
+            if name and name.strip() and name.strip() not in added:
+                parties.append(name.strip())
+                added.add(name.strip())
+
+    # 3️⃣ Create final joined string (optional)
+    party_list = "<br>".join(parties)
 
     # Jinja template - CORRECTED SYNTAX
     template = """<style>
@@ -1208,8 +1273,8 @@ def save_report(filters, data):
 <h2 style="text-align: center;font-size: 25px;">{{ _("Statement of Account") }}</h2>
 
 <h4 class="text-align: center">
-	{% if filters.party %}
-		{{ filters.party }}
+	{% if party_list %}
+		{{ party_list }}
 	{% endif %}
 </h4>
 
@@ -1363,6 +1428,7 @@ def save_report(filters, data):
 			<td width="12%" valign="top">
 				{% if loop.index0 not in [0, (data|length - 2), (data|length - 1)] %}
 					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
+                    <p><strong>{{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
 						{% if entry.cash_credit %}
 							<p><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
 						{% endif %}

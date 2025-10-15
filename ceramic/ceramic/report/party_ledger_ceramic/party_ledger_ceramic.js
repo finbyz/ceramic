@@ -121,6 +121,54 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 		},	
 	],
 	onload: function(report){
+		report.page.add_inner_button(__("Save Report"), function () {
+      const report_data = report.data || []; // get the already loaded report data
+
+      frappe.call({
+        method:
+          "ceramic.ceramic.report.party_ledger_ceramic_with_primary_customer.party_ledger_ceramic_with_primary_customer.save_report",
+        args: {
+          filters: report.get_values(),
+          data: report_data, // pass rows to server
+        },
+        callback: function (r) {
+		console.log(r);
+		if (!r.exc && r.message && r.message.status === "success") {
+				const file_url = r.message.file_url;
+
+				const message_html = `
+					<div>
+						<p>${__("Report saved successfully!")}<br><br>
+						<a href="${file_url}" target="_blank">${file_url}</a></p>
+						<br>
+						<button class="btn btn-primary copy-url-btn">${__("Copy Link")}</button>
+					</div>
+				`;
+
+				const d = frappe.msgprint({
+					title: __("Success"),
+					indicator: "green",
+					message: message_html,
+				});
+
+				// Add event listener for the copy button after rendering
+				d.$wrapper.find(".copy-url-btn").on("click", async function () {
+					try {
+						await navigator.clipboard.writeText(file_url);
+						frappe.show_alert({ message: __("Link copied to clipboard!"), indicator: "green" });
+					} catch (err) {
+						console.error("Clipboard copy failed", err);
+						frappe.show_alert({ message: __("Failed to copy link"), indicator: "red" });
+					}
+				});
+			}
+
+		},
+      });
+    });
+
+
+
 		// var party_type = getUrlParameter("party_type");
 		// var primary_customer = getUrlParameter("primary_customer");
 		// console.log(party_type)

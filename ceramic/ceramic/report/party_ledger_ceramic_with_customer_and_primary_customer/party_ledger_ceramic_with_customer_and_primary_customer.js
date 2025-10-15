@@ -5,7 +5,26 @@
 frappe.query_reports["Party Ledger Ceramic with Customer and Primary Customer"] = {
 	onload: function (report) {
     report.page.add_inner_button(__("Save Report"), function () {
+      const button = report.page.inner_toolbar.find(`button:contains("${__("Save Report")}")`);
+      
+      // Disable the button immediately
+      button.prop('disabled', true);
+
+	  frappe.show_alert({ 
+          message: __("Saving Report..."), 
+          indicator: "green" 
+        });
+      
+      // Set a timeout to show alert after 5 seconds
+      const timeoutId = setTimeout(function() {
+        frappe.show_alert({ 
+          message: __("Working on report link..."), 
+          indicator: "green" 
+        });
+      }, 5000);
+      
       const report_data = report.data || []; // get the already loaded report data
+	  const filters = report.get_values(); 
 
       frappe.call({
         method:
@@ -15,14 +34,75 @@ frappe.query_reports["Party Ledger Ceramic with Customer and Primary Customer"] 
           data: report_data, // pass rows to server
         },
         callback: function (r) {
-		console.log(r);
-		if (!r.exc && r.message && r.message.status === "success") {
-			frappe.msgprint(
-			__("Report saved successfully!") + "<br><br>" +
-			`<a href="${r.message.file_url}" target="_blank">${r.message.file_url}</a>`
-			);
-		}
-		},
+
+			if (r.exc) {
+				frappe.msgprint(r.exc);
+			}
+          // Clear the timeout since we got a response
+          clearTimeout(timeoutId);
+
+		  frappe.show_alert({ 
+			message: __("Report Saved"), 
+			indicator: "green" 
+			});
+          
+          console.log(r);
+          if (!r.exc && r.message && r.message.status === "success") {
+            const file_url = r.message.file_url;
+
+            const party_display = filters.party 
+            ? filters.party 
+            : `All ${filters.party_type}`;
+
+          const expiry_raw = frappe.datetime.add_days(frappe.datetime.get_today(), 2);
+			const expiry_date = frappe.datetime.str_to_obj(expiry_raw);
+
+			// Format as DD-MM-YYYY
+			const formatted_expiry = `${String(expiry_date.getDate()).padStart(2, '0')}-${String(expiry_date.getMonth() + 1).padStart(2, '0')}-${expiry_date.getFullYear()}`;
+
+
+          const message_html = `
+            <div>
+              <p>${__("Report saved successfully!")}<br><br></p>
+              <p>Party: ${party_display}</p>
+              <p>Expiry: ${formatted_expiry}</p>
+              <p><a href="${file_url}" target="_blank">${file_url}</a></p>
+              <br>
+              <button class="btn btn-primary copy-url-btn">${__("Copy Details")}</button>
+            </div>
+          `;
+
+            const d = frappe.msgprint({
+              title: __("Success"),
+              indicator: "green",
+              message: message_html,
+            });
+
+            // Add event listener for the copy button after rendering
+            d.$wrapper.find(".copy-url-btn").on("click", async function () {
+            const copy_text = 
+			`Party: ${party_display}\nExpiry: ${formatted_expiry}\nLink: ${file_url}`;
+
+				try {
+				await navigator.clipboard.writeText(copy_text);
+				frappe.show_alert({ message: __("Details copied to clipboard!"), indicator: "green" });
+				} catch (err) {
+				console.error("Clipboard copy failed", err);
+				frappe.show_alert({ message: __("Failed to copy details"), indicator: "red" });
+				}
+			});
+          }
+          
+          // Re-enable the button after msgprint is shown
+          button.prop('disabled', false);
+        },
+        error: function() {
+          // Clear the timeout on error too
+          clearTimeout(timeoutId);
+          
+          // Re-enable button even if there's an error
+          button.prop('disabled', false);
+        }
       });
     });
   },
@@ -170,32 +250,8 @@ frappe.query_reports["Party Ledger Ceramic with Customer and Primary Customer"] 
 		{
 			fieldname: "party",
 			label: __("Party"),
-			fieldtype: "Link",
-			options: "Customer",
-			// on_change: function () {
-			// 	if (!frappe.query_report.get_filter_value("show_primary_customers")) {
-			// 		return;
-			// 	}
-			// 	let selected_party = frappe.query_report.get_filter_value("party");
-			// 	if (!selected_party) return;
-
-			// 	// Fetch the primary customer for the selected party
-			// 	frappe.db.get_value("Customer", selected_party, "primary_customer", function (r) {
-			// 		if (r && r.primary_customer) {
-			// 			// Fetch all customers linked to the primary customer
-			// 			frappe.db.get_list("Customer", {
-			// 				filters: { primary_customer: r.primary_customer },
-			// 				fields: ["name"],
-			// 			}).then((customers) => {
-			// 				let all_customers = customers.map((c) => c.name);
-			// 				// Replace current party filter value with expanded list
-			// 				frappe.query_report.set_filter_value("party", all_customers[0]); // just pick primary for Link field
-			// 			});
-			// 		}
-			// 	});
-
-			// 	frappe.query_report.refresh();
-			// },
+			fieldtype: "Dynamic Link",
+			options: "party_type",
 		},
 		// {
 		// 	"fieldname":"party_name",
@@ -206,7 +262,8 @@ frappe.query_reports["Party Ledger Ceramic with Customer and Primary Customer"] 
 		{
 			"fieldname": "show_primary_customers",
 			"label": __("Include Sub-Party"),
-			"fieldtype": "Check"
+			"fieldtype": "Check",
+			"default":1
 		},
 		{
 			"label": __("Print With Item"),

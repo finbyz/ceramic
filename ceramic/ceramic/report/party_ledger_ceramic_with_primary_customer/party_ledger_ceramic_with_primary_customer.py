@@ -1101,8 +1101,45 @@ def save_report(filters, data):
     filters = frappe.parse_json(filters)
     data = frappe.parse_json(data)  # convert JSON string to Python list/dict
 
+    parties = []
+
+    def get_party_name(party_type, party):
+        """Return the readable name for the given party based on party_type."""
+        if not party_type or not party:
+            return ""
+        fieldname_map = {
+            "Customer": "customer_name",
+            "Supplier": "supplier_name"
+        }
+        fieldname = fieldname_map.get(party_type, "name")
+        return frappe.db.get_value(party_type, party, fieldname) or party
+
+    # 1️⃣ Add party from filters first
+    if filters.get("party_type") and filters.get("party"):
+        filter_party_name = get_party_name(filters.get("party_type").strip(), filters.get("party").strip())
+        if filter_party_name and filter_party_name.strip():
+            parties.append(filter_party_name.strip())
+
+    # 2️⃣ Add remaining unique parties from data
+    added = set(parties)
+    for row in data:
+        party_type = (row.get("party_type") or "").strip()
+        party = (row.get("party") or "").strip()
+        if party and party_type:
+            name = get_party_name(party_type, party)
+            if name and name.strip() and name.strip() not in added:
+                parties.append(name.strip())
+                added.add(name.strip())
+
+    # 3️⃣ Create final joined string (optional)
+    party_list = "<br>".join(parties)
+
     # Jinja template - CORRECTED SYNTAX
-    template = """<style>
+    template = """
+    <head>
+    <meta charset="UTF-8">
+    </head>
+    <style>
 	@media print {
 		@page {
 			size: portrait;
@@ -1137,7 +1174,6 @@ def save_report(filters, data):
 	}
 
 	.tbspace > tbody > tr > td {
-		padding: 0 2px 0 2px !important;
 		margin: 0 !important;
 		border-spacing: 0 !important;
 	}
@@ -1147,9 +1183,18 @@ def save_report(filters, data):
 		background-color: rgb(247, 246, 248);
 	}
 
+    td,
+    th {
+    padding: 4px 8px;
+    }
+
 	.print-format {
 		padding: 5px !important;
 	}
+
+    p {
+        font-size: 12px;
+    }
 
 	span {
 		font-weight: bold;
@@ -1163,10 +1208,14 @@ def save_report(filters, data):
 
 <h2 style="text-align: center;font-size: 25px;">{{ _("Statement of Account") }}</h2>
 
-<h4 class="text-align: center">
-	{% if filters.party %}
-		{{ filters.party }}
-	{% endif %}
+<h4 style="text-align: center;">
+    {%- set seen = [] -%}
+    {%- for entry in data -%}
+        {%- if entry.party_name and entry.party_name not in seen -%}
+            <strong>{{ entry.party_name }}<strong><br>
+            {%- set _ = seen.append(entry.party_name) -%}
+        {%- endif -%}
+    {%- endfor -%}
 </h4>
 
 <h5 style="text-align: center;font-size: 15px;">
@@ -1179,7 +1228,7 @@ def save_report(filters, data):
 
 <table border="2px" cellspacing="0" cellpadding="0" width="100%">
 	<thead>
-		<tr>
+		<tr style="background-color: rgb(247, 246, 248);">
 			<th width="55%" colspan="2" valign="top"></th>
 			
 			{% if filters.party_type == "Customer" %}
@@ -1187,7 +1236,7 @@ def save_report(filters, data):
 			{% else %}
 				<th width="13%" valign="top">
 			{% endif %}
-				<p style="font-size: 16px;margin-top: 7px; margin-bottom: 7px;" align="center">
+				<p style="font-size: 14px;margin-top: 7px; margin-bottom: 7px;" align="center">
 					<b><strong>Debit ({{ data[0].currency }})</strong></b>
 				</p>
 			</th>
@@ -1197,26 +1246,26 @@ def save_report(filters, data):
 			{% else %}
 				<th width="13%" valign="top">
 			{% endif %}
-				<p style="font-size: 16px;margin-top: 7px; margin-bottom: 7px; " align="center">
+				<p style="font-size: 14px;margin-top: 7px; margin-bottom: 7px; " align="center">
 					<b><strong>Credit ({{ data[0].currency }})</strong></b>
 				</p>
 			</th>
 
 			<th width="15%" valign="top">
-				<p style="font-size: 16px; margin-top: 7px; margin-bottom: 7px;" align="center">
+				<p style="font-size: 14px; margin-top: 7px; margin-bottom: 7px;" align="center">
 					<strong>Balance ({{ data[0].currency }})</strong>
 				</p>
 			</th>
 		</tr>
 
-		<tr>
+		<tr style="background-color: rgb(247, 246, 248);">
 			<th valign="top">
-				<p style="font-size: 16px;font-weight:bold margin-top: 7px; margin-bottom: 7px;" align="center">
+				<p style="font-size: 14px;font-weight:bold margin-top: 7px; margin-bottom: 7px;" align="center">
 					<b><strong>Date</strong></b>
 				</p>
 			</th>
 			<th valign="top">
-				<p style="font-size: 16px;margin-top: 7px; margin-bottom: 7px;" align="center">
+				<p style="font-size: 14px;margin-top: 7px; margin-bottom: 7px;" align="center">
 					<b><strong>Voucher Type</strong></b>
 				</p>
 			</th>
@@ -1226,24 +1275,24 @@ def save_report(filters, data):
 		</tr>
 	</thead>
 
-	<tbody>
+	<tbody >
 		{% for entry in data %}
 		<tr>
 			{% if loop.index0 == 0 %}
 				<td width="16%" valign="top" colspan="2">
-					<p style="font-size: 14px;font-weight:bold" align="center">
+					<p style="font-weight:bold" align="center">
 						<strong>Opening Balance</strong>
 					</p>
 				</td>
 			{% elif loop.index0 == (data|length - 3) %}
 				<td width="16%" valign="top" colspan="2">
-					<p style="font-size: 14px;" align="center">
+					<p  align="center">
 						<b><strong>Total</strong></b>
 					</p>
 				</td>
 			{% elif loop.index0 == (data|length - 2) %}
 				<td width="16%" valign="top" colspan="2">
-					<p style="font-size: 14px;" align="center">
+					<p s align="center">
 						<b><strong>Closing Balance</strong></b>
 					</p>
 				</td>
@@ -1251,7 +1300,7 @@ def save_report(filters, data):
 				<td width="16%" valign="top" colspan="2"></td>
 			{% else %}
 				<td width="6%">
-					<p style="font-size: 16px;">
+					<p >
 						<strong>{{ frappe.utils.formatdate(entry.posting_date) }}</strong>
 					</p>
 				</td>
@@ -1271,13 +1320,13 @@ def save_report(filters, data):
 							{% endif %}
 
 							{% if entry.voucher_no == "Closing" %}
-								<strong>{{ entry.voucher_no }}</strong> <br>[{{ entry.party }}]
+								<strong>{{ entry.voucher_no }}</strong> <br>[{{ entry.party_name }}]
 							{% else %}
 								[{{ entry.voucher_no_trim }}]
 							{% endif %}
 
 							{% if (entry.billed_credit or entry.billed_debit) and entry.voucher_type in ["Payment Entry", "Journal Entry", "Primary Customer Payment", "Sales Invoice", "Purchase Invoice"] %}
-								<br>[{{ entry.party }}]
+								<br>[{{ entry.party_name }}]
 							{% endif %}
 
 							{% if entry.voucher_type == "Journal Entry" and entry.remark %}
@@ -1292,14 +1341,14 @@ def save_report(filters, data):
 				{% if loop.index0 not in [0, (data|length - 2), (data|length - 1)] %}
 					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
 						{% if entry.billed_debit %}
-							<p><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
 						{% endif %}
 						{% if entry.cash_debit %}
-							<p><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
 						{% endif %}
 					{% else %}
 						{% if entry.billed_debit or entry.cash_debit %}
-							<p><strong style="font-size:16px;">{{ frappe.utils.fmt_money(entry.total_debit) }}</strong></p>
+							<p align="right"><strong style="font-size:16px;">{{ frappe.utils.fmt_money(entry.total_debit) }}</strong></p>
 							{% if entry.qty and entry.qty != 0 and entry.voucher_type == "Sales Invoice" %}
 								<p><strong>Qty: {{ entry.qty }}</strong></p>
 								{% if filters.print_with_item == 1 %}
@@ -1307,10 +1356,10 @@ def save_report(filters, data):
 								{% endif %}
 							{% endif %}
 							{% if entry.voucher_no == "Total" %}
-								<p><strong>Qty: {{ entry.qty }}</strong></p>
+								<p ><strong>Qty: {{ entry.qty }}</strong></p>
 							{% endif %}
-							<p><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
-							<p><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
 						{% endif %}
 					{% endif %}
 				{% endif %}
@@ -1320,24 +1369,24 @@ def save_report(filters, data):
 				{% if loop.index0 not in [0, (data|length - 2), (data|length - 1)] %}
 					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
 						{% if entry.cash_credit %}
-							<p><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
 						{% endif %}
 						{% if entry.billed_credit %}
-							<p><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
 						{% endif %}
 					{% elif entry.voucher_type == "Primary Customer Payment" %}
 						<p><strong>Other: {{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
 					{% else %}
 						{% if entry.billed_credit or entry.cash_credit %}
-							<p><strong>{{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
+							<p align="right"><strong style="font-size:16px;">{{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
 							{% if entry.qty and entry.qty != 0 and entry.voucher_type == "Purchase Invoice" %}
 								<p><span style="float:left;font-weight:bold">Qty:</span> {{ entry.qty }}</p>
 								{% if filters.print_with_item == 1 %}
 									{{ entry.pi_details }}
 								{% endif %}
 							{% endif %}
-							<p><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
-							<p><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
 						{% endif %}
 					{% endif %}
 				{% endif %}
@@ -1345,11 +1394,11 @@ def save_report(filters, data):
 
 			<td width="5%" valign="top">
 				{% if loop.index0 != (data|length - 1) %}
-					<div style="font-size:16px;">
+					<div style="font-size:16px;" align="right">
 						<strong>{{ frappe.utils.fmt_money(entry.total_balance) }}</strong>
 					</div>
-					<p><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_balance) }}</p>
-					<p><span style="float:left;font-weight:bold">Cash:</span> {{ frappe.utils.fmt_money(entry.cash_balance) }}</p>
+					<p align="right"> <span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_balance) }}</p>
+					<p align="right"><span style="float:left;font-weight:bold">Cash:</span> {{ frappe.utils.fmt_money(entry.cash_balance) }}</p>
 				{% endif %}
 			</td>
 		</tr>

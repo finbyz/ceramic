@@ -528,16 +528,28 @@ def get_result(filters, account_details):
         
         data = sorted(new_data, key = lambda i: i['posting_date'])
     if filters.get('print_with_item'):
-        sales_invoice_map, total_taxes_and_charges, additional_details = get_sales_invoice_data(filters)
-        for d in data:
-            try:
-                d.si_details = html_sales_invoice_data(
-                    {d.name: sales_invoice_map.get(d.name, [])},
-                    {d.name: total_taxes_and_charges.get(d.name, 0)},
-                    {d.name: additional_details.get(d.name, {})}
-                )
-            except KeyError:
-                d.si_details = ''
+        if filters.get('party_type') != "Supplier":
+            sales_invoice_map, total_taxes_and_charges, additional_details = get_sales_invoice_data(filters)
+            for d in data:
+                try:
+                    d.si_details = html_sales_invoice_data(
+                        {d.name: sales_invoice_map.get(d.name, [])},
+                        {d.name: total_taxes_and_charges.get(d.name, 0)},
+                        {d.name: additional_details.get(d.name, {})}
+                    )
+                except KeyError:
+                    d.si_details = ''
+        if filters.get('party_type') == "Supplier":
+            purchase_invoice_map, purchase_total_taxes_and_charges, purchase_additional_details = get_purchase_invoice_data(filters)
+            for d in data:
+                try:
+                    d.pi_details = html_purchase_invoice_data(
+                        {d.name: purchase_invoice_map.get(d.name, [])},
+                        {d.name: purchase_total_taxes_and_charges.get(d.name, 0)},
+                        {d.name: purchase_additional_details.get(d.name, {})}
+                    )
+                except KeyError:
+                    d.si_details = ''
 
     for i in data:
         i['currency'] = company_currency
@@ -748,6 +760,8 @@ def html_sales_invoice_data(sales_invoice_map, total_taxes_and_charges, addition
 
 def get_purchase_invoice_data(filters):
     conditions = "gle.is_cancelled = 0"
+    values = {}
+    
     company_placeholder_list = []
     if filters.company:
         company_placeholder_list.append(filters.company)
@@ -757,11 +771,22 @@ def get_purchase_invoice_data(filters):
         company_placeholder = ', '.join(f"'{i}'" for i in company_placeholder_list)
         conditions += f" AND gle.company in ({company_placeholder})"
 
-    conditions += f" AND gle.`posting_date` >= '{filters.from_date}'"
-    conditions += f" AND gle.`posting_date` <= '{filters.to_date}'"
+    conditions += " AND gle.`posting_date` >= %(from_date)s"
+    conditions += " AND gle.`posting_date` <= %(to_date)s"
     conditions += " AND gle.voucher_type = 'Purchase Invoice'"
-    conditions += f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-    conditions += f" AND gle.`party` = '{filters.party}'" if filters.get('party') else ''
+    
+    values['from_date'] = filters.from_date
+    values['to_date'] = filters.to_date
+    
+    if filters.get('party_type'):
+        conditions += " AND gle.`party_type` = %(party_type)s"
+        values['party_type'] = filters.party_type
+    else:
+        conditions += " AND gle.`party_type` in ('Customer', 'Supplier')"
+    
+    if filters.get('party'):
+        conditions += " AND gle.`party` = %(party)s"
+        values['party'] = filters.party
 
     pi_data = frappe.db.sql(f"""
         SELECT 
@@ -804,9 +829,8 @@ def get_purchase_invoice_data(filters):
             ON pii.item_group = ig.name
         LEFT JOIN `tabItem` AS item 
             ON pii.item_code = item.item_code
-        WHERE {conditions};
-    """, as_dict=True)
-
+        WHERE {conditions}
+    """, values, as_dict=True)
     
     purchase_invoice_map = {}
     total_taxes_and_charges = {}
