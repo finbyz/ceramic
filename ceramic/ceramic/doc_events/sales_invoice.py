@@ -37,6 +37,8 @@ def before_submit(self, method):
     
 
 def before_validate(self, method):
+    if self.si_ref and frappe.session.user == "vinesh@mvt" or frappe.session.user == "frappe.erpnext+deep.mvt@gmail.com" or frappe.session.user == "Administrator" or frappe.session.user == "pradip.khambhaliya19922@gmail.com":
+        copy_tax_amount_from_si_ref(self)
     self.flags.ignore_permissions = True
     if self.amended_from and self.authority == "Authorized":
         for item in self.items:
@@ -685,6 +687,8 @@ def validate(self, method):
     update_discounted_net_total(self)
     calculate_gst_taxable_value(self)
     calculate_area(self)
+    if self.si_ref and frappe.session.user == "vinesh@mvt" or frappe.session.user == "frappe.erpnext+deep.mvt@gmail.com" or frappe.session.user == "Administrator" or frappe.session.user == "pradip.khambhaliya19922@gmail.com":
+        copy_tax_amount_from_si_ref(self)
     # validate_payment_terms_template(self) # ISS-07735
     if self._action == "submit":
         validate_dn_tax(self)
@@ -709,6 +713,38 @@ def validate(self, method):
 
     #     frappe.db.set_value("Sales Invoice", self.name, "series_value", self.series_value)
 
+def copy_tax_amount_from_si_ref(target):
+    """Copy tax amounts from si_ref invoice to current invoice by matching account_head"""
+    
+    if not target.si_ref:
+        return
+    
+    # Get the source invoice (si_ref)
+    source = frappe.get_doc("Sales Invoice", target.si_ref)
+    
+    if not source.taxes:
+        return
+    
+    target_company_abbr = frappe.db.get_value("Company", target.company, "abbr")
+    source_company_abbr = frappe.db.get_value("Company", source.company, "abbr")
+    
+    for target_tax in target.taxes:
+        matched = False
+        for source_tax in source.taxes:
+            source_account_mapped = source_tax.account_head.replace(source_company_abbr, target_company_abbr)
+            
+            if target_tax.account_head == source_account_mapped:
+                # target_tax.charge_type = "Actual"
+                # target_tax.row_id = None
+                # if source_tax.tax_amount != 0:
+                target_tax.rate = source_tax.rate
+                target_tax.tax_amount = source_tax.tax_amount
+                matched = True
+        
+        # if not matched:
+        #     target_tax.charge_type = "Actual"
+        #     target_tax.row_id = None
+            
 def get_formatted(value, obj, field_name):
     """
     Helper function to format values in the Jinja template.
@@ -1020,7 +1056,6 @@ def create_test_invoices(source_names):
     return {"created": created, "skipped": skipped}
 
 
-
 @frappe.whitelist()
 def create_invoice_test(source_name, target_doc=None):
     source_doc = frappe.get_doc('Sales Invoice', source_name)
@@ -1032,6 +1067,7 @@ def create_invoice_test(source_name, target_doc=None):
     alternate_company = frappe.db.get_value("Company", source_doc.company, "alternate_company")
     if not alternate_company:
         frappe.throw(f"No Alternate Company set for Company: {source_doc.company}")
+    
     def set_missing_values(source, target):
         target.is_pos = 0
         target.ignore_pricing_rule = 1
@@ -1039,11 +1075,10 @@ def create_invoice_test(source_name, target_doc=None):
         target.expense_account = ""
 
         target.update_stock = 1
-        # target_doc.delivery_note = "T"
 
         if alternate_company:
             target.company = alternate_company
-            target.authority = frappe.db.get_value("Company",alternate_company,'authority')
+            target.authority = frappe.db.get_value("Company", alternate_company, 'authority')
 
         if len(target.get("items")) == 0:
             frappe.throw(_(f"You can not create invoice in company {target.company}"))
@@ -1066,7 +1101,7 @@ def create_invoice_test(source_name, target_doc=None):
         if source.set_warehouse:
             target.set_warehouse = source.set_warehouse.replace(source_company_abbr, target_company_abbr)
         if source.cost_center:
-            target.cost_center = source.cost_center.replace(source_company_abbr,target_company_abbr)
+            target.cost_center = source.cost_center.replace(source_company_abbr, target_company_abbr)
         
         if source.taxes_and_charges:
             target_taxes_and_charges = source.taxes_and_charges.replace(source_company_abbr, target_company_abbr)
@@ -1074,6 +1109,7 @@ def create_invoice_test(source_name, target_doc=None):
                 target.taxes_and_charges = target_taxes_and_charges
         if source.debit_to:
             target.debit_to = source.debit_to.replace(source_company_abbr, target_company_abbr)
+        
         target.taxes = source.taxes
         if source.taxes:
             for index, value in enumerate(source.taxes):
@@ -1085,11 +1121,18 @@ def create_invoice_test(source_name, target_doc=None):
                     if source.taxes[index].account_head:
                         target.taxes[index].account_head = source.taxes[index].account_head.replace(source_company_abbr, target_company_abbr)
         else:
-            # 🔸 If no tax rows found, remove any template reference
+            # If no tax rows found, remove any template reference
             target.taxes_and_charges = ''
         
         target.run_method("set_missing_values")
         target.run_method("set_po_nos")
+       
+        # ✅ Copy custom fields from source to target
+        target.apply_for_customer_credit_point_amount = source.apply_for_customer_credit_point_amount
+        target.apply_for_advance_payment_discount_amount = source.apply_for_advance_payment_discount_amount
+        target.apply_for_advance_payment_discount = source.apply_for_advance_payment_discount
+        target.apply_for_customer_credit_point = source.apply_for_customer_credit_point
+        target.apply_for_advance_payment_discount_real_difference = source.apply_for_advance_payment_discount_real_difference
 
     def get_pending_qty(item_row):
         pending_qty = item_row.qty - invoiced_qty_map.get(item_row.name, 0)
@@ -1113,7 +1156,6 @@ def create_invoice_test(source_name, target_doc=None):
 
     def update_taxes(source_doc, target_doc, source_parent):
         target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
-        # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
         doc = frappe.get_doc("Company", target_company)
         target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
         source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
@@ -1126,26 +1168,21 @@ def create_invoice_test(source_name, target_doc=None):
         if source_doc.cost_center:
             target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
         if source_doc.debit_to:
-            target_doc.debit_to = source_doc.debit_to.replace(source_company_abbr,target_company_abbr)
-
+            target_doc.debit_to = source_doc.debit_to.replace(source_company_abbr, target_company_abbr)
 
     def update_item(source_doc, target_doc, source_parent):
         target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
-        # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
         doc = frappe.get_doc("Company", target_company)
         target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
         source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
-        # frappe.msgprint(item_code)
-        # target_doc.item_code = item_code
-        # target_doc.name = item_code
+        
         target_doc.income_account = doc.default_income_account
         target_doc.expense_account = doc.default_expense_account
-        # target_doc.cost_center = doc.cost_center
+        
         if source_doc.warehouse:
             target_doc.warehouse = source_doc.warehouse.replace(source_company_abbr, target_company_abbr)
         if source_doc.cost_center:
             target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
-        
         
     doc = get_mapped_doc("Sales Invoice", source_name, {
         "Sales Invoice": {
@@ -1158,8 +1195,8 @@ def create_invoice_test(source_name, target_doc=None):
                 "si_ref": "si_ref",
                 "payment_terms_template": "payment_terms_template",
                 "verify_mobile_no": "verify_mobile_no",
-                "apply_for_customer_credit_point_amount":"apply_for_customer_credit_point_amount",
-                "apply_for_advance_payment_discount_amount":"apply_for_advance_payment_discount_amount"
+                "apply_for_customer_credit_point_amount": "apply_for_customer_credit_point_amount",
+                "apply_for_advance_payment_discount_amount": "apply_for_advance_payment_discount_amount"
             },
             "validation": {
                 "docstatus": ["=", 1]
@@ -1174,7 +1211,7 @@ def create_invoice_test(source_name, target_doc=None):
                 "dn_detail": "dn_detail",
                 "against_sales_order": "sales_order",
                 "so_detail": "so_detail",
-                "rate":"rate"
+                "rate": "rate"
             },
             "postprocess": update_item,
             "add_if_empty": True
@@ -1188,9 +1225,13 @@ def create_invoice_test(source_name, target_doc=None):
             "add_if_empty": True
         }
     }, target_doc, set_missing_values)
-    # si.naming_series = 'A' + str(self.company_series) + self.naming_series
-    # si.series_value = self.series_value
-    # si.flags.ignore_permissions = True
+
+    doc.apply_for_customer_credit_point_amount = source_doc.apply_for_customer_credit_point_amount or 0
+    doc.apply_for_advance_payment_discount_amount = source_doc.apply_for_advance_payment_discount_amount or 0
+    doc.apply_for_advance_payment_discount = source_doc.apply_for_advance_payment_discount or 0
+    doc.apply_for_customer_credit_point = source_doc.apply_for_customer_credit_point or 0
+    doc.apply_for_advance_payment_discount_real_difference = source_doc.apply_for_advance_payment_discount_real_difference or 0
+    
     # Optional: Copy naming series logic if original invoice had si_ref
     if doc.si_ref:
         si_company_series, si_naming_series, si_series_value = frappe.db.get_value(
@@ -1199,9 +1240,390 @@ def create_invoice_test(source_name, target_doc=None):
         doc.naming_series = 'A' + si_naming_series
         doc.series_value = si_series_value
         doc.save(ignore_permissions=True)
-        # frappe.throw(frappe.as_json(doc.as_dict()))
+    
     return doc
 
+# @frappe.whitelist()
+# def create_invoice_test(source_name, target_doc=None):
+#     source_doc = frappe.get_doc('Sales Invoice', source_name)
+#     existing_invoice = frappe.db.get_value("Sales Invoice", {"si_ref": source_name}, "name")
+
+#     if existing_invoice:
+#         frappe.throw(f"Testing invoice already exists: {existing_invoice}")
+
+#     alternate_company = frappe.db.get_value("Company", source_doc.company, "alternate_company")
+#     if not alternate_company:
+#         frappe.throw(f"No Alternate Company set for Company: {source_doc.company}")
+#     def set_missing_values(source, target):
+#         target.is_pos = 0
+#         target.ignore_pricing_rule = 1
+#         alternate_company = frappe.db.get_value("Company", source.company, "alternate_company")
+#         target.expense_account = ""
+
+#         target.update_stock = 1
+#         # target_doc.delivery_note = "T"
+
+#         if alternate_company:
+#             target.company = alternate_company
+#             target.authority = frappe.db.get_value("Company",alternate_company,'authority')
+
+#         if len(target.get("items")) == 0:
+#             frappe.throw(_(f"You can not create invoice in company {target.company}"))
+
+#         target.run_method("calculate_taxes_and_totals")
+
+#         # set company address
+#         if source.company_address:
+#             target.update({'company_address': source.company_address})
+#         else:
+#             # set company address
+#             target.update(get_company_address(target.company))
+
+#         if target.company_address:
+#             target.update(get_fetch_values("Sales Invoice", 'company_address', target.company_address))
+
+#         target_company_abbr = frappe.db.get_value("Company", target.company, "abbr")
+#         source_company_abbr = frappe.db.get_value("Company", source.company, "abbr")
+        
+#         if source.set_warehouse:
+#             target.set_warehouse = source.set_warehouse.replace(source_company_abbr, target_company_abbr)
+#         if source.cost_center:
+#             target.cost_center = source.cost_center.replace(source_company_abbr,target_company_abbr)
+        
+#         if source.taxes_and_charges:
+#             target_taxes_and_charges = source.taxes_and_charges.replace(source_company_abbr, target_company_abbr)
+#             if frappe.db.exists("Sales Taxes and Charges Template", target_taxes_and_charges):
+#                 target.taxes_and_charges = target_taxes_and_charges
+#         if source.debit_to:
+#             target.debit_to = source.debit_to.replace(source_company_abbr, target_company_abbr)
+#         target.taxes = source.taxes
+#         if source.taxes:
+#             for index, value in enumerate(source.taxes):
+#                 if not source.taxes[index].testing_only:
+#                     if source.taxes[index].tax_exclusive:
+#                         source.taxes[index].included_in_print_rate = 0
+#                     if source.taxes[index].cost_center:
+#                         target.taxes[index].cost_center = source.taxes[index].cost_center.replace(source_company_abbr, target_company_abbr)
+#                     if source.taxes[index].account_head:
+#                         target.taxes[index].account_head = source.taxes[index].account_head.replace(source_company_abbr, target_company_abbr)
+#         else:
+#             # 🔸 If no tax rows found, remove any template reference
+#             target.taxes_and_charges = ''
+        
+#         target.run_method("set_missing_values")
+#         target.run_method("set_po_nos")
+
+#     def get_pending_qty(item_row):
+#         pending_qty = item_row.qty - invoiced_qty_map.get(item_row.name, 0)
+
+#         returned_qty = 0
+#         if returned_qty_map.get(item_row.item_code, 0) > 0:
+#             returned_qty = flt(returned_qty_map.get(item_row.item_code, 0))
+#             returned_qty_map[item_row.item_code] -= pending_qty
+
+#         if returned_qty:
+#             if returned_qty >= pending_qty:
+#                 pending_qty = 0
+#                 returned_qty -= pending_qty
+#             else:
+#                 pending_qty -= returned_qty
+#                 returned_qty = 0
+
+#         to_make_invoice_qty_map[item_row.name] = pending_qty
+
+#         return pending_qty
+
+#     def update_taxes(source_doc, target_doc, source_parent):
+#         target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
+#         # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
+#         doc = frappe.get_doc("Company", target_company)
+#         target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
+#         source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
+        
+#         target_doc.account_head = source_doc.account_head.replace(source_company_abbr, target_company_abbr)
+
+#         if source_doc.tax_exclusive:
+#             target_doc.included_in_print_rate = 0
+        
+#         if source_doc.cost_center:
+#             target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
+#         if source_doc.debit_to:
+#             target_doc.debit_to = source_doc.debit_to.replace(source_company_abbr,target_company_abbr)
+
+
+#     def update_item(source_doc, target_doc, source_parent):
+#         target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
+#         # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
+#         doc = frappe.get_doc("Company", target_company)
+#         target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
+#         source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
+#         # frappe.msgprint(item_code)
+#         # target_doc.item_code = item_code
+#         # target_doc.name = item_code
+#         target_doc.income_account = doc.default_income_account
+#         target_doc.expense_account = doc.default_expense_account
+#         # target_doc.cost_center = doc.cost_center
+#         if source_doc.warehouse:
+#             target_doc.warehouse = source_doc.warehouse.replace(source_company_abbr, target_company_abbr)
+#         if source_doc.cost_center:
+#             target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
+        
+        
+#     doc = get_mapped_doc("Sales Invoice", source_name, {
+#         "Sales Invoice": {
+#             "doctype": "Sales Invoice",
+#             "field_map": {
+#                 "is_return": "is_return",
+#                 "posting_date": "posting_date",       
+#                 "posting_time": "posting_time",       
+#                 "set_posting_time": "set_posting_time",
+#                 "si_ref": "si_ref",
+#                 "payment_terms_template": "payment_terms_template",
+#                 "verify_mobile_no": "verify_mobile_no",
+#                 "apply_for_customer_credit_point_amount":"apply_for_customer_credit_point_amount",
+#                 "apply_for_advance_payment_discount_amount":"apply_for_advance_payment_discount_amount"
+#             },
+#             "validation": {
+#                 "docstatus": ["=", 1]
+#             }
+#         },
+#         "Sales Invoice Item": {
+#             "doctype": "Sales Invoice Item",
+#             "field_map": {
+#                 "cost_center": "cost_center",
+#                 "serial_no": "serial_no",
+#                 "delivery_note": "delivery_note",
+#                 "dn_detail": "dn_detail",
+#                 "against_sales_order": "sales_order",
+#                 "so_detail": "so_detail",
+#                 "rate":"rate"
+#             },
+#             "postprocess": update_item,
+#             "add_if_empty": True
+#         },
+#         "Sales Taxes and Charges": {
+#             "doctype": "Sales Taxes and Charges",
+#             "add_if_empty": True
+#         },
+#         "Sales Team": {
+#             "doctype": "Sales Team",
+#             "add_if_empty": True
+#         }
+#     }, target_doc, set_missing_values)
+#     # si.naming_series = 'A' + str(self.company_series) + self.naming_series
+#     # si.series_value = self.series_value
+#     # si.flags.ignore_permissions = True
+#     # Optional: Copy naming series logic if original invoice had si_ref
+#     if doc.si_ref:
+#         si_company_series, si_naming_series, si_series_value = frappe.db.get_value(
+#             "Sales Invoice", doc.si_ref, ["company_series", "naming_series", "series_value"]
+#         )
+#         doc.naming_series = 'A' + si_naming_series
+#         doc.series_value = si_series_value
+#         doc.save(ignore_permissions=True)
+#         # frappe.throw(frappe.as_json(doc.as_dict()))
+#     return doc
+
+# @frappe.whitelist()
+# def create_invoice_test(source_name, target_doc=None):
+#     source_doc = frappe.get_doc('Sales Invoice', source_name)
+#     existing_invoice = frappe.db.get_value("Sales Invoice", {"si_ref": source_name}, "name")
+
+#     if existing_invoice:
+#         frappe.throw(f"Testing invoice already exists: {existing_invoice}")
+
+#     alternate_company = frappe.db.get_value("Company", source_doc.company, "alternate_company")
+#     if not alternate_company:
+#         frappe.throw(f"No Alternate Company set for Company: {source_doc.company}")
+    
+#     # def copy_tax_amount(source, target):
+#     #     """Copy tax amounts from source to target invoice"""
+#     #     for i, tax in enumerate(source.taxes):
+#     #         try:
+#     #             target.taxes[i].tax_amount = tax.tax_amount
+#     #         except IndexError:
+#     #             target.append("taxes", {
+#     #                 "tax_amount": tax.tax_amount
+#     #             })
+    
+#     def set_missing_values(source, target):
+#         target.is_pos = 0
+#         target.ignore_pricing_rule = 1
+#         alternate_company = frappe.db.get_value("Company", source.company, "alternate_company")
+#         target.expense_account = ""
+
+#         target.update_stock = 1
+#         # target_doc.delivery_note = "T"
+
+#         if alternate_company:
+#             target.company = alternate_company
+#             target.authority = frappe.db.get_value("Company",alternate_company,'authority')
+
+#         if len(target.get("items")) == 0:
+#             frappe.throw(_(f"You can not create invoice in company {target.company}"))
+
+#         target.run_method("calculate_taxes_and_totals")
+
+#         # set company address
+#         if source.company_address:
+#             target.update({'company_address': source.company_address})
+#         else:
+#             # set company address
+#             target.update(get_company_address(target.company))
+
+#         if target.company_address:
+#             target.update(get_fetch_values("Sales Invoice", 'company_address', target.company_address))
+
+#         target_company_abbr = frappe.db.get_value("Company", target.company, "abbr")
+#         source_company_abbr = frappe.db.get_value("Company", source.company, "abbr")
+        
+#         if source.set_warehouse:
+#             target.set_warehouse = source.set_warehouse.replace(source_company_abbr, target_company_abbr)
+#         if source.cost_center:
+#             target.cost_center = source.cost_center.replace(source_company_abbr,target_company_abbr)
+        
+#         if source.taxes_and_charges:
+#             target_taxes_and_charges = source.taxes_and_charges.replace(source_company_abbr, target_company_abbr)
+#             if frappe.db.exists("Sales Taxes and Charges Template", target_taxes_and_charges):
+#                 target.taxes_and_charges = target_taxes_and_charges
+#         if source.debit_to:
+#             target.debit_to = source.debit_to.replace(source_company_abbr, target_company_abbr)
+#         target.taxes = source.taxes
+#         if source.taxes:
+#             for index, value in enumerate(source.taxes):
+#                 if not source.taxes[index].testing_only:
+#                     # Set charge_type to Actual and clear row_id only for Administrator
+#                     # if frappe.session.user == "Administrator":
+#                     #     target.taxes[index].charge_type = "Actual"
+#                     #     target.taxes[index].row_id = None
+                    
+#                     if source.taxes[index].tax_exclusive:
+#                         source.taxes[index].included_in_print_rate = 0
+#                     if source.taxes[index].cost_center:
+#                         target.taxes[index].cost_center = source.taxes[index].cost_center.replace(source_company_abbr, target_company_abbr)
+#                     if source.taxes[index].account_head:
+#                         target.taxes[index].account_head = source.taxes[index].account_head.replace(source_company_abbr, target_company_abbr)
+            
+#             # Copy tax amounts from source invoice only for Administrator
+#             # if frappe.session.user == "Administrator":
+#             #     copy_tax_amount(source, target)
+#         else:
+#             # 🔸 If no tax rows found, remove any template reference
+#             target.taxes_and_charges = ''
+        
+#         target.run_method("set_missing_values")
+#         target.run_method("set_po_nos")
+
+#     def get_pending_qty(item_row):
+#         pending_qty = item_row.qty - invoiced_qty_map.get(item_row.name, 0)
+
+#         returned_qty = 0
+#         if returned_qty_map.get(item_row.item_code, 0) > 0:
+#             returned_qty = flt(returned_qty_map.get(item_row.item_code, 0))
+#             returned_qty_map[item_row.item_code] -= pending_qty
+
+#         if returned_qty:
+#             if returned_qty >= pending_qty:
+#                 pending_qty = 0
+#                 returned_qty -= pending_qty
+#             else:
+#                 pending_qty -= returned_qty
+#                 returned_qty = 0
+
+#         to_make_invoice_qty_map[item_row.name] = pending_qty
+
+#         return pending_qty
+
+#     def update_taxes(source_doc, target_doc, source_parent):
+#         target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
+#         # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
+#         doc = frappe.get_doc("Company", target_company)
+#         target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
+#         source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
+        
+#         target_doc.account_head = source_doc.account_head.replace(source_company_abbr, target_company_abbr)
+
+#         if source_doc.tax_exclusive:
+#             target_doc.included_in_print_rate = 0
+        
+#         if source_doc.cost_center:
+#             target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
+#         if source_doc.debit_to:
+#             target_doc.debit_to = source_doc.debit_to.replace(source_company_abbr,target_company_abbr)
+
+
+#     def update_item(source_doc, target_doc, source_parent):
+#         target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
+#         # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
+#         doc = frappe.get_doc("Company", target_company)
+#         target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
+#         source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
+#         # frappe.msgprint(item_code)
+#         # target_doc.item_code = item_code
+#         # target_doc.name = item_code
+#         target_doc.income_account = doc.default_income_account
+#         target_doc.expense_account = doc.default_expense_account
+#         # target_doc.cost_center = doc.cost_center
+#         if source_doc.warehouse:
+#             target_doc.warehouse = source_doc.warehouse.replace(source_company_abbr, target_company_abbr)
+#         if source_doc.cost_center:
+#             target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
+        
+        
+#     doc = get_mapped_doc("Sales Invoice", source_name, {
+#         "Sales Invoice": {
+#             "doctype": "Sales Invoice",
+#             "field_map": {
+#                 "is_return": "is_return",
+#                 "posting_date": "posting_date",       
+#                 "posting_time": "posting_time",       
+#                 "set_posting_time": "set_posting_time",
+#                 "si_ref": "si_ref",
+#                 "payment_terms_template": "payment_terms_template",
+#                 "verify_mobile_no": "verify_mobile_no",
+#                 "apply_for_customer_credit_point_amount":"apply_for_customer_credit_point_amount",
+#                 "apply_for_advance_payment_discount_amount":"apply_for_advance_payment_discount_amount"
+#             },
+#             "validation": {
+#                 "docstatus": ["=", 1]
+#             }
+#         },
+#         "Sales Invoice Item": {
+#             "doctype": "Sales Invoice Item",
+#             "field_map": {
+#                 "cost_center": "cost_center",
+#                 "serial_no": "serial_no",
+#                 "delivery_note": "delivery_note",
+#                 "dn_detail": "dn_detail",
+#                 "against_sales_order": "sales_order",
+#                 "so_detail": "so_detail",
+#                 "rate":"rate"
+#             },
+#             "postprocess": update_item,
+#             "add_if_empty": True
+#         },
+#         "Sales Taxes and Charges": {
+#             "doctype": "Sales Taxes and Charges",
+#             "add_if_empty": True
+#         },
+#         "Sales Team": {
+#             "doctype": "Sales Team",
+#             "add_if_empty": True
+#         }
+#     }, target_doc, set_missing_values)
+#     # si.naming_series = 'A' + str(self.company_series) + self.naming_series
+#     # si.series_value = self.series_value
+#     # si.flags.ignore_permissions = True
+#     # Optional: Copy naming series logic if original invoice had si_ref
+#     if doc.si_ref:
+#         si_company_series, si_naming_series, si_series_value = frappe.db.get_value(
+#             "Sales Invoice", doc.si_ref, ["company_series", "naming_series", "series_value"]
+#         )
+#         doc.naming_series = 'A' + si_naming_series
+#         doc.series_value = si_series_value
+#         doc.save(ignore_permissions=True)
+#         # frappe.throw(frappe.as_json(doc.as_dict()))
+#     return doc
 
 @frappe.whitelist()
 def unlink_sales_invoice_refs(sales_invoice_name):
