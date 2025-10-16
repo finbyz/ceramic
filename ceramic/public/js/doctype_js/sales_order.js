@@ -1247,7 +1247,41 @@ frappe.ui.form.on("Sales Order", {
         });
       });
     }
-  },
+    // ✅ Add Cancel Confirmation logic
+    if (frm.doc.docstatus == 1 && frm.doc.workflow_state == "Cancel") {
+    frm.page.set_primary_action(__("Cancel"), function () {
+      frappe.confirm(
+        __("Are you sure you want to cancel this Sales Order?"),
+        function () {
+          // YES → Proceed to cancel
+          frappe.call({
+            method: "frappe.client.cancel",
+            args: {
+              doctype: frm.doc.doctype,
+              name: frm.doc.name,
+            },
+            callback: function (r) {
+              if (!r.exc) {
+                frappe.show_alert({
+                  message: __("Sales Order cancelled successfully."),
+                  indicator: "green",
+                });
+                frm.reload_doc();
+              }
+            },
+          });
+        },
+        function () {
+          // NO → Abort
+          frappe.show_alert({
+            message: __("Cancel action aborted."),
+            indicator: "orange",
+          });
+        }
+      );
+    });
+  }
+},
   customer: function (frm) {
     if (frm.doc.customer) {
       frm.set_value("primary_customer", "");

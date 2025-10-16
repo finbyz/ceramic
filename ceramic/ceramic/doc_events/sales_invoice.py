@@ -476,7 +476,7 @@ def on_submit(self, test):
 #         outstanding_amount = frappe.db.get_value(
 #             "Sales Invoice", self.return_against, "outstanding_amount"
 #         ) or 0
-
+#         # frappe.throw(str(outstanding_amount))
 #         # Current CN amount (negative → use absolute)
 #         cn_amount = abs(self.grand_total)
 
@@ -502,6 +502,43 @@ def on_submit(self, test):
 #                 f"the outstanding amount ({outstanding_amount}) of the original Sales Invoice {self.return_against}. "
 #                 f"Existing CNs = {total_existing_cns}, Current CN = {cn_amount}."
 #             )
+
+# def validate_credit_note_amount(self):
+#     if self.is_return and self.return_against:
+#         # Original Sales Invoice amounts
+#         original_grand_total = frappe.db.get_value(
+#             "Sales Invoice", self.return_against, "grand_total"
+#         ) or 0
+
+#         outstanding_amount = frappe.db.get_value(
+#             "Sales Invoice", self.return_against, "outstanding_amount"
+#         ) or 0
+
+#         cn_amount = abs(self.grand_total)
+
+#         # Sum of already submitted CNs against same invoice
+#         total_existing_cns = frappe.db.sql(
+#             """
+#             SELECT COALESCE(SUM(ABS(grand_total)), 0)
+#             FROM `tabSales Invoice`
+#             WHERE is_return = 1
+#               AND docstatus = 1
+#               AND return_against = %s
+#               AND name != %s
+#             """,
+#             (self.return_against, self.name),
+#         )[0][0] or 0
+
+#         total_cn_with_current = total_existing_cns + cn_amount
+
+#         # Allow full CN if it matches original invoice total
+#         if total_cn_with_current > outstanding_amount and cn_amount != original_grand_total:
+#             frappe.throw(
+#                 f"Total Credit Notes ({total_cn_with_current}) cannot be greater than "
+#                 f"the outstanding amount ({outstanding_amount}) of the original Sales Invoice {self.return_against}. "
+#                 f"Existing CNs = {total_existing_cns}, Current CN = {cn_amount}."
+#             )
+
 def validate_credit_note_amount(self):
     if self.is_return and self.return_against:
         # Original Sales Invoice amounts
@@ -530,12 +567,12 @@ def validate_credit_note_amount(self):
 
         total_cn_with_current = total_existing_cns + cn_amount
 
-        # Allow full CN if it matches original invoice total
-        if total_cn_with_current > outstanding_amount and cn_amount != original_grand_total:
+        # Throw if total CN exceeds original invoice
+        if total_cn_with_current > original_grand_total:
             frappe.throw(
                 f"Total Credit Notes ({total_cn_with_current}) cannot be greater than "
-                f"the outstanding amount ({outstanding_amount}) of the original Sales Invoice {self.return_against}. "
-                f"Existing CNs = {total_existing_cns}, Current CN = {cn_amount}."
+                f"the original Sales Invoice total ({original_grand_total}) "
+                f"of {self.return_against}. Existing CNs = {total_existing_cns}, Current CN = {cn_amount}."
             )
 
             
@@ -1197,6 +1234,7 @@ def validate(self, method):
     self.calculate_taxes_and_totals()
     update_discounted_net_total(self)
     calculate_gst_taxable_value(self)
+    validate_credit_note_amount(self)
     calculate_area(self)
     calculate_sqm_area(self)
     contract_status_validate(self)
@@ -1594,11 +1632,401 @@ def calculate_sqm_area(self):
     self.total_area_in_sqm = total_area_in_sqm
     
     
+# def custom_make_inter_company_purchase_invoice(customer_name,company,source_name, target_doc=None):
+#     #checking wether the customer is internal customer and company is authorized
+#     sales_invoice = frappe.get_doc("Sales Invoice", source_name)
+#     # if sales_invoice.is_return: 
+#     #     return
+
+#     if customer_name and frappe.get_doc("Customer",customer_name).is_internal_customer and company and frappe.get_doc("Company",company).authority=="Authorized":
+#         sales_invoice_items=frappe.get_doc("Sales Invoice", source_name).items  
+#         for idx,item in enumerate(sales_invoice_items):
+#             if not item.get("purchase_invoice_item",None):
+#                 frappe.throw(f"Please enter value of  purchase_invoice_item in sales_invoice_item at Row {idx} ")
+#         pi=make_inter_company_transaction("Sales Invoice", source_name, target_doc)
+#         # current_fiscal_year = get_fiscal_year(nowdate(), as_dict=True)
+#         # series_pattern = f'TPI.{fiscal}.{pi.company_series}-.####'
+#         # pi.naming_series =series_pattern
+#         # # Auto-increment the series
+#         # pi.name = make_autoname(pi.naming_series)
+#         # Save the changes
+#         pi.posting_date = sales_invoice.posting_date
+#         pi.save()
+#         pi.submit()
+#         return pi
+
+
+# def make_inter_company_transaction(doctype, source_name, target_doc=None):
+#     if doctype in ["Sales Invoice", "Sales Order"]:
+#         source_doc = frappe.get_doc(doctype, source_name)
+#         target_doctype = "Purchase Invoice" if doctype == "Sales Invoice" else "Purchase Order"
+#         target_detail_field = "sales_invoice_item" if doctype == "Sales Invoice" else "sales_order_item"
+#         source_document_warehouse_field = "target_warehouse"
+#         target_document_warehouse_field = "from_warehouse"
+#         received_items = get_received_items(source_name, target_doctype, target_detail_field)
+#     else:
+#         source_doc = frappe.get_doc(doctype, source_name)
+#         target_doctype = "Sales Invoice" if doctype == "Purchase Invoice" else "Sales Order"
+#         source_document_warehouse_field = "from_warehouse"
+#         target_document_warehouse_field = "target_warehouse"
+#         received_items = {}
+
+#     validate_inter_company_transaction(source_doc, doctype)
+#     details = get_inter_company_details(source_doc, doctype)
+
+#     def set_missing_values(source, target):
+#         target.run_method("set_missing_values")
+#         set_purchase_references(target)
+
+#     def update_details(source_doc, target_doc, source_parent):
+#         target_doc.inter_company_invoice_reference = source_doc.name
+#         if target_doc.doctype in ["Purchase Invoice", "Purchase Order"]:
+#             currency = frappe.db.get_value("Supplier", details.get("party"), "default_currency")
+#             target_doc.company = details.get("company")
+#             target_doc.supplier = details.get("party")
+#             target_doc.is_internal_supplier = 1
+#             target_doc.ignore_pricing_rule = 1
+#             target_doc.buying_price_list = source_doc.selling_price_list
+#             target_doc.old_customers = source_doc.old_customers
+#             target_doc.is_return = source_doc.is_return
+
+#             # Invert Addresses
+#             update_address(target_doc, "supplier_address", "address_display", source_doc.company_address)
+#             update_address(
+#                 target_doc, "shipping_address", "shipping_address_display", source_doc.customer_address
+#             )
+#             update_address(
+#                 target_doc, "billing_address", "billing_address_display", source_doc.customer_address
+#             )
+
+#             if currency:
+#                 target_doc.currency = currency
+
+#             update_taxes(
+#                 target_doc,
+#                 party=target_doc.supplier,
+#                 party_type="Supplier",
+#                 company=target_doc.company,
+#                 doctype=target_doc.doctype,
+#                 party_address=target_doc.supplier_address,
+#                 company_address=target_doc.shipping_address,
+#             )
+
+#         else:
+#             currency = frappe.db.get_value("Customer", details.get("party"), "default_currency")
+#             target_doc.company = details.get("company")
+#             target_doc.customer = details.get("party")
+#             target_doc.selling_price_list = source_doc.buying_price_list
+
+#             update_address(
+#                 target_doc, "company_address", "company_address_display", source_doc.supplier_address
+#             )
+#             update_address(
+#                 target_doc, "shipping_address_name", "shipping_address", source_doc.shipping_address
+#             )
+#             update_address(target_doc, "customer_address", "address_display", source_doc.shipping_address)
+
+#             if currency:
+#                 target_doc.currency = currency
+
+#             update_taxes(
+#                 target_doc,
+#                 party=target_doc.customer,
+#                 party_type="Customer",
+#                 company=target_doc.company,
+#                 doctype=target_doc.doctype,
+#                 party_address=target_doc.customer_address,
+#                 company_address=target_doc.company_address,
+#                 shipping_address_name=target_doc.shipping_address_name,
+#             )
+
+#     def update_item(source, target, source_parent):
+#         target.qty = flt(source.qty) - received_items.get(source.name, 0.0)
+#         if source.doctype == "Purchase Order Item" and target.doctype == "Sales Order Item":
+#             target.purchase_order = source.parent
+#             target.purchase_order_item = source.name
+#             target.material_request = source.material_request
+#             target.material_request_item = source.material_request_item
+
+#         if (
+#             source.get("purchase_order")
+#             and source.get("purchase_order_item")
+#             and target.doctype == "Purchase Invoice Item"
+#         ):
+#             target.purchase_order = source.purchase_order
+#             target.po_detail = source.purchase_order_item
+
+#     item_field_map = {
+#         "doctype": target_doctype + " Item",
+#         "field_no_map": ["income_account", "expense_account", "cost_center", "warehouse"],
+#         "field_map": {  
+#             "rate": "rate",
+#             "purchase_invoice_item":"item_code",
+#             "tile_quality":"tile_quality",
+#             "sqf_rate":"sqf_rate",
+#             "item_series_description":"item_series_description",
+#             "area":"area"
+#         },
+#         "postprocess": update_item,
+#         "condition": lambda doc: doc.qty > 0,
+#     }
+
+#     if doctype in ["Sales Invoice", "Sales Order"]:
+#         item_field_map["field_map"].update(
+#             {
+#                 "name": target_detail_field,
+#             } 
+#         )
+
+#     if source_doc.get("update_stock"):
+#         item_field_map["field_map"].update(
+#             {
+#                 source_document_warehouse_field: target_document_warehouse_field,
+#                 "batch_no": "batch_no",
+#                 "serial_no": "serial_no",
+#             }
+#         )
+#     elif target_doctype == "Sales Order":
+#         item_field_map["field_map"].update(
+#             {
+#                 source_document_warehouse_field: "warehouse",
+#             }
+#         )
+
+#     doclist = get_mapped_doc(
+#         doctype,
+#         source_name,
+#         {
+#             doctype: {
+#                 "doctype": target_doctype,
+#                 "postprocess": update_details,
+#                 "set_target_warehouse": "set_from_warehouse",
+#                 "field_no_map": ["taxes_and_charges", "set_warehouse", "shipping_address","series_value","name","naming_series"],
+#             },
+#             doctype + " Item": item_field_map,
+#         },
+#         target_doc,
+#         set_missing_values,
+#     )
+    
+#     doclist.cost_center=""
+#     doclist.update_stock=1
+#     doclist.insert()
+
+#     return doclist
+
+# def custom_make_inter_company_purchase_invoice(customer_name,company,source_name, target_doc=None):
+#     #checking wether the customer is internal customer and company is authorized
+#     sales_invoice = frappe.get_doc("Sales Invoice", source_name)
+    
+#     if customer_name and frappe.get_doc("Customer",customer_name).is_internal_customer and company and frappe.get_doc("Company",company).authority=="Authorized":
+#         sales_invoice_items=frappe.get_doc("Sales Invoice", source_name).items  
+#         for idx,item in enumerate(sales_invoice_items):
+#             if not item.get("purchase_invoice_item",None):
+#                 frappe.throw(f"Please enter value of  purchase_invoice_item in sales_invoice_item at Row {idx} ")
+#         pi=make_inter_company_transaction("Sales Invoice", source_name, target_doc)
+#         # current_fiscal_year = get_fiscal_year(nowdate(), as_dict=True)
+#         # series_pattern = f'TPI.{fiscal}.{pi.company_series}-.####'
+#         # pi.naming_series =series_pattern
+#         # # Auto-increment the series
+#         # pi.name = make_autoname(pi.naming_series)
+#         # Save the changes
+#         pi.posting_date = sales_invoice.posting_date
+        
+#         # If sales invoice is a return, mark purchase invoice as return (debit note)
+#         if sales_invoice.is_return:
+#             pi.is_return = 1
+#             if sales_invoice.return_against:
+#                 # Find the original purchase invoice that corresponds to the return_against sales invoice
+#                 original_pi = frappe.db.get_value(
+#                     "Purchase Invoice",
+#                     {"inter_company_invoice_reference": sales_invoice.return_against},
+#                     "name"
+#                 )
+#                 if original_pi:
+#                     pi.return_against = original_pi
+        
+#         pi.save()
+#         pi.submit()
+#         return pi
+
+
+# def make_inter_company_transaction(doctype, source_name, target_doc=None):
+#     if doctype in ["Sales Invoice", "Sales Order"]:
+#         source_doc = frappe.get_doc(doctype, source_name)
+#         target_doctype = "Purchase Invoice" if doctype == "Sales Invoice" else "Purchase Order"
+#         target_detail_field = "sales_invoice_item" if doctype == "Sales Invoice" else "sales_order_item"
+#         source_document_warehouse_field = "target_warehouse"
+#         target_document_warehouse_field = "from_warehouse"
+#         received_items = get_received_items(source_name, target_doctype, target_detail_field)
+#     else:
+#         source_doc = frappe.get_doc(doctype, source_name)
+#         target_doctype = "Sales Invoice" if doctype == "Purchase Invoice" else "Sales Order"
+#         source_document_warehouse_field = "from_warehouse"
+#         target_document_warehouse_field = "target_warehouse"
+#         received_items = {}
+
+#     validate_inter_company_transaction(source_doc, doctype)
+#     details = get_inter_company_details(source_doc, doctype)
+
+#     def set_missing_values(source, target):
+#         target.run_method("set_missing_values")
+#         set_purchase_references(target)
+
+#     def update_details(source_doc, target_doc, source_parent):
+#         target_doc.inter_company_invoice_reference = source_doc.name
+#         if target_doc.doctype in ["Purchase Invoice", "Purchase Order"]:
+#             currency = frappe.db.get_value("Supplier", details.get("party"), "default_currency")
+#             target_doc.company = details.get("company")
+#             target_doc.supplier = details.get("party")
+#             target_doc.is_internal_supplier = 1
+#             target_doc.ignore_pricing_rule = 1
+#             target_doc.buying_price_list = source_doc.selling_price_list
+#             target_doc.old_customers = source_doc.old_customers
+#             target_doc.is_return = source_doc.is_return
+
+#             # Invert Addresses
+#             update_address(target_doc, "supplier_address", "address_display", source_doc.company_address)
+#             update_address(
+#                 target_doc, "shipping_address", "shipping_address_display", source_doc.customer_address
+#             )
+#             update_address(
+#                 target_doc, "billing_address", "billing_address_display", source_doc.customer_address
+#             )
+
+#             if currency:
+#                 target_doc.currency = currency
+
+#             update_taxes(
+#                 target_doc,
+#                 party=target_doc.supplier,
+#                 party_type="Supplier",
+#                 company=target_doc.company,
+#                 doctype=target_doc.doctype,
+#                 party_address=target_doc.supplier_address,
+#                 company_address=target_doc.shipping_address,
+#             )
+
+#         else:
+#             currency = frappe.db.get_value("Customer", details.get("party"), "default_currency")
+#             target_doc.company = details.get("company")
+#             target_doc.customer = details.get("party")
+#             target_doc.selling_price_list = source_doc.buying_price_list
+
+#             update_address(
+#                 target_doc, "company_address", "company_address_display", source_doc.supplier_address
+#             )
+#             update_address(
+#                 target_doc, "shipping_address_name", "shipping_address", source_doc.shipping_address
+#             )
+#             update_address(target_doc, "customer_address", "address_display", source_doc.shipping_address)
+
+#             if currency:
+#                 target_doc.currency = currency
+
+#             update_taxes(
+#                 target_doc,
+#                 party=target_doc.customer,
+#                 party_type="Customer",
+#                 company=target_doc.company,
+#                 doctype=target_doc.doctype,
+#                 party_address=target_doc.customer_address,
+#                 company_address=target_doc.company_address,
+#                 shipping_address_name=target_doc.shipping_address_name,
+#             )
+
+#     def update_item(source, target, source_parent):
+#         target.qty = flt(source.qty) - received_items.get(source.name, 0.0)
+        
+#         # For return invoices, ensure quantities are negative
+#         if source_doc.is_return and target.qty > 0:
+#             target.qty = -1 * abs(target.qty)
+        
+#         if source.doctype == "Purchase Order Item" and target.doctype == "Sales Order Item":
+#             target.purchase_order = source.parent
+#             target.purchase_order_item = source.name
+#             target.material_request = source.material_request
+#             target.material_request_item = source.material_request_item
+
+#         if (
+#             source.get("purchase_order")
+#             and source.get("purchase_order_item")
+#             and target.doctype == "Purchase Invoice Item"
+#         ):
+#             target.purchase_order = source.purchase_order
+#             target.po_detail = source.purchase_order_item
+
+#     item_field_map = {
+#         "doctype": target_doctype + " Item",
+#         "field_no_map": ["income_account", "expense_account", "cost_center", "warehouse"],
+#         "field_map": {  
+#             "rate": "rate",
+#             "purchase_invoice_item":"item_code",
+#             "tile_quality":"tile_quality",
+#             "sqf_rate":"sqf_rate",
+#             "item_series_description":"item_series_description",
+#             "area":"area"
+#         },
+#         "postprocess": update_item,
+#         "condition": lambda doc: abs(doc.qty) > 0,
+#     }
+
+#     if doctype in ["Sales Invoice", "Sales Order"]:
+#         item_field_map["field_map"].update(
+#             {
+#                 "name": target_detail_field,
+#             } 
+#         )
+
+#     if source_doc.get("update_stock"):
+#         item_field_map["field_map"].update(
+#             {
+#                 source_document_warehouse_field: target_document_warehouse_field,
+#                 "batch_no": "batch_no",
+#                 "serial_no": "serial_no",
+#             }
+#         )
+#     elif target_doctype == "Sales Order":
+#         item_field_map["field_map"].update(
+#             {
+#                 source_document_warehouse_field: "warehouse",
+#             }
+#         )
+
+#     doclist = get_mapped_doc(
+#         doctype,
+#         source_name,
+#         {
+#             doctype: {
+#                 "doctype": target_doctype,
+#                 "postprocess": update_details,
+#                 "set_target_warehouse": "set_from_warehouse",
+#                 "field_no_map": ["taxes_and_charges", "set_warehouse", "shipping_address","series_value","name","naming_series"],
+#             },
+#             doctype + " Item": item_field_map,
+#         },
+#         target_doc,
+#         set_missing_values,
+#     )
+    
+#     doclist.cost_center=""
+#     doclist.update_stock=1
+    
+#     # Ensure all items have required fields for validation
+#     for item in doclist.items:
+#         if not item.qty:
+#             item.qty = 0
+#         if source_doc.is_return and item.qty > 0:
+#             item.qty = -1 * abs(item.qty)
+    
+#     doclist.insert()
+
+#     return doclist
+
 def custom_make_inter_company_purchase_invoice(customer_name,company,source_name, target_doc=None):
     #checking wether the customer is internal customer and company is authorized
     sales_invoice = frappe.get_doc("Sales Invoice", source_name)
-    if sales_invoice.is_return:
-        return
+    
     if customer_name and frappe.get_doc("Customer",customer_name).is_internal_customer and company and frappe.get_doc("Company",company).authority=="Authorized":
         sales_invoice_items=frappe.get_doc("Sales Invoice", source_name).items  
         for idx,item in enumerate(sales_invoice_items):
@@ -1612,6 +2040,20 @@ def custom_make_inter_company_purchase_invoice(customer_name,company,source_name
         # pi.name = make_autoname(pi.naming_series)
         # Save the changes
         pi.posting_date = sales_invoice.posting_date
+        
+        # If sales invoice is a return, mark purchase invoice as return (debit note)
+        if sales_invoice.is_return:
+            pi.is_return = 1
+            if sales_invoice.return_against:
+                # Find the original purchase invoice that corresponds to the return_against sales invoice
+                original_pi = frappe.db.get_value(
+                    "Purchase Invoice",
+                    {"inter_company_invoice_reference": sales_invoice.return_against},
+                    "name"
+                )
+                if original_pi:
+                    pi.return_against = original_pi
+        
         pi.save()
         pi.submit()
         return pi
@@ -1649,6 +2091,7 @@ def make_inter_company_transaction(doctype, source_name, target_doc=None):
             target_doc.ignore_pricing_rule = 1
             target_doc.buying_price_list = source_doc.selling_price_list
             target_doc.old_customers = source_doc.old_customers
+            target_doc.is_return = source_doc.is_return
 
             # Invert Addresses
             update_address(target_doc, "supplier_address", "address_display", source_doc.company_address)
@@ -1662,6 +2105,7 @@ def make_inter_company_transaction(doctype, source_name, target_doc=None):
             if currency:
                 target_doc.currency = currency
 
+            # Don't call update_taxes, we'll map them from source document
             update_taxes(
                 target_doc,
                 party=target_doc.supplier,
@@ -1689,6 +2133,7 @@ def make_inter_company_transaction(doctype, source_name, target_doc=None):
             if currency:
                 target_doc.currency = currency
 
+            # Don't call update_taxes, we'll map them from source document
             update_taxes(
                 target_doc,
                 party=target_doc.customer,
@@ -1702,6 +2147,11 @@ def make_inter_company_transaction(doctype, source_name, target_doc=None):
 
     def update_item(source, target, source_parent):
         target.qty = flt(source.qty) - received_items.get(source.name, 0.0)
+        
+        # For return invoices, ensure quantities are negative
+        if source_doc.is_return and target.qty > 0:
+            target.qty = -1 * abs(target.qty)
+        
         if source.doctype == "Purchase Order Item" and target.doctype == "Sales Order Item":
             target.purchase_order = source.parent
             target.purchase_order_item = source.name
@@ -1728,7 +2178,7 @@ def make_inter_company_transaction(doctype, source_name, target_doc=None):
             "area":"area"
         },
         "postprocess": update_item,
-        "condition": lambda doc: doc.qty > 0,
+        "condition": lambda doc: abs(doc.qty) > 0,
     }
 
     if doctype in ["Sales Invoice", "Sales Order"]:
@@ -1753,28 +2203,67 @@ def make_inter_company_transaction(doctype, source_name, target_doc=None):
             }
         )
 
+    # Define tax mapping for Sales Invoice to Purchase Invoice
+    def update_tax(source, target, source_parent):
+        # Copy tax details from source to target
+        target.charge_type = source.charge_type
+        target.row_id = source.row_id
+        target.included_in_print_rate = source.included_in_print_rate
+        target.included_in_paid_amount = source.included_in_paid_amount
+        target.cost_center = source.cost_center
+        
+    tax_field_map = {
+        "doctype": target_doctype + " Taxes and Charges",
+        "field_map": {
+            "charge_type": "charge_type",
+            "account_head": "account_head",
+            "description": "description",
+            "rate": "rate",
+            "tax_amount": "tax_amount",
+            "total": "total",
+            "cost_center": "cost_center",
+            "row_id": "row_id",
+            "included_in_print_rate": "included_in_print_rate",
+            "included_in_paid_amount": "included_in_paid_amount",
+        },
+        "postprocess": update_tax,
+    }
+
+    mapping_dict = {
+        doctype: {
+            "doctype": target_doctype,
+            "postprocess": update_details,
+            "set_target_warehouse": "set_from_warehouse",
+            "field_no_map": ["taxes_and_charges", "set_warehouse", "shipping_address","series_value","name","naming_series"],
+        },
+        doctype + " Item": item_field_map,
+    }
+    
+    # Add tax mapping for Sales Invoice
+    if doctype == "Sales Invoice":
+        mapping_dict["Sales Invoice Taxes and Charges"] = tax_field_map
+
     doclist = get_mapped_doc(
         doctype,
         source_name,
-        {
-            doctype: {
-                "doctype": target_doctype,
-                "postprocess": update_details,
-                "set_target_warehouse": "set_from_warehouse",
-                "field_no_map": ["taxes_and_charges", "set_warehouse", "shipping_address","series_value","name","naming_series"],
-            },
-            doctype + " Item": item_field_map,
-        },
+        mapping_dict,
         target_doc,
         set_missing_values,
     )
     
     doclist.cost_center=""
     doclist.update_stock=1
+    
+    # Ensure all items have required fields for validation
+    for item in doclist.items:
+        if not item.qty:
+            item.qty = 0
+        if source_doc.is_return and item.qty > 0:
+            item.qty = -1 * abs(item.qty)
+    
     doclist.insert()
 
     return doclist
-
 
 def get_received_items(reference_name, doctype, reference_fieldname):
     reference_field = "inter_company_invoice_reference"

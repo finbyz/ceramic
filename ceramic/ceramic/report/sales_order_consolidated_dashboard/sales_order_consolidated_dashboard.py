@@ -148,21 +148,32 @@ def execute(filters=None):
 
     if filters.get("item_group"):
         if isinstance(filters["item_group"], (list, tuple)):
-            filters["item_group"] = tuple(filters["item_group"])
+            item_groups = []
+            for ig in filters["item_group"]:
+                item_groups.extend(get_item_group_descendants(ig))
         else:
-            filters["item_group"] = (filters["item_group"],)
+            item_groups = get_item_group_descendants(filters["item_group"])
         item_group_condition = "AND i.item_group IN %(item_group)s"
         values["item_group"] = filters["item_group"]
 
     # Apply customer group filter
     customer_group_condition = ""
     if filters.get("customer_group"):
+        # Support both single and multiple item groups
         if isinstance(filters["customer_group"], (list, tuple)):
-            filters["customer_group"] = tuple(filters["customer_group"])
+            customer_group = []
+            for ig in filters["customer_group"]:
+                customer_group.extend(get_item_group_descendants(ig))
         else:
-            filters["customer_group"] = (filters["customer_group"],)
+            customer_group = get_item_group_descendants(
+                filters["customer_group"])
+
+        # Remove duplicates
+        customer_group = list(set(customer_group))
+
+        # Prepare for SQL or frappe.db.sql usage
         customer_group_condition = "AND so.customer_group IN %(customer_group)s"
-        values["customer_group"] = filters["customer_group"]
+        values["customer_group"] = tuple(customer_group)
 
     # Apply party_type and party filter
     party_condition = ""
@@ -249,6 +260,8 @@ def execute(filters=None):
         {customer_group_condition}
         {sales_head_condition}
         {company_condition}
+        {dispatch_person_condition}
+        {regional_manager_condition}
         GROUP BY so.name
     """, values, as_dict=True)
     # Return columns and data in the format Frappe expects
@@ -315,11 +328,20 @@ def get_custom_data(filters=None):
     # Apply item group filter
     item_group_condition = ""
     if filters.get("item_group"):
+        # Support both single and multiple item groups
         if isinstance(filters["item_group"], (list, tuple)):
-            filters["item_group"] = tuple(filters["item_group"])
+            item_groups = []
+            for ig in filters["item_group"]:
+                item_groups.extend(get_item_group_descendants(ig))
         else:
-            filters["item_group"] = (filters["item_group"],)
+            item_groups = get_item_group_descendants(filters["item_group"])
+
+        # Remove duplicates
+        item_groups = list(set(item_groups))
+
+        # Prepare for SQL or frappe.db.sql usage
         item_group_condition = "AND i.item_group IN %(item_group)s"
+        filters["item_group"] = tuple(item_groups)
 
     # Apply customer group filter
     customer_group_condition = ""
@@ -850,5 +872,21 @@ def get_descendants(sales_person):
 
     for child in children:
         names.extend(get_descendants(child))
+
+    return names
+
+
+def get_item_group_descendants(item_group):
+    """Recursively fetch all child item groups, including the given one."""
+    names = [item_group]
+
+    children = frappe.get_all(
+        "Item Group",
+        filters={"parent_item_group": item_group},
+        pluck="name"
+    )
+
+    for child in children:
+        names.extend(get_item_group_descendants(child))
 
     return names

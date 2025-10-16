@@ -43,6 +43,13 @@ frappe.query_reports["Sales Order Consolidated Dashboard"] = {
       label: "Company",
       fieldtype: "Link",
       options: "Company",
+      get_query: function () {
+        return {
+          filters: {
+            authority: "Unauthorized",
+          },
+        };
+      },
     },
     {
       fieldname: "customer_group",
@@ -167,6 +174,9 @@ frappe.query_reports["Sales Order Consolidated Dashboard"] = {
   },
 
   setup_charts: function (report) {
+    $("#custom-chart").empty();
+    $("#custom-stack-chart").empty();
+    $("#custom-stack-chart-balance_qty").empty();
     // Create charts container only once
     if (!report.page.wrapper.find(".custom-charts").length) {
       $(`
@@ -358,7 +368,7 @@ frappe.query_reports["Sales Order Consolidated Dashboard"] = {
                 );
 
                 let table_progress = total_qty
-                  ? Math.round((total_picked_qty / total_qty) * 100)
+                  ? Math.round((total_picked_qty / total_remaining) * 100)
                   : 0;
 
                 // ✅ Progress color for table total
@@ -600,47 +610,53 @@ frappe.query_reports["Sales Order Consolidated Dashboard"] = {
 
             let $primary = dialog.get_primary_btn();
             let $delivered = $(`
-  <button type="button" 
-          class="btn btn-sm"
-          style="margin-right:0.5rem; background-color:black; color:white;">
-    Show Delivered Item
-  </button>
-`);
+              <button type="button" 
+                      class="btn btn-sm"
+                      style="margin-right:0.5rem; background-color:black; color:white;">
+                Show Delivered Item
+              </button>
+            `);
             $delivered.insertBefore($primary);
 
-            // 🔹 Default: hide rows where remainingQty <= 0 (exclude "Consolidated Total" table)
+            // 🔹 Initially hide delivered rows & columns (for all tables, including Consolidated Total)
             dialog.$wrapper.find("table").each(function () {
               let $table = $(this);
 
-              // ❌ Skip Consolidated Total table
-              if ($table.prev("h5").text().trim() === "Consolidated Total") {
-                return;
-              }
+              // 🔹 Initially hide "Total Qty" & "Delivered Qty" columns (both header + body)
+              $table
+                .find(
+                  "th:nth-child(2), th:nth-child(3), td:nth-child(2), td:nth-child(3)"
+                )
+                .hide();
 
-              $table.find("tbody tr").each(function () {
-                let $row = $(this);
-                let remainingQty = parseFloat($row.find("td").eq(3).text()); // 4th column
-                if (!isNaN(remainingQty) && remainingQty <= 0) {
-                  $row.hide();
+              // Hide delivered rows (only for item tables)
+              if ($table.prev("h5").text().trim() !== "Consolidated Total") {
+                $table.find("tbody tr").each(function () {
+                  let $row = $(this);
+                  let remainingQty = parseFloat($row.find("td").eq(3).text()); // 4th column
+                  if (!isNaN(remainingQty) && remainingQty <= 0) {
+                    $row.hide();
+                  }
+                });
+
+                // Add "All delivered" message if needed
+                let hasRemaining = false;
+                $table.find("tbody tr").each(function () {
+                  let remainingQty = parseFloat(
+                    $(this).find("td").eq(3).text()
+                  );
+                  if (!isNaN(remainingQty) && remainingQty > 0) {
+                    hasRemaining = true;
+                    return false;
+                  }
+                });
+                if (!hasRemaining) {
+                  $table.after(`
+                    <div class="text-center text-muted mt-3 all-delivered-msg">
+                      <b>All Items are Delivered</b>
+                    </div>
+                  `);
                 }
-              });
-
-              // ✅ Check if any rows have remainingQty > 0
-              let hasRemaining = false;
-              $table.find("tbody tr").each(function () {
-                let remainingQty = parseFloat($(this).find("td").eq(3).text());
-                if (!isNaN(remainingQty) && remainingQty > 0) {
-                  hasRemaining = true;
-                  return false;
-                }
-              });
-
-              if (!hasRemaining) {
-                $table.after(`
-      <div class="text-center text-muted mt-3 all-delivered-msg">
-        <b>All Items are Delivered</b>
-      </div>
-    `);
               }
             });
 
@@ -652,6 +668,13 @@ frappe.query_reports["Sales Order Consolidated Dashboard"] = {
                 dialog.$wrapper.find("table").each(function () {
                   let $table = $(this);
 
+                  // 🔹 Hide "Total Qty" & "Delivered Qty" columns (index 1 & 2)
+                  $table
+                    .find(
+                      "th:nth-child(2), th:nth-child(3), td:nth-child(2), td:nth-child(3)"
+                    )
+                    .hide();
+
                   // ❌ Skip Consolidated Total table
                   if (
                     $table.prev("h5").text().trim() === "Consolidated Total"
@@ -661,7 +684,7 @@ frappe.query_reports["Sales Order Consolidated Dashboard"] = {
 
                   $table.find("tbody tr").each(function () {
                     let $row = $(this);
-                    let remainingQty = parseFloat($row.find("td").eq(3).text());
+                    let remainingQty = parseFloat($row.find("td").eq(3).text()); // 4th column
                     if (!isNaN(remainingQty) && remainingQty <= 0) {
                       $row.hide();
                     }
@@ -684,10 +707,10 @@ frappe.query_reports["Sales Order Consolidated Dashboard"] = {
 
                   if (!hasRemaining) {
                     $table.after(`
-                      <div class="text-center text-muted mt-3 all-delivered-msg">
-                        <b>All Items are Delivered</b>
-                      </div>
-                    `);
+          <div class="text-center text-muted mt-3 all-delivered-msg">
+            <b>All Items are Delivered</b>
+          </div>
+        `);
                   }
                 });
               } else {
@@ -698,6 +721,13 @@ frappe.query_reports["Sales Order Consolidated Dashboard"] = {
 
                 // 🔹 Remove "All Items Delivered" message
                 dialog.$wrapper.find(".all-delivered-msg").remove();
+
+                // 🔹 Show "Total Qty" & "Delivered Qty" columns again
+                dialog.$wrapper
+                  .find(
+                    "th:nth-child(2), th:nth-child(3), td:nth-child(2), td:nth-child(3)"
+                  )
+                  .show();
               }
             });
           } else {
@@ -736,13 +766,18 @@ frappe.query_reports["Sales Order Consolidated Dashboard"] = {
 
     let promises = companies.map((comp) => {
       return frappe.db.get_value("Company", comp, "abbr").then((r) => {
+        let abbr;
+
         if (r && r.message && r.message.abbr) {
-          abbrMap[comp] = r.message.abbr;
-          reverseMap[r.message.abbr] = comp;
+          abbr = r.message.abbr;
+          // Remove the last letter from the abbr
+          abbr = abbr.slice(0, -1); // remove last "T"
         } else {
-          abbrMap[comp] = comp;
-          reverseMap[comp] = comp;
+          abbr = comp;
         }
+
+        abbrMap[comp] = abbr;
+        reverseMap[abbr] = comp;
       });
     });
 
@@ -888,13 +923,18 @@ frappe.query_reports["Sales Order Consolidated Dashboard"] = {
 
     let promises = companies.map((comp) => {
       return frappe.db.get_value("Company", comp, "abbr").then((r) => {
+        let abbr;
+
         if (r && r.message && r.message.abbr) {
-          abbrMap[comp] = r.message.abbr;
-          reverseMap[r.message.abbr] = comp;
+          abbr = r.message.abbr;
+          // Remove the last letter from the abbr
+          abbr = abbr.slice(0, -1); // remove last "T"
         } else {
-          abbrMap[comp] = comp;
-          reverseMap[comp] = comp;
+          abbr = comp;
         }
+
+        abbrMap[comp] = abbr;
+        reverseMap[abbr] = comp;
       });
     });
 
@@ -1338,7 +1378,7 @@ function buildSalesOrderHtml(data, mode) {
                 <th>Picked Qty</th>
                 <th>Picked Weight</th>
                 <th>Pending Pick Qty</th>
-                <th>Progress</th>
+                <th>% Picked</th>
               </tr>
             </thead>
             <tbody>${rows}</tbody>
