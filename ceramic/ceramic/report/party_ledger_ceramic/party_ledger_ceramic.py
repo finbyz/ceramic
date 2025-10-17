@@ -477,7 +477,13 @@ def get_result(filters, account_details):
     # IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer,
     data = frappe.db.sql(f"""
         SELECT 
-            gle.name, gle.posting_date, gle.account, gle.party_type, gle.party, sum(gle.debit) as debit, sum(gle.credit) as credit,
+            gle.name, gle.posting_date, gle.account, gle.party_type, gle.party,
+            CASE 
+                WHEN gle.party_type = 'Customer' THEN cust.customer_name
+                WHEN gle.party_type = 'Supplier' THEN supp.supplier_name
+                ELSE gle.party
+            END as party_name,
+            sum(gle.debit) as debit, sum(gle.credit) as credit,
             gle.voucher_type, gle.voucher_no, SUM(gle.debit - gle.credit) AS balance, gle.cost_center, gle.company,
             IFNULL(IF(jv.primary_customer = '', null, jv.primary_customer), IFNULL(IF(si.primary_customer = '', null, si.primary_customer), IFNULL(IF(pe.primary_customer = '', null, pe.primary_customer), gle.party))) as primary_customer,
             IFNULL(pi.total_qty, IFNULL(si.total_qty, 0)) as qty,
@@ -492,6 +498,8 @@ def get_result(filters, account_details):
             LEFT JOIN `tabSales Invoice` as si on si.name = gle.voucher_no
             LEFT JOIN `tabPurchase Invoice` as pi on pi.name = gle.voucher_no
             LEFT JOIN `tabPayment Entry` as pe on pe.name = gle.voucher_no
+            LEFT JOIN `tabCustomer` as cust on cust.name = gle.party AND gle.party_type = 'Customer'
+            LEFT JOIN `tabSupplier` as supp on supp.name = gle.party AND gle.party_type = 'Supplier'
         WHERE
             gle.is_cancelled = 0 and (gle.transaction_status = 'New' or gle.transaction_status IS NULL)
             {conditions}

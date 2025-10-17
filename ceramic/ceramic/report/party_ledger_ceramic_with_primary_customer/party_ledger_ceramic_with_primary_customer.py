@@ -316,11 +316,26 @@ def get_party_wise_closing(filters):
         total_balance = flt(total_data_map.get(party).get('balance'), 2) if total_data_map.get(party) else 0
 
         if auth_balance:
+            # Determine the name field based on party type
+            if filters.get("party_type") == "Customer":
+                name_field = "customer_name"
+            elif filters.get("party_type") == "Supplier":
+                name_field = "supplier_name"
+            elif filters.get("party_type") == "Employee":
+                name_field = "employee_name"
+            else:
+                name_field = "party_name"
+
+            # Fetch the display name safely
+            party_display_name = frappe.db.get_value(filters.party_type, party, name_field) or party
+
             data += [{
-                "voucher_no": 'Closing',
+                "voucher_no": "Closing",
                 "party": party,
-                "billed_balance": auth_balance		
+                name_field: party_display_name,
+                "billed_balance": auth_balance
             }]
+
             # data += [{
             # 	"voucher_no": 'Closing',
             # 	"party": party,
@@ -1320,9 +1335,9 @@ def save_report(filters, data):
 							{% endif %}
 
 							{% if entry.voucher_no == "Closing" %}
-								<strong>{{ entry.voucher_no }}</strong> <br>[{{ entry.party_name }}]
+								<strong>{{ entry.voucher_no }}</strong> <br>[{{ entry.party }}]
 							{% else %}
-								[{{ entry.voucher_no_trim }}]
+								[{{ entry.voucher_no_trim if entry.voucher_no_trim else '' }}]
 							{% endif %}
 
 							{% if (entry.billed_credit or entry.billed_debit) and entry.voucher_type in ["Payment Entry", "Journal Entry", "Primary Customer Payment", "Sales Invoice", "Purchase Invoice"] %}
@@ -1394,12 +1409,12 @@ def save_report(filters, data):
 
 			<td width="5%" valign="top">
 				{% if loop.index0 != (data|length - 1) %}
-					<div style="font-size:16px;" align="right">
-						<strong>{{ frappe.utils.fmt_money(entry.total_balance) }}</strong>
-					</div>
-					<p align="right"> <span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_balance) }}</p>
-					<p align="right"><span style="float:left;font-weight:bold">Cash:</span> {{ frappe.utils.fmt_money(entry.cash_balance) }}</p>
-				{% endif %}
+                <div style="font-size:16px;" align="right">
+                    <strong>{{ frappe.utils.fmt_money(entry.total_balance or 0) }}</strong>
+                </div>
+                <p align="right"> <span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_balance or 0) }}</p>
+                <p align="right"><span style="float:left;font-weight:bold">Cash:</span> {{ frappe.utils.fmt_money(entry.cash_balance or 0) }}</p>
+                {% endif %}
 			</td>
 		</tr>
 		{% endfor %}

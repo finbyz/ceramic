@@ -122,7 +122,26 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 	],
 	onload: function(report){
 		report.page.add_inner_button(__("Save Report"), function () {
+      const button = report.page.inner_toolbar.find(`button:contains("${__("Save Report")}")`);
+      
+      // Disable the button immediately
+      button.prop('disabled', true);
+
+	  frappe.show_alert({ 
+          message: __("Saving Report..."), 
+          indicator: "green" 
+        });
+      
+      // Set a timeout to show alert after 5 seconds
+      const timeoutId = setTimeout(function() {
+        frappe.show_alert({ 
+          message: __("Working on report link..."), 
+          indicator: "green" 
+        });
+      }, 5000);
+      
       const report_data = report.data || []; // get the already loaded report data
+	  const filters = report.get_values(); 
 
       frappe.call({
         method:
@@ -132,38 +151,75 @@ frappe.query_reports["Party Ledger Ceramic"] = {
           data: report_data, // pass rows to server
         },
         callback: function (r) {
-		console.log(r);
-		if (!r.exc && r.message && r.message.status === "success") {
-				const file_url = r.message.file_url;
 
-				const message_html = `
-					<div>
-						<p>${__("Report saved successfully!")}<br><br>
-						<a href="${file_url}" target="_blank">${file_url}</a></p>
-						<br>
-						<button class="btn btn-primary copy-url-btn">${__("Copy Link")}</button>
-					</div>
-				`;
-
-				const d = frappe.msgprint({
-					title: __("Success"),
-					indicator: "green",
-					message: message_html,
-				});
-
-				// Add event listener for the copy button after rendering
-				d.$wrapper.find(".copy-url-btn").on("click", async function () {
-					try {
-						await navigator.clipboard.writeText(file_url);
-						frappe.show_alert({ message: __("Link copied to clipboard!"), indicator: "green" });
-					} catch (err) {
-						console.error("Clipboard copy failed", err);
-						frappe.show_alert({ message: __("Failed to copy link"), indicator: "red" });
-					}
-				});
+			if (r.exc) {
+				frappe.msgprint(r.exc);
 			}
+          // Clear the timeout since we got a response
+          clearTimeout(timeoutId);
 
-		},
+		  frappe.show_alert({ 
+			message: __("Report Saved"), 
+			indicator: "green" 
+			});
+          
+          console.log(r);
+          if (!r.exc && r.message && r.message.status === "success") {
+            const file_url = r.message.file_url;
+
+            const party_display = filters.party 
+            ? filters.party 
+            : `All ${filters.party_type}`;
+
+          const expiry_raw = frappe.datetime.add_days(frappe.datetime.get_today(), 2);
+			const expiry_date = frappe.datetime.str_to_obj(expiry_raw);
+
+			// Format as DD-MM-YYYY
+			const formatted_expiry = `${String(expiry_date.getDate()).padStart(2, '0')}-${String(expiry_date.getMonth() + 1).padStart(2, '0')}-${expiry_date.getFullYear()}`;
+
+
+          const message_html = `
+            <div>
+              <p>${__("Report saved successfully!")}<br><br></p>
+              <p>Party: ${party_display}</p>
+              <p>Expiry: ${formatted_expiry}</p>
+              <p><a href="${file_url}" target="_blank">${file_url}</a></p>
+              <br>
+              <button class="btn btn-primary copy-url-btn">${__("Copy Details")}</button>
+            </div>
+          `;
+
+            const d = frappe.msgprint({
+              title: __("Success"),
+              indicator: "green",
+              message: message_html,
+            });
+
+            // Add event listener for the copy button after rendering
+            d.$wrapper.find(".copy-url-btn").on("click", async function () {
+            const copy_text = 
+			`Party: ${party_display}\nExpiry: ${formatted_expiry}\nLink: ${file_url}`;
+
+				try {
+				await navigator.clipboard.writeText(copy_text);
+				frappe.show_alert({ message: __("Details copied to clipboard!"), indicator: "green" });
+				} catch (err) {
+				console.error("Clipboard copy failed", err);
+				frappe.show_alert({ message: __("Failed to copy details"), indicator: "red" });
+				}
+			});
+          }
+          
+          // Re-enable the button after msgprint is shown
+          button.prop('disabled', false);
+        },
+        error: function() {
+          // Clear the timeout on error too
+          clearTimeout(timeoutId);
+          
+          // Re-enable button even if there's an error
+          button.prop('disabled', false);
+        }
       });
     });
 
