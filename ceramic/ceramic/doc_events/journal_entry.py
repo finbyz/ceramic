@@ -335,6 +335,12 @@ def on_submit(self, method=None):
     Automatically create Journal Entry in alternate company on submit
     """
     # Check if alternate company is configured
+    company_authority = frappe.db.get_value("Company",self.company,"authority")
+    if company_authority == "Unauthorized":
+        for d in self.accounts:
+            if d.party != self.primary_customer:
+                frappe.throw("Primary Customer and Account Party same for an Unauthorized Company.")
+
     alt_company = frappe.db.get_value("Company", self.company, "alternate_company")
     
     # Only proceed if alternate company exists and JV ref is not already set
@@ -398,7 +404,7 @@ def _create_alternate_journal_entry(source_name):
                 else:
                     frappe.throw(f"Mapped {doctype} '{mapped_val}' does not exist in company {target_company}")
         return value
-
+    
     def account_details(source_doc, target_doc, source_parent):
         # Get company abbreviations
         source_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
@@ -413,7 +419,15 @@ def _create_alternate_journal_entry(source_name):
 
         # Copy party details
         target_doc.party_type = source_doc.party_type
-        target_doc.party = source_doc.party
+        
+        # Use primary_customer if available and account is receivable/payable type
+        if (source_parent.get("primary_customer") and 
+            source_doc.party_type == "Customer" and
+            source_doc.party):
+            # Only override if the original party was set and matches customer type
+            target_doc.party = source_parent.primary_customer
+        else:
+            target_doc.party = source_doc.party
         
         # Map cost center if exists
         if source_doc.cost_center:
@@ -430,6 +444,37 @@ def _create_alternate_journal_entry(source_name):
             target_doc.against = ", ".join(against_accounts) if against_accounts else None
         else:
             target_doc.against = source_doc.get("against")
+    # def account_details(source_doc, target_doc, source_parent):
+    #     # Get company abbreviations
+    #     source_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
+    #     target_abbr = frappe.db.get_value("Company", alt_company, "abbr")
+
+    #     # Map account
+    #     target_doc.account = map_with_abbr(source_doc.account, "Account", source_abbr, target_abbr, alt_company)
+
+    #     # Copy amounts
+    #     target_doc.debit = source_doc.debit
+    #     target_doc.credit = source_doc.credit
+
+    #     # Copy party details
+    #     target_doc.party_type = source_doc.party_type
+    #     target_doc.party = source_doc.party
+        
+    #     # Map cost center if exists
+    #     if source_doc.cost_center:
+    #         target_doc.cost_center = map_with_abbr(source_doc.cost_center, "Cost Center", source_abbr, target_abbr, alt_company)
+
+    #     # Map 'against' field (comma-separated accounts)
+    #     if source_doc.get("against"):
+    #         against_accounts = []
+    #         for acc in str(source_doc.against).split(","):
+    #             acc = acc.strip()
+    #             if acc:
+    #                 mapped_acc = map_with_abbr(acc, "Account", source_abbr, target_abbr, alt_company)
+    #                 against_accounts.append(mapped_acc)
+    #         target_doc.against = ", ".join(against_accounts) if against_accounts else None
+    #     else:
+    #         target_doc.against = source_doc.get("against")
 
     # Define mapping
     fields = {
