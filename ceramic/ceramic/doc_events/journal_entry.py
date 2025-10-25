@@ -335,11 +335,20 @@ def on_submit(self, method=None):
     Automatically create Journal Entry in alternate company on submit
     """
     # Check if alternate company is configured
-    company_authority = frappe.db.get_value("Company",self.company,"authority")
-    if company_authority == "Unauthorized":
-        for d in self.accounts:
-            if d.party != self.primary_customer:
-                frappe.throw("Primary Customer and Account Party same for an Unauthorized Company.")
+    company_authority = frappe.db.get_value("Company", self.company, "authority")
+    company_abbr = frappe.db.get_value("Company", self.company, "abbr")
+
+    if company_authority == "Unauthorized" and self.accounts:
+        # Take only the first child row
+        first_row = self.accounts[0]
+        expected_debtors_account = f"Debtors - {company_abbr}"
+
+        if first_row.account == expected_debtors_account and first_row.company == self.company:
+            if first_row.party != self.primary_customer:
+                frappe.throw(
+                    f"For an Unauthorized Company, when the first Account is '{expected_debtors_account}', "
+                    "the Primary Customer and Account Party must be the same."
+                )
 
     alt_company = frappe.db.get_value("Company", self.company, "alternate_company")
     
