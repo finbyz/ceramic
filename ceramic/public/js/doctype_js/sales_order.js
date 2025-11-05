@@ -1389,13 +1389,13 @@ uom:function(frm,cdt,cdn){
 }
 });
 
-cur_frm.fields_dict.sales_team.grid.get_field("company_").get_query = function(doc) {
-    return {
-        "filters": [
-                ["authority", "in", ["Authorized"]]
-        ]
-    };
-};
+// cur_frm.fields_dict.sales_team.grid.get_field("company_").get_query = function(doc) {
+//     return {
+//         "filters": [
+//                 ["authority", "in", ["Authorized"]]
+//         ]
+//     };
+// };
 
 frappe.ui.form.on("Sales Order",{
 	unpick_all(frm) {

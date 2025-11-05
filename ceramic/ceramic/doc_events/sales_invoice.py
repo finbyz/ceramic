@@ -714,36 +714,59 @@ def validate(self, method):
     #     frappe.db.set_value("Sales Invoice", self.name, "series_value", self.series_value)
 
 def copy_tax_amount_from_si_ref(target):
-    """Copy tax amounts from si_ref invoice to current invoice by matching account_head"""
-    
+    """Copy tax amounts from si_ref invoice to current invoice by matching account_head.
+       If target.is_return == 1, set all charge types to 'Actual'.
+       If any source charge_type is 'On Previous Row Amount' or 'On Previous Row Total',
+       clear row_id before setting charge_type to 'Actual'.
+    """
+
     if not target.si_ref:
         return
     
-    # Get the source invoice (si_ref)
+    # Get source invoice (the original one referenced by si_ref)
     source = frappe.get_doc("Sales Invoice", target.si_ref)
-    
     if not source.taxes:
         return
-    
+
     target_company_abbr = frappe.db.get_value("Company", target.company, "abbr")
     source_company_abbr = frappe.db.get_value("Company", source.company, "abbr")
-    
+
     for target_tax in target.taxes:
         matched = False
         for source_tax in source.taxes:
             source_account_mapped = source_tax.account_head.replace(source_company_abbr, target_company_abbr)
-            
+
             if target_tax.account_head == source_account_mapped:
-                # target_tax.charge_type = "Actual"
-                # target_tax.row_id = None
-                # if source_tax.tax_amount != 0:
-                target_tax.rate = source_tax.rate
-                target_tax.tax_amount = source_tax.tax_amount
+                # ✅ Copy tax rate and amount
+                target_tax.rate = source_tax.rate or 0
+                target_tax.tax_amount = source_tax.tax_amount or 0
+                target_tax.description = source_tax.description or target_tax.description
+
+                # ✅ Adjust cost center abbreviation if needed
+                if source_tax.cost_center:
+                    target_tax.cost_center = source_tax.cost_center.replace(
+                        source_company_abbr, target_company_abbr
+                    )
+
+                # ✅ Handle charge_type logic for return invoices
+                if target.is_return == 1:
+                    # If source was dependent on previous row, clear row_id
+                    if source_tax.charge_type in ("On Previous Row Amount", "On Previous Row Total"):
+                        target_tax.row_id = None
+                    
+                    # Force all to Actual
+                    target_tax.charge_type = "Actual"
+
                 matched = True
-        
-        # if not matched:
-        #     target_tax.charge_type = "Actual"
-        #     target_tax.row_id = None
+                break
+
+    # ✅ As safety, if is_return == 1 ensure every row is Actual
+    if target.is_return == 1:
+        for t in target.taxes:
+            t.charge_type = "Actual"
+            if t.row_id:
+                t.row_id = None
+
             
 def get_formatted(value, obj, field_name):
     """

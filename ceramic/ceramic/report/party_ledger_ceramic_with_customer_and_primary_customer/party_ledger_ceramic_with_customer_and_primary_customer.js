@@ -47,11 +47,14 @@ frappe.query_reports["Party Ledger Ceramic with Customer and Primary Customer"] 
 			});
           
           console.log(r);
+		  let fieldname = filters.party_type.toLowerCase() + "_name";
+		  frappe.db.get_value(filters.party_type, filters.party, fieldname)
+    .then(fetched_party => {
           if (!r.exc && r.message && r.message.status === "success") {
             const file_url = r.message.file_url;
 
             const party_display = filters.party 
-            ? filters.party 
+            ? fetched_party.message[fieldname] 
             : `All ${filters.party_type}`;
 
           const expiry_raw = frappe.datetime.add_days(frappe.datetime.get_today(), 2);
@@ -92,7 +95,7 @@ frappe.query_reports["Party Ledger Ceramic with Customer and Primary Customer"] 
 				}
 			});
           }
-          
+		});
           // Re-enable the button after msgprint is shown
           button.prop('disabled', false);
         },

@@ -419,6 +419,7 @@ def create_test_purchase_invoices(docnames):
                 target.pi_ref = doc.name
                 target.authority = "Unauthorized"
                 target.update_stock = 1
+                target.is_return = doc.is_return
                 target.bill_no = doc.bill_no
                 target.bill_date = doc.bill_date
                 target.transporter = doc.transporter
@@ -444,7 +445,11 @@ def create_test_purchase_invoices(docnames):
                     target.taxes_and_charges_added = source.taxes_and_charges_added
                 for index, tax in enumerate(source.taxes):
                     target.taxes[index].charge_type = "Actual"
-                    target.taxes[index].account_head = tax.account_head.replace(source_company_abbr, target_company_abbr)
+                    if tax.account_head:
+                        target.taxes[index].account_head = tax.account_head.replace(source_company_abbr, target_company_abbr)
+                    else:
+                        target.taxes[index].account_head = None
+
                     if tax.cost_center:
                         target.taxes[index].cost_center = tax.cost_center.replace(source_company_abbr, target_company_abbr)
 
@@ -555,6 +560,7 @@ def create_test_purchase_invoice(docname):
             target.authority = "Unauthorized"
             target.update_stock = 1
             target.bill_no = doc.bill_no
+            target.is_return = doc.is_return
             target.bill_date = doc.bill_date
             target.transporter = doc.transporter
             target.gst_transporter_id = doc.gst_transporter_id

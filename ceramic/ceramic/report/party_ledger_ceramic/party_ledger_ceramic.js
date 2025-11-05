@@ -166,54 +166,66 @@ frappe.query_reports["Party Ledger Ceramic"] = {
           console.log(r);
           if (!r.exc && r.message && r.message.status === "success") {
             const file_url = r.message.file_url;
+				 getPartyName(filters.party_type, filters.primary_customer).then(function(partyName) {
+            console.log("Party Name:", partyName);
 
-            const party_display = filters.party 
-            ? filters.party 
-            : `All ${filters.party_type}`;
+            // ✅ FIXED: use the fetched partyName instead of filters.primary_customer
+            const party_display = partyName 
+                ? partyName 
+                : `All ${filters.party_type}`;
 
-          const expiry_raw = frappe.datetime.add_days(frappe.datetime.get_today(), 2);
-			const expiry_date = frappe.datetime.str_to_obj(expiry_raw);
+            const expiry_raw = frappe.datetime.add_days(frappe.datetime.get_today(), 2);
+            const expiry_date = frappe.datetime.str_to_obj(expiry_raw);
 
-			// Format as DD-MM-YYYY
-			const formatted_expiry = `${String(expiry_date.getDate()).padStart(2, '0')}-${String(expiry_date.getMonth() + 1).padStart(2, '0')}-${expiry_date.getFullYear()}`;
+            // Format as DD-MM-YYYY
+            const formatted_expiry = `${String(expiry_date.getDate()).padStart(2, '0')}-${String(expiry_date.getMonth() + 1).padStart(2, '0')}-${expiry_date.getFullYear()}`;
 
-
-          const message_html = `
-            <div>
-              <p>${__("Report saved successfully!")}<br><br></p>
-              <p>Party: ${party_display}</p>
-              <p>Expiry: ${formatted_expiry}</p>
-              <p><a href="${file_url}" target="_blank">${file_url}</a></p>
-              <br>
-              <button class="btn btn-primary copy-url-btn">${__("Copy Details")}</button>
-            </div>
-          `;
+            const message_html = `
+                <div>
+                    <p>${__("Report saved successfully!")}<br><br></p>
+                    <p>Party: ${party_display}</p>
+                    <p>Expiry: ${formatted_expiry}</p>
+                    <p><a href="${file_url}" target="_blank">${file_url}</a></p>
+                    <br>
+                    <button class="btn btn-primary copy-url-btn">${__("Copy Details")}</button>
+                </div>
+            `;
 
             const d = frappe.msgprint({
-              title: __("Success"),
-              indicator: "green",
-              message: message_html,
+                title: __("Success"),
+                indicator: "green",
+                message: message_html,
             });
 
             // Add event listener for the copy button after rendering
-            d.$wrapper.find(".copy-url-btn").on("click", async function () {
-            const copy_text = 
-			`Party: ${party_display}\nExpiry: ${formatted_expiry}\nLink: ${file_url}`;
+            d.$wrapper.find(".copy-url-btn").on("click", function () {
+                const copy_text = `Party: ${party_display}\nExpiry: ${formatted_expiry}\nLink: ${file_url}`;
 
-				try {
-				await navigator.clipboard.writeText(copy_text);
-				frappe.show_alert({ message: __("Details copied to clipboard!"), indicator: "green" });
-				} catch (err) {
-				console.error("Clipboard copy failed", err);
-				frappe.show_alert({ message: __("Failed to copy details"), indicator: "red" });
-				}
-			});
-          }
-          
-          // Re-enable the button after msgprint is shown
-          button.prop('disabled', false);
-        },
-        error: function() {
+                navigator.clipboard.writeText(copy_text)
+                    .then(() => {
+                        frappe.show_alert({ message: __("Details copied to clipboard!"), indicator: "green" });
+                    })
+                    .catch((err) => {
+                        console.error("Clipboard copy failed", err);
+                        frappe.show_alert({ message: __("Failed to copy details"), indicator: "red" });
+                    });
+            });
+
+            // Re-enable the button after msgprint is shown
+            button.prop('disabled', false);
+        })
+        .catch(function(err) {
+            console.error("Failed to get party name:", err);
+            frappe.show_alert({ message: __("Failed to get party name"), indicator: "red" });
+            button.prop('disabled', false);
+        });
+
+    } else {
+        // Re-enable button even if message status is not success
+        button.prop('disabled', false);
+    }
+},
+		error: function() {
           // Clear the timeout on error too
           clearTimeout(timeoutId);
           
@@ -419,3 +431,36 @@ frappe.realtime.on("whatsapp_error", (data) => {
         indicator: data.indicator || 'green'
     });
 });
+
+async function getPartyName(party_type, party_id) {
+    let doctype, name_field;
+
+    if (party_type === "Customer") {
+        doctype = "Customer";
+        name_field = "customer_name";
+    } else if (party_type === "Supplier") {
+        doctype = "Supplier";
+        name_field = "supplier_name";
+    } else {
+        throw new Error("Invalid party type");
+    }
+
+    try {
+        const r = await frappe.call({
+            method: "frappe.client.get",
+            args: {
+                doctype: doctype,
+                name: party_id
+            }
+        });
+
+        if (r.message && r.message[name_field]) {
+            return r.message[name_field];
+        } else {
+            return null;
+        }
+    } catch (error) {
+        console.error("Error fetching party name:", error);
+        return null;
+    }
+}

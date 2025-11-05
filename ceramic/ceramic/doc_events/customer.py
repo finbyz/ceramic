@@ -33,7 +33,7 @@ def before_validate(self, method):
 def validate(self, method):
 	if self.is_primary_customer:
 		self.primary_customer = self.name or self.customer_name
-	validate_company(self)
+	# validate_company(self)
 
 def validate_name(self):
 	if "'" in self.customer_name:

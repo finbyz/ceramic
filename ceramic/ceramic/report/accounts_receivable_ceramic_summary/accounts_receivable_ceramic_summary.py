@@ -45,7 +45,9 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 				row.party_name = frappe.get_cached_value(self.party_type, party, scrub(self.party_type) + "_name")
 
 			row.update(party_dict)
-
+			reco_map_data = self.get_account_reco_details()
+			if reco_map_data.get(row.primary_customer):
+				row.reco_date = reco_map_data[row.primary_customer].reco_date
 			if args.get("range_wise_data"):
 				party_wise_balance_dict = self.party_wise_balance_data.get(row.party)
 				party_wise_credit_debit_dict = self.party_wise_credit_debit_data.get(row.party)
@@ -76,7 +78,7 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 				row.range2 = max(0,balance_range2 - credit_debit_range2)
 				row.range3 = max(0,balance_range3 - credit_debit_range3)
 				row.range4 = max(0,balance_range4 - credit_debit_range4)
-
+			
 			self.data.append(row)
 			self.data = sorted(self.data, key = lambda i: (i['primary_customer'], i['party'])) 
 
@@ -144,7 +146,15 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 
 			# set territory, customer_group, sales person etc
 			self.set_party_details(d)
+	def get_account_reco_details(self):
+		data = frappe.db.sql("""SELECT parent as customer,account_reco_date as reco_date,reconciled_amount as reco_amount
+		from `tabSales Team` where account_reco_date is not null and reconciled_amount != 0 and parenttype = 'Customer'""", as_dict = True)
 
+		reco_map = {}
+		for row in data:
+			reco_map[row.customer] = row
+		return reco_map
+	
 	def init_party_total(self, row):
 		self.party_total.setdefault(row.party+(row.primary_customer or ''), frappe._dict({
 			"party": row.party,
@@ -185,6 +195,7 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 		self.add_column(label=_(self.party_type), fieldname='party',
 			fieldtype='Link', options=self.party_type, width=180)
 		self.add_column(_('Primary Customer'), fieldname='primary_customer', fieldtype='Data')
+		self.add_column(label=_('Reco Date'), fieldname='reco_date', fieldtype='Date', width=100)
 		self.add_column(_('Bank Outstanding Amoun'), fieldname='bank_outstanding')
 		self.add_column(_('Cash Outstanding Amount'), fieldname='cash_outstanding')
 		self.add_column(_('Total Outstanding Amount'), fieldname='outstanding')

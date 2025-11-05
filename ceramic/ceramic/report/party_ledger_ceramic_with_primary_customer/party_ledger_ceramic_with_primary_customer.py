@@ -1299,20 +1299,20 @@ def save_report(filters, data):
 						<strong>Opening Balance</strong>
 					</p>
 				</td>
-			{% elif loop.index0 == (data|length - 3) %}
+			{% elif loop.index0 == (data|length - 4) %}
 				<td width="16%" valign="top" colspan="2">
 					<p  align="center">
 						<b><strong>Total</strong></b>
 					</p>
 				</td>
-			{% elif loop.index0 == (data|length - 2) %}
+			{% elif loop.index0 == (data|length - 3) %}
 				<td width="16%" valign="top" colspan="2">
 					<p s align="center">
 						<b><strong>Closing Balance</strong></b>
 					</p>
 				</td>
+			{% elif loop.index0 == (data|length - 2) %}
 			{% elif loop.index0 == (data|length - 1) %}
-				<td width="16%" valign="top" colspan="2"></td>
 			{% else %}
 				<td width="6%">
 					<p >
@@ -1352,8 +1352,9 @@ def save_report(filters, data):
 				</td>
 			{% endif %}
 
+            {% if loop.index0 not in [(data|length - 2), (data|length - 1)] %}
 			<td width="8%" valign="top">
-				{% if loop.index0 not in [0, (data|length - 2), (data|length - 1)] %}
+                    {% if loop.index0 not in [0, (data|length - 3)] %}
 					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
 						{% if entry.billed_debit %}
 							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
@@ -1378,10 +1379,12 @@ def save_report(filters, data):
 						{% endif %}
 					{% endif %}
 				{% endif %}
+				{% endif %}
 			</td>
 
+            {% if loop.index0 not in [(data|length - 2), (data|length - 1)] %}
 			<td width="12%" valign="top">
-				{% if loop.index0 not in [0, (data|length - 2), (data|length - 1)] %}
+                    {% if loop.index0 not in [0, (data|length - 3)] %}
 					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
 						{% if entry.cash_credit %}
 							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
@@ -1405,10 +1408,11 @@ def save_report(filters, data):
 						{% endif %}
 					{% endif %}
 				{% endif %}
+				{% endif %}
 			</td>
 
+				{% if loop.index0 not in [ (data|length - 1), (data|length - 2)] %}
 			<td width="5%" valign="top">
-				{% if loop.index0 != (data|length - 1) %}
                 <div style="font-size:16px;" align="right">
                     <strong>{{ frappe.utils.fmt_money(entry.total_balance or 0) }}</strong>
                 </div>

@@ -115,7 +115,7 @@ frappe.query_reports["Party Ledger Ceramic v2"] = {
 			"label": __("Company"),
 			"fieldtype": "Link",
 			"options": "Company",
-			"default": frappe.defaults.get_user_default("Company"),
+			// "default": frappe.defaults.get_user_default("Company"),
 			"reqd": 1,
 			get_query: () => {
 				var company = frappe.query_report.get_filter_value('company');
@@ -337,8 +337,9 @@ frappe.query_reports["Party Ledger Ceramic v2"] = {
 //     );
 // }
 
-
 function create_account_reco_entry(party, company, posting_date, total_balance) {
+    console.log("🔍 Filter Company (frontend):", company);
+
     frappe.confirm(
         `Are you sure you want to mark Account Tallied for ${party}?`,
         () => {
@@ -346,21 +347,20 @@ function create_account_reco_entry(party, company, posting_date, total_balance) 
                 method: "ceramic.ceramic.report.party_ledger_ceramic_v2.party_ledger_ceramic_v2.create_account_reco_entry_backend",
                 args: {
                     party: party,
-                    company: company,
+                    company: company, // <- make sure this is the correct filter value
                     posting_date: posting_date,
                     total_balance: total_balance
                 },
                 callback: function (r) {
                     if (!r.exc) {
-                        frappe.msgprint(__('Account reconciliation updated for ') + party);
-                        // Optional: Refresh the report
+                        frappe.msgprint(__('✅ Account reconciliation updated for ') + party);
                         frappe.ui.toolbar.clear_cache();
                     } else {
-                        frappe.msgprint(__('Error updating account reconciliation'));
+                        frappe.msgprint(__('❌ Error updating account reconciliation'));
                     }
                 },
                 error: function (r) {
-                    frappe.msgprint(__('Error occurred while updating account reconciliation'));
+                    frappe.msgprint(__('⚠️ Error occurred while updating account reconciliation'));
                 }
             });
         },
