@@ -1110,7 +1110,7 @@ frappe.ui.form.on('Sales Invoice', {
         callback: function(r) {
             if (!r.exc && r.message && r.message.name) {
                 const invoice_name = r.message.name;
-                console.log("Testing Sales Invoice", invoice_name);
+                // console.log("Testing Sales Invoice", invoice_name);
                 frappe.show_alert({
                     message: __('Sales Invoice {0} created successfully! Redirecting...', [invoice_name]),
                     title: __('Sales Invoice Created'),
@@ -1722,14 +1722,30 @@ frappe.ui.form.on("Sales Invoice Item", {
 
     sqf_rate: (frm, cdt, cdn) => {
         let d = locals[cdt][cdn];
+        
+        // Set a flag before updating rate to prevent resetting sqf_rate
+        frm._updating_from_sqf_rate = true;
+
         if (d.sqf_rate) {
             frappe.db.get_value("Item Group", d.item_group, 'sqf_calculation', function(r) {
-                let calculation_factor = r.sqf_calculation || 15.5; // Default to 15.5 if no factor found
+                let calculation_factor = r.sqf_calculation || 15.5;
                 frappe.model.set_value(cdt, cdn, 'rate', flt(d.sqf_rate * calculation_factor));
             });
         }
+
+        // Clear the flag shortly after
+        setTimeout(() => {
+            frm._updating_from_sqf_rate = false;
+        }, 600);
     },
 
+    rate: (frm, cdt, cdn) => {
+        // If this rate change is caused by sqf_rate update, skip resetting
+        if (frm._updating_from_sqf_rate) return;
+
+        let d = locals[cdt][cdn];
+        frappe.model.set_value(cdt, cdn, "sqf_rate", 0);
+    },
     weight_per_unit: function(frm) {
         frm.events.calculate_total(frm);
     },
