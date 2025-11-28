@@ -921,74 +921,183 @@ frappe.ui.form.on('Sales Invoice', {
         dialog.show();
     },
     refresh: function(frm) {
-        // if (!frm.is_new() && frm.doc.docstatus === 2 && frappe.user_roles.includes("Local Admin")) {
-        //     frm.add_custom_button(__("Delete Invoice"), function() {
-        //         frappe.confirm(
-        //             __("Are you sure you want to permanently delete this invoice and its linked records?"),
-        //             function() {
-        //                 frappe.call({
-        //                     method: "ceramic.ceramic.doc_events.sales_invoice.force_delete_invoice",
-        //                     args: {
-        //                         invoice_name: frm.doc.name
-        //                     },
-        //                     callback: function(r) {
-        //                         if (!r.exc) {
-        //                             frappe.msgprint(r.message);
-        //                             frappe.set_route("List", "Sales Invoice");
-        //                         }
-        //                     }
-        //                 });
-        //             }
-        //         );
-        //     }).addClass("btn-danger"); // 🔴 make button red for clarity
-        // }/
+    //    if (!frm.is_new() && frm.doc.docstatus === 2 && frappe.user_roles.includes("Local Admin")) {
+    //         // Avoid duplicate buttons
+    //         if (frm.custom_delete_button_added) return;
+    //         frappe.db.get_value('Sales Invoice', { amended_from: frm.doc.name }, 'name')
+    //             .then(r => {
+    //                 if (!r.message || !r.message.name) {
+    //                     // No amended invoice → allow delete
+    //                     frm.add_custom_button(__('Delete Invoice'), function () {
+    //                         frappe.confirm(
+    //                             __("Are you sure you want to permanently delete this invoice and all linked records?"),
+    //                             function () {
+    //                                 frappe.call({
+    //                                     method: "ceramic.ceramic.doc_events.sales_invoice.force_delete_invoice",
+    //                                     args: { invoice_name: frm.doc.name },
+    //                                     callback(r) {
+    //                                         if (!r.exc) {
+    //                                             frappe.msgprint(r.message);
+    //                                             frappe.set_route("List", "Sales Invoice");
+    //                                         }
+    //                                     }
+    //                                 });
+    //                             }
+    //                         );
 
-        // if (!frm.is_new() && frm.doc.docstatus === 2 && frappe.user_roles.includes("Local Admin")) {
+    //                     }).addClass("btn-danger");
+    //                     frm.custom_delete_button_added = true;
+    //                 } else {
+    //                     // Amended exists → show message
+    //                     let amended_invoice = r.message.name;
+    //                     frm.dashboard.add_comment(
+    //                         __('This Sales Invoice is amended as {0}. Delete option disabled.', [
+    //                             repl(`<a href="/app/sales-invoice/${amended_invoice}">${amended_invoice}</a>`)
+    //                         ]),
+    //                         'red'
+    //                     );
+    //                 }
+    //             });
+    //     }
+    
+        if (frm.doc.docstatus === 1) {
+            frm.add_custom_button(__('Save Report'), function() {
+                const timeoutId = setTimeout(function() {
+        frappe.show_alert({ 
+          message: __("Working on report link..."), 
+          indicator: "green" 
+        });
+      }, 5000);
+            frappe.call({
+    method: "ceramic.ceramic.report.party_ledger_ceramic_with_customer_and_primary_customer.party_ledger_ceramic_with_customer_and_primary_customer.get_data",
+    args: {
+        filters: {
+            company: frm.doc.company,
+            from_date: frappe.datetime.add_days(frappe.datetime.get_today(), -90),
+            to_date: frappe.datetime.get_today(),
+            party_type: "Customer",
+            party: frm.doc.customer,
+            show_primary_customers: 1,
+            print_with_item: 1,
+            show_party_wise_closing: 0
+        }
+    },
+    callback: function(r) {
+        if (r.message) {
+            console.log("Report Result:", r.message);
+        frappe.call({
+        method:
+          "ceramic.ceramic.doc_events.sales_invoice.save_report",
+        args: {
+          doc : frm.doc,
+          data: r.message,
+          start: frappe.datetime.add_days(frappe.datetime.get_today(), -90),
+          end: frappe.datetime.get_today(),
+        },
+        callback: function (r) {
 
-        //     // 🧹 Clean up duplicate buttons/comments if refresh called multiple times
-        //     frm.dashboard.clear_headline();
-        //     frm.dashboard.clear_comment();
-        //     frm.custom_delete_button_added = false;
+			if (r.exc) {
+				frappe.msgprint(r.exc);
+			}
+          // Clear the timeout since we got a response
+          clearTimeout(timeoutId);
 
-        //     frappe.db.get_value('Sales Invoice', { 'amended_from': frm.doc.name }, 'name')
-        //         .then(r => {
-        //             if (!r || !r.message || !r.message.name) {
-        //                 // ✅ No amendment exists → show delete button
-        //                 if (!frm.custom_delete_button_added) {
-        //                     frm.add_custom_button(__("Delete Invoice"), function () {
-        //                         frappe.confirm(
-        //                             __("Are you sure you want to permanently delete this invoice and its linked records?"),
-        //                             function () {
-        //                                 frappe.call({
-        //                                     method: "ceramic.ceramic.doc_events.sales_invoice.force_delete_invoice",
-        //                                     args: { invoice_name: frm.doc.name },
-        //                                     callback: function (r) {
-        //                                         if (!r.exc) {
-        //                                             frappe.msgprint(r.message);
-        //                                             frappe.set_route("List", "Sales Invoice");
-        //                                         }
-        //                                     }
-        //                                 });
-        //                             }
-        //                         );
-        //                     }).addClass("btn-danger");
+		  frappe.show_alert({ 
+			message: __("Report Saved"), 
+			indicator: "green" 
+			});
+          
+          console.log(r);
+		  frappe.db.get_value("Customer", frm.doc.customer, "customer_name")
+    .then(fetched_party => {
+          if (!r.exc && r.message && r.message.status === "success") {
+            const file_url = r.message.file_url;
 
-        //                     frm.custom_delete_button_added = true;
-        //                 }
+            const party_display = frm.doc.customer 
+            ? fetched_party.message["customer_name"] 
+            : `All Customer`;
 
-        //             } else {
-        //                 // 🚫 Amendment exists → show message only once
-        //                 let amended_invoice = r.message.name;
-        //                 frm.dashboard.add_comment(
-        //                     __('This Sales Invoice has already been amended as {0}. Delete option is disabled.',
-        //                         [repl('<a href="/app/sales-invoice/' + amended_invoice + '">' + amended_invoice + '</a>')]
-        //                     ),
-        //                     'red'
-        //                 );
-        //             }
-        //         });
-        // }
+          const expiry_raw = frappe.datetime.add_days(frappe.datetime.get_today(), 2);
+			const expiry_date = frappe.datetime.str_to_obj(expiry_raw);
 
+			// Format as DD-MM-YYYY
+			const formatted_expiry = `${String(expiry_date.getDate()).padStart(2, '0')}-${String(expiry_date.getMonth() + 1).padStart(2, '0')}-${expiry_date.getFullYear()}`;
+        const invoiceDate = formatDate(frm.doc.posting_date);
+        const dueDate = formatDate(frm.doc.due_date);
+
+          const message_html = `
+            <div>
+                <p>Dear Valuable Customer,</p><br>
+
+                <p>
+                    Sales invoice has been added with the following details.<br>
+                    Please let us know within 24 hours if it requires any changes.
+                </p><br>
+
+                <p><b>Customer Name</b> : ${party_display}</p>
+                <p><b>Invoice Date</b> : ${invoiceDate}</p>
+                <p><b>Total Quantity</b> : ${frm.doc.total_qty}</p>
+                <p><b>Payment Due Date</b> : ${dueDate}</p><br>
+
+                <p><b>Ledger Link</b> : <a href="${file_url}" target="_blank">${file_url}</a></p>
+                <p><b>Expiry Date</b> : ${formatted_expiry}</p><br> 
+
+                <br>
+                <button class="btn btn-primary copy-url-btn">${__("Copy Details")}</button>
+                </div>
+          `;
+
+            const d = frappe.msgprint({
+              title: __("Success"),
+              indicator: "green",
+              message: message_html,
+            });
+
+            // Add event listener for the copy button after rendering
+            d.$wrapper.find(".copy-url-btn").on("click", async function () {
+            const invoiceDate = formatDate(frm.doc.posting_date);
+            const dueDate = formatDate(frm.doc.due_date);
+            const copy_text = 
+			`Dear Valuable Customer,\n\nSales invoice has been added with the following details.\nPlease let us know within 24 hours if it requires any changes.\n\nCustomer Name : ${party_display}\nInvoice Date : ${invoiceDate}\nTotal Quantity : ${frm.doc.total_qty}\nPayment Due Date : ${dueDate}\n\nLedger Link : "${file_url}"\nExpiry Date : ${formatted_expiry}`;
+
+				try {
+				await navigator.clipboard.writeText(copy_text);
+				frappe.show_alert({ message: __("Details copied to clipboard!"), indicator: "green" });
+				} catch (err) {
+				console.error("Clipboard copy failed", err);
+				frappe.show_alert({ message: __("Failed to copy details"), indicator: "red" });
+				}
+			});
+          }
+		});
+          // Re-enable the button after msgprint is shown
+        //   button.prop('disabled', false);
+        },
+        error: function() {
+          // Clear the timeout on error too
+          clearTimeout(timeoutId);
+          
+          // Re-enable button even if there's an error
+        //   button.prop('disabled', false);
+        }
+      });
+        } else {
+            frappe.msgprint(__('No data found for the given filters.'));
+        }
+    }
+});
+
+        var formatDate = function(dateStr) {
+            const d = new Date(dateStr);
+            if (isNaN(d)) return dateStr; // fallback to avoid errors
+            const day = String(d.getDate()).padStart(2, "0");
+            const month = String(d.getMonth() + 1).padStart(2, "0");
+            const year = d.getFullYear();
+            return `${day}-${month}-${year}`;
+        };
+        
+            });
+        }
     
         if (frm.doc.authority == "Unauthorized" && frm.doc.docstatus === 1){
             console.log("Unauthorized");

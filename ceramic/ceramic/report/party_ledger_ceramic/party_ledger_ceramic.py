@@ -792,9 +792,9 @@ def get_purchase_invoice_data(filters):
     else:
         conditions += " AND gle.`party_type` in ('Customer', 'Supplier')"
     
-    if filters.get('party'):
-        conditions += " AND gle.`party` = %(party)s"
-        values['party'] = filters.party
+    if filters.get("party"):
+        conditions += " AND gle.`party` IN %(party)s"
+        values["party"] = tuple(filters.get("party"))
 
     pi_data = frappe.db.sql(f"""
         SELECT 
@@ -1120,3 +1120,401 @@ def create_account_reco_entry(posting_date,company,alternate_company,alternate_a
     doc2.submit()
 
     frappe.msgprint('Transactions has been cancelled')
+
+
+
+@frappe.whitelist()
+def save_report(filters, data):
+    import os
+    import re
+    from frappe.utils import now_datetime
+    import frappe
+    import json
+
+    filters = frappe.parse_json(filters)
+    data = frappe.parse_json(data)  # convert JSON string to Python list/dict
+    parties = []
+
+    def get_party_name(party_type, party):
+        """Return the readable name for the given party based on party_type."""
+        if not party_type or not party:
+            return ""
+        fieldname_map = {
+            "Customer": "customer_name",
+            "Supplier": "supplier_name"
+        }
+        fieldname = fieldname_map.get(party_type, "name")
+        return frappe.db.get_value(party_type, party, fieldname) or party
+
+    # 1️⃣ Add party from filters first
+    if filters.get("party_type") and filters.get("party"):
+        filter_party_name = get_party_name(filters.get("party_type").strip(), filters.get("party").strip())
+        if filter_party_name and filter_party_name.strip():
+            parties.append(filter_party_name.strip())
+
+    # 2️⃣ Add remaining unique parties from data
+    added = set(parties)
+    for row in data:
+        party_type = (row.get("party_type") or "").strip()
+        party = (row.get("party") or "").strip()
+        if party and party_type:
+            name = get_party_name(party_type, party)
+            if name and name.strip() and name.strip() not in added:
+                parties.append(name.strip())
+                added.add(name.strip())
+
+    # 3️⃣ Create final joined string (optional)
+    party_list = "<br>".join(parties)
+
+    # Jinja template - CORRECTED SYNTAX
+    template = """
+    <head>
+    <meta charset="UTF-8">
+    </head>
+    <style>
+	@media print {
+		@page {
+			size: portrait;
+		}
+		.print-format {
+			zoom: 70%;
+			transform-origin: top;
+			padding-top: 0px !important;
+		}
+	}
+
+	/* Global font style */
+	body, .print-format {
+		font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+		font-size: 12px;
+		color: #000;
+	}
+
+	/* Headings */
+	h2, h4, h5, h6 {
+		font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+		font-weight: 500;
+		text-align: center;
+		margin: 7px 10px;
+	}
+
+	/* Table borders */
+	table, td, th {
+		border: 2px solid black;
+		border-collapse: collapse;
+        margin: 7px 10px;
+	}
+
+	.tbspace > tbody > tr > td {
+		margin: 0 !important;
+		border-spacing: 0 !important;
+	}
+
+	/* Row striping */
+	tbody tr:nth-child(even) {
+		background-color: rgb(247, 246, 248);
+	}
+
+    td,
+    th {
+    padding: 4px 8px;
+    }
+
+	.print-format {
+		padding: 5px !important;
+	}
+
+    p {
+        font-size: 12px;
+    }
+
+	span {
+		font-weight: bold;
+		font-size: 12px;
+	}
+
+	.print-format.landscape {
+		font-size: 9.0pt !important;
+	}
+</style>
+
+<h2 style="text-align: center;font-size: 25px;">{{ _("Statement of Account") }}</h2>
+
+<h4 style="text-align: center;">
+    {%- set seen = [] -%}
+    {%- for entry in data -%}
+        {%- if entry.party_name and entry.party_name not in seen -%}
+            <strong>{{ entry.party_name }}<strong><br>
+            {%- set _ = seen.append(entry.party_name) -%}
+        {%- endif -%}
+    {%- endfor -%}
+</h4>
+
+<h5 style="text-align: center;font-size: 15px;">
+	{{ frappe.utils.formatdate(filters.from_date) }}
+	{{ _("to") }}
+	{{ frappe.utils.formatdate(filters.to_date) }}
+</h5>
+
+<hr>
+
+<table border="2px" cellspacing="0" cellpadding="0" width="100%">
+	<thead>
+		<tr style="background-color: rgb(247, 246, 248);">
+			<th width="55%" colspan="2" valign="top"></th>
+			
+			{% if filters.party_type == "Customer" %}
+				<th width="22%" valign="top">
+			{% else %}
+				<th width="13%" valign="top">
+			{% endif %}
+				<p style="font-size: 14px;margin-top: 7px; margin-bottom: 7px;" align="center">
+					<b><strong>Debit ({{ data[0].currency }})</strong></b>
+				</p>
+			</th>
+
+			{% if filters.party_type == "Supplier" %}
+				<th width="22%" valign="top">
+			{% else %}
+				<th width="13%" valign="top">
+			{% endif %}
+				<p style="font-size: 14px;margin-top: 7px; margin-bottom: 7px; " align="center">
+					<b><strong>Credit ({{ data[0].currency }})</strong></b>
+				</p>
+			</th>
+
+			<th width="15%" valign="top">
+				<p style="font-size: 14px; margin-top: 7px; margin-bottom: 7px;" align="center">
+					<strong>Balance ({{ data[0].currency }})</strong>
+				</p>
+			</th>
+		</tr>
+
+		<tr style="background-color: rgb(247, 246, 248);">
+			<th valign="top">
+				<p style="font-size: 14px;font-weight:bold margin-top: 7px; margin-bottom: 7px;" align="center">
+					<b><strong>Date</strong></b>
+				</p>
+			</th>
+			<th valign="top">
+				<p style="font-size: 14px;margin-top: 7px; margin-bottom: 7px;" align="center">
+					<b><strong>Voucher Type</strong></b>
+				</p>
+			</th>
+			<th valign="top"><p><strong></strong></p></th>
+			<th valign="top"><p><strong></strong></p></th>
+			<th valign="top"><p><strong></strong></p></th>
+		</tr>
+	</thead>
+
+	<tbody >
+		{% for entry in data %}
+		<tr>
+			{% if loop.index0 == 0 %}
+				<td width="16%" valign="top" colspan="2">
+					<p style="font-weight:bold" align="center">
+						<strong>Opening Balance</strong>
+					</p>
+				</td>
+			{% elif loop.index0 == (data|length - 3) %}
+				<td width="16%" valign="top" colspan="2">
+					<p  align="center">
+						<b><strong>Total</strong></b>
+					</p>
+				</td>
+			{% elif loop.index0 == (data|length - 2) %}
+				<td width="16%" valign="top" colspan="2">
+					<p s align="center">
+						<b><strong>Closing Balance</strong></b>
+					</p>
+				</td>
+            {% elif loop.index0 == (data|length - 1) %}
+            <td width="16%" valign="top" colspan="2">
+                
+            </td>
+			{% else %}
+				<td width="6%">
+					<p >
+						<strong>{{ frappe.utils.formatdate(entry.posting_date) }}</strong>
+					</p>
+				</td>
+				<td width="16%" valign="top">
+					{% if entry.voucher_no != "Closing (Opening + Total)" %}
+						<p style="font-size: 16px;">
+							{% if entry.voucher_type in ["Payment Entry", "Primary Customer Payment"] %}
+								<strong>Payment</strong>
+							{% elif entry.voucher_type == "Journal Entry" %}
+								<strong>Cr/Db-Note</strong>
+							{% elif entry.is_return == 1 %}
+								<strong>RateChange</strong>
+							{% elif entry.voucher_type == "Sales Invoice" %}
+								<strong>Sales</strong>
+							{% elif entry.voucher_type == "Purchase Invoice" %}
+								<strong>Purchase</strong>
+							{% endif %}
+
+							{% if entry.voucher_no == "Closing" %}
+								<strong>{{ entry.voucher_no }}</strong> <br>[{{ entry.party }}]
+							{% else %}
+								[{{ entry.voucher_no_trim if entry.voucher_no_trim else '' }}]
+							{% endif %}
+
+							{% if (entry.billed_credit or entry.billed_debit) and entry.voucher_type in ["Payment Entry", "Journal Entry", "Primary Customer Payment", "Sales Invoice", "Purchase Invoice"] %}
+								<br>[{{ entry.party_name }}]
+							{% endif %}
+
+							{% if entry.voucher_type == "Journal Entry" and entry.remark %}
+								<br>[{{ entry.remark }}]
+							{% endif %}
+						</p>
+					{% endif %}
+				</td>
+			{% endif %}
+
+			<td width="8%" valign="top">
+				{% if loop.index0 not in [0, (data|length - 1)] %}
+					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
+						{% if entry.billed_debit %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
+						{% endif %}
+						{% if entry.cash_debit %}
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
+						{% endif %}
+					{% else %}
+						{% if entry.billed_debit or entry.cash_debit %}
+							<p align="right"><strong style="font-size:16px;">{{ frappe.utils.fmt_money(entry.total_debit) }}</strong></p>
+							{% if entry.qty and entry.qty != 0 and entry.voucher_type == "Sales Invoice" %}
+								<p><strong>Qty: {{ entry.qty }}</strong></p>
+								{% if filters.print_with_item == 1 %}
+									{{ entry.si_details }}
+								{% endif %}
+							{% endif %}
+							{% if entry.voucher_no == "Total" %}
+								<p ><strong>Qty: {{ entry.qty }}</strong></p>
+							{% endif %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
+						{% endif %}
+					{% endif %}
+				{% endif %}
+			</td>
+
+			<td width="12%" valign="top">
+				{% if loop.index0 not in [0, (data|length - 1)] %}
+					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
+						{% if entry.cash_credit %}
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
+						{% endif %}
+						{% if entry.billed_credit %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
+						{% endif %}
+					{% elif entry.voucher_type == "Primary Customer Payment" %}
+						<p><strong>Other: {{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
+					{% else %}
+						{% if entry.billed_credit or entry.cash_credit %}
+							<p align="right"><strong style="font-size:16px;">{{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
+							{% if entry.qty and entry.qty != 0 and entry.voucher_type == "Purchase Invoice" %}
+								<p><span style="float:left;font-weight:bold">Qty:</span> {{ entry.qty }}</p>
+								{% if filters.print_with_item == 1 %}
+									{{ entry.pi_details }}
+								{% endif %}
+							{% endif %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
+						{% endif %}
+					{% endif %}
+				{% endif %}
+			</td>
+
+			<td width="5%" valign="top">
+				
+                <div style="font-size:16px;" align="right">
+                    <strong>{{ frappe.utils.fmt_money(entry.total_balance or 0) }}</strong>
+                </div>
+                <p align="right"> <span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_balance or 0) }}</p>
+                <p align="right"><span style="float:left;font-weight:bold">Cash:</span> {{ frappe.utils.fmt_money(entry.cash_balance or 0) }}</p>
+            
+			</td>
+		</tr>
+		{% endfor %}
+	</tbody>
+</table>
+
+<p class="text-right text-muted">
+	{{ _("Printed On") }} {{ frappe.utils.formatdate(frappe.utils.now_datetime()) }}
+</p>
+
+"""
+
+    context = {
+        "filters": filters,
+        "data": data,
+        "_": frappe._,
+        "frappe": frappe
+    }
+
+    html = frappe.render_template(template, context)
+
+    # Save into public/files/party_ledger_ceramic_reports
+    folder_path = os.path.join(
+        frappe.get_site_path("public", "files"),
+        "HTML Reports"
+    )
+    os.makedirs(folder_path, exist_ok=True)
+
+    # Get filter parameters
+    company = filters.get("company", "All")
+    party_name = filters.get("party_name", "All")  # This will act as customer
+    # Get current date and time in a safe format
+    current_datetime = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+
+    # Create a raw filename
+    raw_filename = f"{company} - {party_name} - {current_datetime}"
+
+    # Replace any unsafe characters with underscore
+    safe_filename = re.sub(r'[^a-zA-Z0-9_\- ]', "_", raw_filename) + ".html"
+
+    # Define full file path
+    file_path = os.path.join(folder_path, safe_filename)
+
+    # Write HTML content to disk
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    # Ensure "HTML Reports" folder exists in File Manager
+    folder_doc = frappe.db.get_value("File", {"file_name": "HTML Reports", "is_folder": 1}, "name")
+    if not folder_doc:
+        folder_doc = frappe.get_doc({
+            "doctype": "File",
+            "file_name": "HTML Reports",
+            "is_folder": 1,
+            "folder": "Home",
+            "is_private": 0
+        }).insert(ignore_permissions=True).name
+
+    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{safe_filename}"
+    
+    # Create the File DocType 
+    file_doc = frappe.get_doc({
+        "doctype": "File",
+        "file_name": safe_filename,
+        "folder": folder_doc,
+        "is_private": 0,
+        "content": None,
+        "attached_to_doctype": None,
+        "attached_to_name": None,
+    })
+
+    # Manually set the file path for Frappe to recognize
+    file_doc.file_url = f"/files/HTML Reports/{safe_filename}"
+    
+    # Insert the document
+    file_doc.insert(ignore_permissions=True)
+    frappe.db.commit()
+
+    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{file_doc.dfp_external_storage_s3_key}"
+
+    return {
+        "status": "success",
+        "file_url": shareable_link
+    }

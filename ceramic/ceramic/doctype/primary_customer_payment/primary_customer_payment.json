@@ -115,6 +115,7 @@
    "fieldname": "posting_date",
    "fieldtype": "Date",
    "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Posting Date",
    "reqd": 1
   },
@@ -473,10 +474,11 @@
    "read_only": 1
   },
   {
-   "allow_on_submit": 1,
    "fieldname": "primary_customer",
    "fieldtype": "Link",
    "in_global_search": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Primary Customer",
    "options": "Customer"
   },
@@ -534,7 +536,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2025-09-15 12:08:35.500644",
+ "modified": "2025-11-19 15:50:08.446327",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Primary Customer Payment",
@@ -578,6 +580,6 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
- "title_field": "title",
+ "title_field": "primary_customer",
  "track_changes": 1
 }

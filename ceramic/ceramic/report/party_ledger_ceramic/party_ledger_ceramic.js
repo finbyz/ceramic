@@ -145,7 +145,7 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 
       frappe.call({
         method:
-          "ceramic.ceramic.report.party_ledger_ceramic_with_primary_customer.party_ledger_ceramic_with_primary_customer.save_report",
+          "ceramic.ceramic.report.party_ledger_ceramic.party_ledger_ceramic.save_report",
         args: {
           filters: report.get_values(),
           data: report_data, // pass rows to server
@@ -166,7 +166,10 @@ frappe.query_reports["Party Ledger Ceramic"] = {
           console.log(r);
           if (!r.exc && r.message && r.message.status === "success") {
             const file_url = r.message.file_url;
-				 getPartyName(filters.party_type, filters.primary_customer).then(function(partyName) {
+			let partyValue = filters.party_type === "Customer" 
+					? filters.primary_customer 
+					: filters.party;
+				 getPartyName(filters.party_type, partyValue).then(function(partyName) {
             console.log("Party Name:", partyName);
 
             // ✅ FIXED: use the fetched partyName instead of filters.primary_customer
@@ -434,6 +437,8 @@ frappe.realtime.on("whatsapp_error", (data) => {
 
 async function getPartyName(party_type, party_id) {
     let doctype, name_field;
+
+	console.log(party_id);
 
     if (party_type === "Customer") {
         doctype = "Customer";

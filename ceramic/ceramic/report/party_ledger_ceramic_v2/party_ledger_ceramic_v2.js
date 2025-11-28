@@ -25,11 +25,12 @@ frappe.query_reports["Party Ledger Ceramic v2"] = {
       
       const report_data = report.data || []; // get the already loaded report data
 	  const filters = report.get_values(); 
-
+      console.log(report_data);
       frappe.call({
         method:
-          "ceramic.ceramic.report.party_ledger_ceramic_with_primary_customer.party_ledger_ceramic_with_primary_customer.save_report",
+          "ceramic.ceramic.report.party_ledger_ceramic_v2.party_ledger_ceramic_v2.save_report",
         args: {
+            
           filters: report.get_values(),
           data: report_data, // pass rows to server
         },
@@ -304,6 +305,12 @@ frappe.query_reports["Party Ledger Ceramic v2"] = {
 			"label": __("Show Partywise Closing"),
 			"fieldname": "show_party_wise_closing",
 			"fieldtype": "Check"
+		},
+        {
+			"label": __("Ignore ACC Tally Date"),
+			"fieldname": "ignore_acc_tally_date",
+			"fieldtype": "Check",
+            "depends_on": "eval:frappe.user.has_role('Local Admin')"
 		},
 	],
 };

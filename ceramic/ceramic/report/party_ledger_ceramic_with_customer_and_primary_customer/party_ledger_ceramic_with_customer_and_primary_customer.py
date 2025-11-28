@@ -41,6 +41,33 @@ def execute(filters=None):
     data = process_data(filters, res)
     return columns, data
 
+@frappe.whitelist()
+def get_data(filters=None):
+    if not filters:
+        return [], []
+    
+    account_details = {}
+    filters = frappe.parse_json(filters)
+    validate_filters(filters, account_details)
+
+    if filters.get('180_days'): filters.from_date = add_to_date(filters.to_date, days=-180)
+
+    if filters.get("party"):
+        if isinstance(filters.party, str):
+            filters.party = [filters.party]
+
+        if cint(filters.get("show_primary_customers")) == 1:
+            # Expand to include related customers
+            filters.party = expand_party_list(filters.party)
+        else:
+            # Use only the selected party, no expansion
+            filters.party = list(filters.party)
+
+    columns = get_columns(filters)
+    res = get_result(filters, account_details)
+    data = process_data(filters, res)
+    return data
+
 def expand_party_list(selected_parties):
     """Expands the selected parties by including all customers related to the primary customer."""
     
@@ -581,7 +608,7 @@ def get_result(filters, account_details):
         data = sorted(new_data, key=lambda i: (i['posting_date'], i.get('creation', '')))
     
     if filters.get('print_with_item'):
-        if filters.get('party_type') != "Supplier":
+        if filters.get('party_type') == "Customer":
             sales_invoice_map, total_taxes_and_charges, additional_details = get_sales_invoice_data(filters)
             for d in data:
                 try:
@@ -590,7 +617,8 @@ def get_result(filters, account_details):
                         {d.name: total_taxes_and_charges.get(d.name, 0)},
                         {d.name: additional_details.get(d.name, {})}
                     )
-                except KeyError:
+                except Exception as e:
+                    frappe.log_error("Report SI Details", str(e))
                     d.si_details = ''
         if filters.get('party_type') == "Supplier":
             purchase_invoice_map, purchase_total_taxes_and_charges, purchase_additional_details = get_purchase_invoice_data(filters)
@@ -1534,7 +1562,7 @@ def save_report(filters, data):
             "is_private": 0
         }).insert(ignore_permissions=True).name
 
-    shareable_link = f"https://erp.millenniumtiles.com:51264/api/method/ceramic.api.serve_html_file?filename={safe_filename}"
+    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{safe_filename}"
     
     # Create the File DocType 
     file_doc = frappe.get_doc({
@@ -1545,7 +1573,6 @@ def save_report(filters, data):
         "content": None,
         "attached_to_doctype": None,
         "attached_to_name": None,
-        "shareable_link":shareable_link
     })
 
     # Manually set the file path for Frappe to recognize
@@ -1554,6 +1581,8 @@ def save_report(filters, data):
     # Insert the document
     file_doc.insert(ignore_permissions=True)
     frappe.db.commit()
+
+    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{file_doc.dfp_external_storage_s3_key}"
 
     return {
         "status": "success",

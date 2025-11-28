@@ -2,27 +2,28 @@ import frappe
 from frappe import _
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import flt
+from frappe.utils import cint
 from ceramic.ceramic.doc_events.sales_invoice import validate_tax_template
+import re
 
 def on_submit(self, test):
     """On Submit Custom Func	tion for Sales Invoice"""
     if self.authority == "Unauthorized":
         self.db_set("pay_amount_left", self.real_difference_amont)
     create_main_purchase_invoice(self)
-    from frappe.utils import cint
-    if cint(self.series_value) in [0, 1]:
-        if "-" in self.name:
-            parts = self.name.split("-")
-            if parts[-1].isdigit() and len(parts) > 2:
-                self.series_value = parts[-2]
-            else:
-                self.series_value = parts[-1]
-        else:
-            match = re.search(r"(\d+)$", self.name)
-            if match:
-                self.series_value = match.group(1)
 
-        frappe.db.set_value("Purchase Invoice", self.name, "series_value", self.series_value)
+    if "-" in self.name:
+        parts = self.name.split("-")
+        self.series_value = parts[-1]
+    else:
+        match = re.search(r"(\d+)$", self.name)
+        if match:
+            series_num = match.group(1)
+            # keep only last 6 digits
+            self.series_value = series_num[-4:]
+
+    frappe.db.set_value("Purchase Invoice", self.name, "series_value", cint(self.series_value))
+
     
 def before_cancel(doc, method):
     try:
@@ -706,24 +707,24 @@ def create_test_purchase_invoice(docname):
 #         pi.db_set("pi_ref",None)
 
 
-# @frappe.whitelist()
-# def force_delete_purchase_invoice(invoice_name):
-#     if not frappe.db.exists("Purchase Invoice", invoice_name):
-#         return f"⚠️ Purchase Invoice {invoice_name} not found, skipping..."
+@frappe.whitelist()
+def force_delete_purchase_invoice(invoice_name):
+    if not frappe.db.exists("Purchase Invoice", invoice_name):
+        return f"⚠️ Purchase Invoice {invoice_name} not found, skipping..."
 
-#     pi = frappe.get_doc("Purchase Invoice", invoice_name)
+    pi = frappe.get_doc("Purchase Invoice", invoice_name)
 
-#     # --- Cancel Purchase Invoice if submitted ---
-#     if pi.docstatus == 1:
-#         pi.cancel()
-#         frappe.db.commit()
-#         frappe.msgprint(f"Cancelled Purchase Invoice: {invoice_name}")
+    # --- Cancel Purchase Invoice if submitted ---
+    if pi.docstatus == 1:
+        pi.cancel()
+        frappe.db.commit()
+        frappe.msgprint(f"Cancelled Purchase Invoice: {invoice_name}")
 
-#     # --- Delete all related GL Entries ---
-#     frappe.db.sql("DELETE FROM `tabGL Entry` WHERE voucher_no=%s", invoice_name)
+    # --- Delete all related GL Entries ---
+    frappe.db.sql("DELETE FROM `tabGL Entry` WHERE voucher_no=%s", invoice_name)
 
-#     # --- Force Delete Purchase Invoice ---
-#     frappe.db.sql("DELETE FROM `tabPurchase Invoice` WHERE name=%s", invoice_name)
+    # --- Force Delete Purchase Invoice ---
+    frappe.db.sql("DELETE FROM `tabPurchase Invoice` WHERE name=%s", invoice_name)
 
-#     frappe.db.commit()
-#     return f"✅ Force deleted Purchase Invoice {invoice_name} and its GL Entries."
+    frappe.db.commit()
+    return f"✅ Force deleted Purchase Invoice {invoice_name} and its GL Entries."

@@ -14,7 +14,7 @@ from frappe.utils import cint
 
 def on_update_after_submit(self, method):
     update_gl_entry(self)
-    match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
+    match = re.search(r"-(\d{6})(?:-\d+)?$", self.name)
     if match:
         series_num = match.group(1)
 
@@ -37,8 +37,8 @@ def before_submit(self, method):
     
 
 def before_validate(self, method):
-    if self.si_ref and frappe.session.user == "vinesh@mvt" or frappe.session.user == "frappe.erpnext+deep.mvt@gmail.com" or frappe.session.user == "Administrator" or frappe.session.user == "pradip.khambhaliya19922@gmail.com":
-        copy_tax_amount_from_si_ref(self)
+    # if self.si_ref and frappe.session.user == "vinesh@mvt" or frappe.session.user == "frappe.erpnext+deep.mvt@gmail.com" or frappe.session.user == "Administrator" or frappe.session.user == "pradip.khambhaliya19922@gmail.com":
+    copy_tax_amount_from_si_ref(self)
     self.flags.ignore_permissions = True
     if self.amended_from and self.authority == "Authorized":
         for item in self.items:
@@ -90,7 +90,7 @@ def before_validate(self, method):
 
     update_sales_team(self)
     update_tax_paid_check_in_taxes(self) #comment when confirmed,commented to solve error in opening invoice
-    match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
+    match = re.search(r"-(\d{6})(?:-\d+)?$", self.name)
     if match:
         series_num = match.group(1)
 
@@ -213,6 +213,15 @@ def delink_sales_invoices(frm):
 
 
 def before_cancel(doc, method):
+    if doc.authority == "Authorized":
+        # Get current user roles
+        user_roles = frappe.get_roles(frappe.session.user)
+
+        # Check if "Local Admin" role is present
+        if "Local Admin" not in user_roles:
+            frappe.throw(
+                "❌ Only users with the 'Local Admin' role can cancel an Authorized Sales Invoice."
+            )
     try:
         # frappe.log_error(f"🚨 before_cancel triggered for {doc.name}, si_ref={doc.si_ref}", "Purchase Invoice Cancel Debug")
 
@@ -687,8 +696,8 @@ def validate(self, method):
     update_discounted_net_total(self)
     calculate_gst_taxable_value(self)
     calculate_area(self)
-    if self.si_ref and frappe.session.user == "vinesh@mvt" or frappe.session.user == "frappe.erpnext+deep.mvt@gmail.com" or frappe.session.user == "Administrator" or frappe.session.user == "pradip.khambhaliya19922@gmail.com":
-        copy_tax_amount_from_si_ref(self)
+    # if self.si_ref and frappe.session.user == "vinesh@mvt" or frappe.session.user == "frappe.erpnext+deep.mvt@gmail.com" or frappe.session.user == "Administrator" or frappe.session.user == "pradip.khambhaliya19922@gmail.com":
+    copy_tax_amount_from_si_ref(self)
     # validate_payment_terms_template(self) # ISS-07735
     if self._action == "submit":
         validate_dn_tax(self)
@@ -1235,6 +1244,7 @@ def create_invoice_test(source_name, target_doc=None):
                 "against_sales_order": "sales_order",
                 "so_detail": "so_detail",
                 "rate": "rate"
+
             },
             "postprocess": update_item,
             "add_if_empty": True
@@ -1248,7 +1258,11 @@ def create_invoice_test(source_name, target_doc=None):
             "add_if_empty": True
         }
     }, target_doc, set_missing_values)
-
+    doc.return_against = None
+    for d in doc.items:
+        d.sqf_price_list_rate = 0
+        d.price_list_rate = 0
+        d.discount_percentage = 0
     doc.apply_for_customer_credit_point_amount = source_doc.apply_for_customer_credit_point_amount or 0
     doc.apply_for_advance_payment_discount_amount = source_doc.apply_for_advance_payment_discount_amount or 0
     doc.apply_for_advance_payment_discount = source_doc.apply_for_advance_payment_discount or 0
@@ -1262,391 +1276,12 @@ def create_invoice_test(source_name, target_doc=None):
         )
         doc.naming_series = 'A' + si_naming_series
         doc.series_value = si_series_value
+        if frappe.session.user == "Administator":
+            frappe.throw(str(doc))
         doc.save(ignore_permissions=True)
     
     return doc
 
-# @frappe.whitelist()
-# def create_invoice_test(source_name, target_doc=None):
-#     source_doc = frappe.get_doc('Sales Invoice', source_name)
-#     existing_invoice = frappe.db.get_value("Sales Invoice", {"si_ref": source_name}, "name")
-
-#     if existing_invoice:
-#         frappe.throw(f"Testing invoice already exists: {existing_invoice}")
-
-#     alternate_company = frappe.db.get_value("Company", source_doc.company, "alternate_company")
-#     if not alternate_company:
-#         frappe.throw(f"No Alternate Company set for Company: {source_doc.company}")
-#     def set_missing_values(source, target):
-#         target.is_pos = 0
-#         target.ignore_pricing_rule = 1
-#         alternate_company = frappe.db.get_value("Company", source.company, "alternate_company")
-#         target.expense_account = ""
-
-#         target.update_stock = 1
-#         # target_doc.delivery_note = "T"
-
-#         if alternate_company:
-#             target.company = alternate_company
-#             target.authority = frappe.db.get_value("Company",alternate_company,'authority')
-
-#         if len(target.get("items")) == 0:
-#             frappe.throw(_(f"You can not create invoice in company {target.company}"))
-
-#         target.run_method("calculate_taxes_and_totals")
-
-#         # set company address
-#         if source.company_address:
-#             target.update({'company_address': source.company_address})
-#         else:
-#             # set company address
-#             target.update(get_company_address(target.company))
-
-#         if target.company_address:
-#             target.update(get_fetch_values("Sales Invoice", 'company_address', target.company_address))
-
-#         target_company_abbr = frappe.db.get_value("Company", target.company, "abbr")
-#         source_company_abbr = frappe.db.get_value("Company", source.company, "abbr")
-        
-#         if source.set_warehouse:
-#             target.set_warehouse = source.set_warehouse.replace(source_company_abbr, target_company_abbr)
-#         if source.cost_center:
-#             target.cost_center = source.cost_center.replace(source_company_abbr,target_company_abbr)
-        
-#         if source.taxes_and_charges:
-#             target_taxes_and_charges = source.taxes_and_charges.replace(source_company_abbr, target_company_abbr)
-#             if frappe.db.exists("Sales Taxes and Charges Template", target_taxes_and_charges):
-#                 target.taxes_and_charges = target_taxes_and_charges
-#         if source.debit_to:
-#             target.debit_to = source.debit_to.replace(source_company_abbr, target_company_abbr)
-#         target.taxes = source.taxes
-#         if source.taxes:
-#             for index, value in enumerate(source.taxes):
-#                 if not source.taxes[index].testing_only:
-#                     if source.taxes[index].tax_exclusive:
-#                         source.taxes[index].included_in_print_rate = 0
-#                     if source.taxes[index].cost_center:
-#                         target.taxes[index].cost_center = source.taxes[index].cost_center.replace(source_company_abbr, target_company_abbr)
-#                     if source.taxes[index].account_head:
-#                         target.taxes[index].account_head = source.taxes[index].account_head.replace(source_company_abbr, target_company_abbr)
-#         else:
-#             # 🔸 If no tax rows found, remove any template reference
-#             target.taxes_and_charges = ''
-        
-#         target.run_method("set_missing_values")
-#         target.run_method("set_po_nos")
-
-#     def get_pending_qty(item_row):
-#         pending_qty = item_row.qty - invoiced_qty_map.get(item_row.name, 0)
-
-#         returned_qty = 0
-#         if returned_qty_map.get(item_row.item_code, 0) > 0:
-#             returned_qty = flt(returned_qty_map.get(item_row.item_code, 0))
-#             returned_qty_map[item_row.item_code] -= pending_qty
-
-#         if returned_qty:
-#             if returned_qty >= pending_qty:
-#                 pending_qty = 0
-#                 returned_qty -= pending_qty
-#             else:
-#                 pending_qty -= returned_qty
-#                 returned_qty = 0
-
-#         to_make_invoice_qty_map[item_row.name] = pending_qty
-
-#         return pending_qty
-
-#     def update_taxes(source_doc, target_doc, source_parent):
-#         target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
-#         # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
-#         doc = frappe.get_doc("Company", target_company)
-#         target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
-#         source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
-        
-#         target_doc.account_head = source_doc.account_head.replace(source_company_abbr, target_company_abbr)
-
-#         if source_doc.tax_exclusive:
-#             target_doc.included_in_print_rate = 0
-        
-#         if source_doc.cost_center:
-#             target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
-#         if source_doc.debit_to:
-#             target_doc.debit_to = source_doc.debit_to.replace(source_company_abbr,target_company_abbr)
-
-
-#     def update_item(source_doc, target_doc, source_parent):
-#         target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
-#         # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
-#         doc = frappe.get_doc("Company", target_company)
-#         target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
-#         source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
-#         # frappe.msgprint(item_code)
-#         # target_doc.item_code = item_code
-#         # target_doc.name = item_code
-#         target_doc.income_account = doc.default_income_account
-#         target_doc.expense_account = doc.default_expense_account
-#         # target_doc.cost_center = doc.cost_center
-#         if source_doc.warehouse:
-#             target_doc.warehouse = source_doc.warehouse.replace(source_company_abbr, target_company_abbr)
-#         if source_doc.cost_center:
-#             target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
-        
-        
-#     doc = get_mapped_doc("Sales Invoice", source_name, {
-#         "Sales Invoice": {
-#             "doctype": "Sales Invoice",
-#             "field_map": {
-#                 "is_return": "is_return",
-#                 "posting_date": "posting_date",       
-#                 "posting_time": "posting_time",       
-#                 "set_posting_time": "set_posting_time",
-#                 "si_ref": "si_ref",
-#                 "payment_terms_template": "payment_terms_template",
-#                 "verify_mobile_no": "verify_mobile_no",
-#                 "apply_for_customer_credit_point_amount":"apply_for_customer_credit_point_amount",
-#                 "apply_for_advance_payment_discount_amount":"apply_for_advance_payment_discount_amount"
-#             },
-#             "validation": {
-#                 "docstatus": ["=", 1]
-#             }
-#         },
-#         "Sales Invoice Item": {
-#             "doctype": "Sales Invoice Item",
-#             "field_map": {
-#                 "cost_center": "cost_center",
-#                 "serial_no": "serial_no",
-#                 "delivery_note": "delivery_note",
-#                 "dn_detail": "dn_detail",
-#                 "against_sales_order": "sales_order",
-#                 "so_detail": "so_detail",
-#                 "rate":"rate"
-#             },
-#             "postprocess": update_item,
-#             "add_if_empty": True
-#         },
-#         "Sales Taxes and Charges": {
-#             "doctype": "Sales Taxes and Charges",
-#             "add_if_empty": True
-#         },
-#         "Sales Team": {
-#             "doctype": "Sales Team",
-#             "add_if_empty": True
-#         }
-#     }, target_doc, set_missing_values)
-#     # si.naming_series = 'A' + str(self.company_series) + self.naming_series
-#     # si.series_value = self.series_value
-#     # si.flags.ignore_permissions = True
-#     # Optional: Copy naming series logic if original invoice had si_ref
-#     if doc.si_ref:
-#         si_company_series, si_naming_series, si_series_value = frappe.db.get_value(
-#             "Sales Invoice", doc.si_ref, ["company_series", "naming_series", "series_value"]
-#         )
-#         doc.naming_series = 'A' + si_naming_series
-#         doc.series_value = si_series_value
-#         doc.save(ignore_permissions=True)
-#         # frappe.throw(frappe.as_json(doc.as_dict()))
-#     return doc
-
-# @frappe.whitelist()
-# def create_invoice_test(source_name, target_doc=None):
-#     source_doc = frappe.get_doc('Sales Invoice', source_name)
-#     existing_invoice = frappe.db.get_value("Sales Invoice", {"si_ref": source_name}, "name")
-
-#     if existing_invoice:
-#         frappe.throw(f"Testing invoice already exists: {existing_invoice}")
-
-#     alternate_company = frappe.db.get_value("Company", source_doc.company, "alternate_company")
-#     if not alternate_company:
-#         frappe.throw(f"No Alternate Company set for Company: {source_doc.company}")
-    
-#     # def copy_tax_amount(source, target):
-#     #     """Copy tax amounts from source to target invoice"""
-#     #     for i, tax in enumerate(source.taxes):
-#     #         try:
-#     #             target.taxes[i].tax_amount = tax.tax_amount
-#     #         except IndexError:
-#     #             target.append("taxes", {
-#     #                 "tax_amount": tax.tax_amount
-#     #             })
-    
-#     def set_missing_values(source, target):
-#         target.is_pos = 0
-#         target.ignore_pricing_rule = 1
-#         alternate_company = frappe.db.get_value("Company", source.company, "alternate_company")
-#         target.expense_account = ""
-
-#         target.update_stock = 1
-#         # target_doc.delivery_note = "T"
-
-#         if alternate_company:
-#             target.company = alternate_company
-#             target.authority = frappe.db.get_value("Company",alternate_company,'authority')
-
-#         if len(target.get("items")) == 0:
-#             frappe.throw(_(f"You can not create invoice in company {target.company}"))
-
-#         target.run_method("calculate_taxes_and_totals")
-
-#         # set company address
-#         if source.company_address:
-#             target.update({'company_address': source.company_address})
-#         else:
-#             # set company address
-#             target.update(get_company_address(target.company))
-
-#         if target.company_address:
-#             target.update(get_fetch_values("Sales Invoice", 'company_address', target.company_address))
-
-#         target_company_abbr = frappe.db.get_value("Company", target.company, "abbr")
-#         source_company_abbr = frappe.db.get_value("Company", source.company, "abbr")
-        
-#         if source.set_warehouse:
-#             target.set_warehouse = source.set_warehouse.replace(source_company_abbr, target_company_abbr)
-#         if source.cost_center:
-#             target.cost_center = source.cost_center.replace(source_company_abbr,target_company_abbr)
-        
-#         if source.taxes_and_charges:
-#             target_taxes_and_charges = source.taxes_and_charges.replace(source_company_abbr, target_company_abbr)
-#             if frappe.db.exists("Sales Taxes and Charges Template", target_taxes_and_charges):
-#                 target.taxes_and_charges = target_taxes_and_charges
-#         if source.debit_to:
-#             target.debit_to = source.debit_to.replace(source_company_abbr, target_company_abbr)
-#         target.taxes = source.taxes
-#         if source.taxes:
-#             for index, value in enumerate(source.taxes):
-#                 if not source.taxes[index].testing_only:
-#                     # Set charge_type to Actual and clear row_id only for Administrator
-#                     # if frappe.session.user == "Administrator":
-#                     #     target.taxes[index].charge_type = "Actual"
-#                     #     target.taxes[index].row_id = None
-                    
-#                     if source.taxes[index].tax_exclusive:
-#                         source.taxes[index].included_in_print_rate = 0
-#                     if source.taxes[index].cost_center:
-#                         target.taxes[index].cost_center = source.taxes[index].cost_center.replace(source_company_abbr, target_company_abbr)
-#                     if source.taxes[index].account_head:
-#                         target.taxes[index].account_head = source.taxes[index].account_head.replace(source_company_abbr, target_company_abbr)
-            
-#             # Copy tax amounts from source invoice only for Administrator
-#             # if frappe.session.user == "Administrator":
-#             #     copy_tax_amount(source, target)
-#         else:
-#             # 🔸 If no tax rows found, remove any template reference
-#             target.taxes_and_charges = ''
-        
-#         target.run_method("set_missing_values")
-#         target.run_method("set_po_nos")
-
-#     def get_pending_qty(item_row):
-#         pending_qty = item_row.qty - invoiced_qty_map.get(item_row.name, 0)
-
-#         returned_qty = 0
-#         if returned_qty_map.get(item_row.item_code, 0) > 0:
-#             returned_qty = flt(returned_qty_map.get(item_row.item_code, 0))
-#             returned_qty_map[item_row.item_code] -= pending_qty
-
-#         if returned_qty:
-#             if returned_qty >= pending_qty:
-#                 pending_qty = 0
-#                 returned_qty -= pending_qty
-#             else:
-#                 pending_qty -= returned_qty
-#                 returned_qty = 0
-
-#         to_make_invoice_qty_map[item_row.name] = pending_qty
-
-#         return pending_qty
-
-#     def update_taxes(source_doc, target_doc, source_parent):
-#         target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
-#         # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
-#         doc = frappe.get_doc("Company", target_company)
-#         target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
-#         source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
-        
-#         target_doc.account_head = source_doc.account_head.replace(source_company_abbr, target_company_abbr)
-
-#         if source_doc.tax_exclusive:
-#             target_doc.included_in_print_rate = 0
-        
-#         if source_doc.cost_center:
-#             target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
-#         if source_doc.debit_to:
-#             target_doc.debit_to = source_doc.debit_to.replace(source_company_abbr,target_company_abbr)
-
-
-#     def update_item(source_doc, target_doc, source_parent):
-#         target_company = frappe.db.get_value("Company", source_parent.company, "alternate_company")
-#         # item_code = frappe.db.get_value("Item", source_doc.item_code, "item_series")
-#         doc = frappe.get_doc("Company", target_company)
-#         target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
-#         source_company_abbr = frappe.db.get_value("Company", source_parent.company, "abbr")
-#         # frappe.msgprint(item_code)
-#         # target_doc.item_code = item_code
-#         # target_doc.name = item_code
-#         target_doc.income_account = doc.default_income_account
-#         target_doc.expense_account = doc.default_expense_account
-#         # target_doc.cost_center = doc.cost_center
-#         if source_doc.warehouse:
-#             target_doc.warehouse = source_doc.warehouse.replace(source_company_abbr, target_company_abbr)
-#         if source_doc.cost_center:
-#             target_doc.cost_center = source_doc.cost_center.replace(source_company_abbr, target_company_abbr)
-        
-        
-#     doc = get_mapped_doc("Sales Invoice", source_name, {
-#         "Sales Invoice": {
-#             "doctype": "Sales Invoice",
-#             "field_map": {
-#                 "is_return": "is_return",
-#                 "posting_date": "posting_date",       
-#                 "posting_time": "posting_time",       
-#                 "set_posting_time": "set_posting_time",
-#                 "si_ref": "si_ref",
-#                 "payment_terms_template": "payment_terms_template",
-#                 "verify_mobile_no": "verify_mobile_no",
-#                 "apply_for_customer_credit_point_amount":"apply_for_customer_credit_point_amount",
-#                 "apply_for_advance_payment_discount_amount":"apply_for_advance_payment_discount_amount"
-#             },
-#             "validation": {
-#                 "docstatus": ["=", 1]
-#             }
-#         },
-#         "Sales Invoice Item": {
-#             "doctype": "Sales Invoice Item",
-#             "field_map": {
-#                 "cost_center": "cost_center",
-#                 "serial_no": "serial_no",
-#                 "delivery_note": "delivery_note",
-#                 "dn_detail": "dn_detail",
-#                 "against_sales_order": "sales_order",
-#                 "so_detail": "so_detail",
-#                 "rate":"rate"
-#             },
-#             "postprocess": update_item,
-#             "add_if_empty": True
-#         },
-#         "Sales Taxes and Charges": {
-#             "doctype": "Sales Taxes and Charges",
-#             "add_if_empty": True
-#         },
-#         "Sales Team": {
-#             "doctype": "Sales Team",
-#             "add_if_empty": True
-#         }
-#     }, target_doc, set_missing_values)
-#     # si.naming_series = 'A' + str(self.company_series) + self.naming_series
-#     # si.series_value = self.series_value
-#     # si.flags.ignore_permissions = True
-#     # Optional: Copy naming series logic if original invoice had si_ref
-#     if doc.si_ref:
-#         si_company_series, si_naming_series, si_series_value = frappe.db.get_value(
-#             "Sales Invoice", doc.si_ref, ["company_series", "naming_series", "series_value"]
-#         )
-#         doc.naming_series = 'A' + si_naming_series
-#         doc.series_value = si_series_value
-#         doc.save(ignore_permissions=True)
-#         # frappe.throw(frappe.as_json(doc.as_dict()))
-#     return doc
 
 @frappe.whitelist()
 def unlink_sales_invoice_refs(sales_invoice_name):
@@ -1715,37 +1350,553 @@ def update_amended_ref(self):
 
 
 
+@frappe.whitelist()
+def save_report(doc, data, start, end):
+    import os
+    import re
+    from frappe.utils import now_datetime
+    import frappe
+    import json
+    from datetime import datetime
+    import hashlib
 
-# @frappe.whitelist()
-# def force_delete_invoice(invoice_name):
-#     if not frappe.db.exists("Sales Invoice", invoice_name):
-#         return f"⚠️ Sales Invoice {invoice_name} not found, skipping..."
+    filters = frappe.parse_json(doc)
+    data = frappe.parse_json(data)  # convert JSON string to Python list/dict
+    parties = []
 
-#     si = frappe.get_doc("Sales Invoice", invoice_name)
+    def get_party_name( party):
+        """Return the readable name for the given party based on party_type."""
+        if not party:
+            return ""
+        return frappe.db.get_value("Customer", party, "customer_name") or party
 
-#     # --- Cancel Sales Invoice ---
-#     if si.docstatus == 1:
-#         si.cancel()
-#         frappe.db.commit()
-#         frappe.msgprint(f"Cancelled Sales Invoice: {invoice_name}")
+    # 1️⃣ Add party from filters first
+    if filters.get("party_type") and filters.get("party"):
+        filter_party_name = get_party_name( filters.get("party").strip())
+        if filter_party_name and filter_party_name.strip():
+            parties.append(filter_party_name.strip())
 
-#     # --- Cancel & Delete linked Customer Credit Points ---
-#     linked_ccps = frappe.get_all(
-#         "Customer Credit Points",
-#         filters={"voucher_no": invoice_name},
-#         fields=["name", "docstatus"]
-#     )
-#     for ccp in linked_ccps:
-#         ccp_doc = frappe.get_doc("Customer Credit Points", ccp.name)
-#         if ccp_doc.docstatus == 1:
-#             ccp_doc.cancel()
-#         frappe.delete_doc("Customer Credit Points", ccp_doc.name, force=1)
+    # 2️⃣ Add remaining unique parties from data
+    added = set(parties)
+    for row in data:
+        party_type = (row.get("party_type") or "").strip()
+        party = (row.get("party") or "").strip()
+        if party:
+            name = get_party_name(party)
+            if name and name.strip() and name.strip() not in added:
+                parties.append(name.strip())
+                added.add(name.strip())
 
-#     # --- Force Delete GL Entries ---
-#     frappe.db.sql("DELETE FROM `tabGL Entry` WHERE voucher_no=%s", invoice_name)
+    # 3️⃣ Create final joined string (optional)
+    party_list = "<br>".join(parties)
+    
 
-#     # --- Force Delete Sales Invoice ---
-#     frappe.db.sql("DELETE FROM `tabSales Invoice` WHERE name=%s", invoice_name)
+    # Jinja template - CORRECTED SYNTAX
+    template = """
+    <head>
+    <meta charset="UTF-8">
+    </head>
+    <style>
+	@media print {
+		@page {
+			size: portrait;
+		}
+		.print-format {
+			zoom: 70%;
+			transform-origin: top;
+			padding-top: 0px !important;
+		}
+	}
 
-#     frappe.db.commit()
-#     return f"✅ Force deleted Sales Invoice {invoice_name}, its GL Entries, and linked Customer Credit Points."
+	/* Global font style */
+	body, .print-format {
+		font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+		font-size: 12px;
+		color: #000;
+	}
+
+	/* Headings */
+	h2, h4, h5, h6 {
+		font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+		font-weight: 500;
+		text-align: center;
+		margin: 7px 10px;
+	}
+
+	/* Table borders */
+	table, td, th {
+		border: 2px solid black;
+		border-collapse: collapse;
+        margin: 7px 10px;
+	}
+
+	.tbspace > tbody > tr > td {
+		margin: 0 !important;
+		border-spacing: 0 !important;
+	}
+
+	/* Row striping */
+	tbody tr:nth-child(even) {
+		background-color: rgb(247, 246, 248);
+	}
+
+    td,
+    th {
+    padding: 4px 8px;
+    }
+
+	.print-format {
+		padding: 5px !important;
+	}
+
+    p {
+        font-size: 12px;
+    }
+
+	span {
+		font-weight: bold;
+		font-size: 12px;
+	}
+
+	.print-format.landscape {
+		font-size: 9.0pt !important;
+	}
+</style>
+
+<h2 style="text-align: center;font-size: 25px;">{{ _("Statement of Account") }}</h2>
+
+<h4 style="text-align: center;">
+    {%- set seen = [] -%}
+    {%- for entry in data -%}
+        {%- if entry.party_name and entry.party_name not in seen -%}
+            <strong>{{ entry.party_name }}<strong><br>
+            {%- set _ = seen.append(entry.party_name) -%}
+        {%- endif -%}
+    {%- endfor -%}
+</h4>
+
+<h5 style="text-align: center;font-size: 15px;">
+	{{ frappe.utils.formatdate(start) }}
+	{{ _("to") }}
+	{{ frappe.utils.formatdate(end) }}
+</h5>
+
+<hr>
+
+<table border="2px" cellspacing="0" cellpadding="0" width="100%">
+	<thead>
+		<tr style="background-color: rgb(247, 246, 248);">
+			<th width="55%" colspan="2" valign="top"></th>
+			
+			{% if filters.party_type == "Customer" %}
+				<th width="22%" valign="top">
+			{% else %}
+				<th width="13%" valign="top">
+			{% endif %}
+				<p style="font-size: 14px;margin-top: 7px; margin-bottom: 7px;" align="center">
+					<b><strong>Debit ({{ data[0].currency }})</strong></b>
+				</p>
+			</th>
+
+			{% if filters.party_type == "Supplier" %}
+				<th width="22%" valign="top">
+			{% else %}
+				<th width="13%" valign="top">
+			{% endif %}
+				<p style="font-size: 14px;margin-top: 7px; margin-bottom: 7px; " align="center">
+					<b><strong>Credit ({{ data[0].currency }})</strong></b>
+				</p>
+			</th>
+
+			<th width="15%" valign="top">
+				<p style="font-size: 14px; margin-top: 7px; margin-bottom: 7px;" align="center">
+					<strong>Balance ({{ data[0].currency }})</strong>
+				</p>
+			</th>
+		</tr>
+
+		<tr style="background-color: rgb(247, 246, 248);">
+			<th valign="top">
+				<p style="font-size: 14px;font-weight:bold margin-top: 7px; margin-bottom: 7px;" align="center">
+					<b><strong>Date</strong></b>
+				</p>
+			</th>
+			<th valign="top">
+				<p style="font-size: 14px;margin-top: 7px; margin-bottom: 7px;" align="center">
+					<b><strong>Voucher Type</strong></b>
+				</p>
+			</th>
+			<th valign="top"><p><strong></strong></p></th>
+			<th valign="top"><p><strong></strong></p></th>
+			<th valign="top"><p><strong></strong></p></th>
+		</tr>
+	</thead>
+
+	<tbody >
+		{% for entry in data %}
+		<tr>
+			{% if loop.index0 == 0 %}
+				<td width="16%" valign="top" colspan="2">
+					<p style="font-weight:bold" align="center">
+						<strong>Opening Balance</strong>
+					</p>
+				</td>
+			{% elif loop.index0 == (data|length - 2) %}
+				<td width="16%" valign="top" colspan="2">
+					<p  align="center">
+						<b><strong>Total</strong></b>
+					</p>
+				</td>
+			{% elif loop.index0 == (data|length - 1) %}
+				<td width="16%" valign="top" colspan="2">
+					<p s align="center">
+						<b><strong>Closing Balance</strong></b>
+					</p>
+				</td>
+			
+			{% else %}
+				<td width="6%">
+					<p>
+						<strong>{{ frappe.utils.formatdate(entry.posting_date) }}</strong>
+					</p>
+				</td>
+				<td width="16%" valign="top">
+					{% if entry.voucher_no != "Closing (Opening + Total)" %}
+						<p style="font-size: 16px;">
+							{% if entry.voucher_type in ["Payment Entry", "Primary Customer Payment"] %}
+								<strong>Payment</strong>
+							{% elif entry.voucher_type == "Journal Entry" %}
+								<strong>Cr/Db-Note</strong>
+							{% elif entry.is_return == 1 %}
+								<strong>RateChange</strong>
+							{% elif entry.voucher_type == "Sales Invoice" %}
+								<strong>Sales</strong>
+							{% elif entry.voucher_type == "Purchase Invoice" %}
+								<strong>Purchase</strong>
+							{% endif %}
+
+							{% if entry.voucher_no == "Closing" %}
+								<strong>{{ entry.voucher_no }}</strong> <br>[{{ entry.party }}]
+							{% else %}
+								[{{ entry.voucher_no_trim if entry.voucher_no_trim else '' }}]
+							{% endif %}
+
+							{% if (entry.billed_credit or entry.billed_debit) and entry.voucher_type in ["Payment Entry", "Journal Entry", "Primary Customer Payment", "Sales Invoice", "Purchase Invoice"] %}
+								<br>[{{ entry.party_name }}]
+							{% endif %}
+
+							{% if entry.voucher_type == "Journal Entry" and entry.remark %}
+								<br>[{{ entry.remark }}]
+							{% endif %}
+						</p>
+					{% endif %}
+				</td>
+			{% endif %}
+
+            
+			<td width="8%" valign="top">
+                    {% if loop.index0 not in [0, (data|length - 1)] %}
+					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
+						{% if entry.billed_debit %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
+						{% endif %}
+						{% if entry.cash_debit %}
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
+						{% endif %}
+					{% else %}
+						{% if entry.billed_debit or entry.cash_debit %}
+							<p align="right"><strong style="font-size:16px;">{{ frappe.utils.fmt_money(entry.total_debit) }}</strong></p>
+							{% if entry.qty and entry.qty != 0 and entry.voucher_type == "Sales Invoice" %}
+								<p><strong>Qty: {{ entry.qty }}</strong></p>
+									{{ entry.si_details }}
+							{% endif %}
+							{% if entry.voucher_no == "Total" %}
+								<p ><strong>Qty: {{ entry.qty }}</strong></p>
+							{% endif %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
+						{% endif %}
+					{% endif %}
+				{% endif %}
+			</td>
+
+            
+			<td width="12%" valign="top">
+                    {% if loop.index0 not in [0, (data|length - 1)] %}
+					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
+						{% if entry.cash_credit %}
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
+						{% endif %}
+						{% if entry.billed_credit %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
+						{% endif %}
+					{% elif entry.voucher_type == "Primary Customer Payment" %}
+						<p><strong>Other: {{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
+					{% else %}
+						{% if entry.billed_credit or entry.cash_credit %}
+							<p align="right"><strong style="font-size:16px;">{{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
+							{% if entry.qty and entry.qty != 0 and entry.voucher_type == "Purchase Invoice" %}
+								<p><span style="float:left;font-weight:bold">Qty:</span> {{ entry.qty }}</p>
+								{% if filters.print_with_item == 1 %}
+									{{ entry.pi_details }}
+								{% endif %}
+							{% endif %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
+						{% endif %}
+					{% endif %}
+				{% endif %}
+
+			</td>
+
+				
+			<td width="5%" valign="top">
+                <div style="font-size:16px;" align="right">
+                    <strong>{{ frappe.utils.fmt_money(entry.total_balance or 0) }}</strong>
+                </div>
+                <p align="right"> <span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_balance or 0) }}</p>
+                <p align="right"><span style="float:left;font-weight:bold">Cash:</span> {{ frappe.utils.fmt_money(entry.cash_balance or 0) }}</p>
+			</td>
+		</tr>
+		{% endfor %}
+	</tbody>
+</table>
+
+<p class="text-right text-muted">
+	{{ _("Printed On") }} {{ frappe.utils.formatdate(frappe.utils.now_datetime()) }}
+</p>
+
+"""
+
+    context = {
+        "filters": filters,
+        "data": data,
+        "_": frappe._,
+        "frappe": frappe,
+        "start":start,
+        "end":end
+    }
+
+    html = frappe.render_template(template, context)
+
+    # Save into public/files/party_ledger_ceramic_reports
+    folder_path = os.path.join(
+        frappe.get_site_path("public", "files"),
+        "HTML Reports"
+    )
+    os.makedirs(folder_path, exist_ok=True)
+
+    # Get filter parameters
+    company = filters.get("company", "All")
+    party_name = filters.get("party_name", "All")  # This will act as customer
+    # Get current date and time in a safe format
+    current_datetime = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+
+    # Create a raw filename
+    raw_filename = f"{company} - {party_name} - {current_datetime}"
+
+    hash_code = hashlib.sha256(raw_filename.encode()).hexdigest()[:10]
+
+    # Replace any unsafe characters with underscore
+    safe_filename = re.sub(r'[^a-zA-Z0-9_\- ]', "_", hash_code) + ".html"
+
+    # Define full file path
+    file_path = os.path.join(folder_path, safe_filename)
+
+    # Write HTML content to disk
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    # Ensure "HTML Reports" folder exists in File Manager
+    folder_doc = frappe.db.get_value("File", {"file_name": "HTML Reports", "is_folder": 1}, "name")
+    if not folder_doc:
+        folder_doc = frappe.get_doc({
+            "doctype": "File",
+            "file_name": "HTML Reports",
+            "is_folder": 1,
+            "folder": "Home",
+            "is_private": 0
+        }).insert(ignore_permissions=True).name
+
+    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{safe_filename}"
+    
+    # Create the File DocType 
+    file_doc = frappe.get_doc({
+        "doctype": "File",
+        "file_name": safe_filename,
+        "folder": folder_doc,
+        "is_private": 0,
+        "content": None,
+        "attached_to_doctype": None,
+        "attached_to_name": None,
+    })
+
+    # Manually set the file path for Frappe to recognize
+    file_doc.file_url = f"/files/HTML Reports/{safe_filename}"
+    
+    # Insert the document
+    file_doc.insert(ignore_permissions=True)
+    frappe.db.commit()
+
+    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{file_doc.dfp_external_storage_s3_key}"
+
+    return {
+        "status": "success",
+        "file_url": shareable_link
+    }
+
+import frappe
+import re
+
+@frappe.whitelist()
+def save_direct_report(filters, data):
+    filters = frappe.parse_json(filters)
+    data = frappe.parse_json(data)
+
+    template_path = frappe.get_app_path(
+        "ceramic",
+        "ceramic",
+        "report",
+        "party_ledger_ceramic_with_primary_customer",
+        "party_ledger_ceramic_with_primary_customer.html"
+    )
+
+    with open(template_path, "r", encoding="utf-8") as f:
+        template = f.read()
+
+    # Wrap the whole template in raw block
+    # Then selectively allow {{ ... }} expressions for context variables
+    # For example, replace {{ filters }} and {{ data }} with placeholders first
+    template = re.sub(r"\{\{\s*(filters|data)\s*\}\}", r"@@\1@@", template)
+
+    # Wrap everything else in raw
+    template = "{% raw %}" + template + "{% endraw %}"
+
+    # Restore context placeholders as real Jinja expressions
+    template = template.replace("@@filters@@", "{{ filters }}")
+    template = template.replace("@@data@@", "{{ data }}")
+
+    context = {
+        "filters": filters,
+        "data": data,
+        "_": frappe._,
+        "frappe": frappe
+    }
+
+    try:
+        html = frappe.render_template(template, context)
+    except Exception as e:
+        frappe.throw("Nhi ho rha")
+        frappe.log_error(f"Template rendering failed: {e}", "save_report")
+        html = template  # fallback
+
+    folder_path = os.path.join(
+        frappe.get_site_path("public", "files"),
+        "HTML Reports"
+    )
+    os.makedirs(folder_path, exist_ok=True)
+
+    # Get filter parameters
+    company = filters.get("company", "All")
+    party_name = filters.get("party_name", "All")  # This will act as customer
+    # Get current date and time in a safe format
+    current_datetime = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+
+    # Create a raw filename
+    raw_filename = f"{company} - {party_name} - {current_datetime}"
+
+    # Replace any unsafe characters with underscore
+    safe_filename = re.sub(r'[^a-zA-Z0-9_\- ]', "_", raw_filename) + ".html"
+
+    # Define full file path
+    file_path = os.path.join(folder_path, safe_filename)
+
+    # Write HTML content to disk
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    # Ensure "HTML Reports" folder exists in File Manager
+    folder_doc = frappe.db.get_value("File", {"file_name": "HTML Reports", "is_folder": 1}, "name")
+    if not folder_doc:
+        folder_doc = frappe.get_doc({
+            "doctype": "File",
+            "file_name": "HTML Reports",
+            "is_folder": 1,
+            "folder": "Home",
+            "is_private": 0
+        }).insert(ignore_permissions=True).name
+
+    shareable_link = f"https://erp.millenniumtiles.com:51264/api/method/ceramic.api.serve_html_file?filename={safe_filename}"
+    
+    # Create the File DocType 
+    file_doc = frappe.get_doc({
+        "doctype": "File",
+        "file_name": safe_filename,
+        "folder": folder_doc,
+        "is_private": 0,
+        "content": None,
+        "attached_to_doctype": None,
+        "attached_to_name": None,
+        "shareable_link":shareable_link
+    })
+
+    # Manually set the file path for Frappe to recognize
+    file_doc.file_url = f"/files/HTML Reports/{safe_filename}"
+    
+    # Insert the document
+    file_doc.insert(ignore_permissions=True)
+    frappe.db.commit()
+
+    return {
+        "status": "success",
+        "file_url": shareable_link
+    }
+
+
+@frappe.whitelist()
+def force_delete_invoice(invoice_name):
+    if not invoice_name:
+        return "❌ No invoice name provided."
+
+    if not frappe.db.exists("Sales Invoice", invoice_name):
+        return f"❌ Sales Invoice <b>{invoice_name}</b> not found."
+
+    try:
+        si = frappe.get_doc("Sales Invoice", invoice_name)
+
+        # --- 1. Cancel Sales Invoice ---
+        if si.docstatus == 1:
+            si.cancel()
+        
+        # --- 2. Cancel & Delete Customer Credit Points ---
+        linked_ccps = frappe.get_all(
+            "Customer Credit Points",
+            filters={"voucher_no": invoice_name},
+            fields=["name", "docstatus"]
+        )
+
+        for ccp in linked_ccps:
+            ccp_doc = frappe.get_doc("Customer Credit Points", ccp.name)
+            if ccp_doc.docstatus == 1:
+                ccp_doc.cancel()
+            frappe.delete_doc("Customer Credit Points", ccp.name, force=1)
+
+        # --- 3. Delete GL Entries ---
+        frappe.db.sql("""
+            DELETE FROM `tabGL Entry`
+            WHERE voucher_no=%s
+        """, (invoice_name,))
+
+        # --- 4. Force Delete the Sales Invoice itself ---
+        frappe.db.sql("""
+            DELETE FROM `tabSales Invoice`
+            WHERE name=%s
+        """, (invoice_name,))
+
+        frappe.db.commit()
+
+        return f"✅ Successfully deleted <b>{invoice_name}</b> along with GL Entries and Customer Credit Points."
+
+    except Exception as e:
+        frappe.log_error(message=str(e), title="Force Delete Invoice Error")
+        return f"❌ Error: {frappe.get_traceback()}"
