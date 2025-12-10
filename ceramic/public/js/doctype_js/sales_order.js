@@ -1192,10 +1192,16 @@ frappe.ui.form.on("Sales Order", {
     // window.open(`/app/query-report/Lot-Wise Balance/%3Fcompany%3D${frm.doc.company}%26sales_order%3D${frm.doc.name}`);
   },
   onload: function (frm) {
+
+    // if(frm.doc.company && frm.doc.__islocal){
+    //         frappe.db.get_value("Bank Account",{"company":frm.doc.company,"is_company_account":1,"is_default":1},"name", function(r){
+    //             frm.set_value("bank_account",r.name);
+    //         })
+    //     }
     frm.trigger("set_filter_queries");
     frm.trigger("naming_series");
     if (frm.doc.__islocal) {
-      // frm.trigger('set_bank_account')
+      frm.trigger('set_bank_account')
     }
     if (frm.doc.per_delivered > 0) {
       cur_frm.set_df_property("tax_category", "allow_on_submit", 0);
@@ -1404,26 +1410,26 @@ frappe.ui.form.on("Sales Order", {
     frm.doc.sales_team = [];
     // frm.trigger('get_taxes')
   },
-  // set_bank_account: function(frm){
-  // 	frappe.db.get_value("Company",frm.doc.company, ['authority','alternate_company'],function(d)
-  // 	{
-  // 		if( d.authority == 'Authorized')
-  // 		{
-  // 		frappe.db.get_value("Bank Account",{'company':frm.doc.company,'is_default':1},'name' ,function(r){
-  // 		// frm.set_value('bank_account', r.name);
-  // 		})
+  set_bank_account: function(frm){
+  	frappe.db.get_value("Company",frm.doc.company, ['authority','alternate_company'],function(d)
+  	{
+  		if( d.authority == 'Authorized')
+  		{
+  		frappe.db.get_value("Bank Account",{'company':frm.doc.company,'is_default':1},'name' ,function(r){
+  		// frm.set_value('bank_account', r.name);
+  		})
 
-  // 		}
-  // 		else if( d.authority == 'Unauthorized')
-  // 		{
-  // 		frappe.db.get_value("Bank Account",{'company':d.alternate_company,'is_default':1}, 'name' ,function(s){
-  // 		frm.set_value('bank_account', s.name);
-  // 		})
-  // 		}
+  		}
+  		else if( d.authority == 'Unauthorized')
+  		{
+  		frappe.db.get_value("Bank Account",{'company':d.alternate_company,'is_default':1}, 'name' ,function(s){
+  		frm.set_value('bank_account', s.name);
+  		})
+  		}
 
-  // })
+  })
 
-  // },
+  },
   // naming_series: function (frm) {
   // 	if (frm.doc.__islocal && frm.doc.company && !frm.doc.amended_from) {
   // 		frappe.call({
@@ -1441,7 +1447,7 @@ frappe.ui.form.on("Sales Order", {
   // },
   company: function (frm) {
     frm.trigger("naming_series");
-    // frm.trigger('set_bank_account');
+    frm.trigger('set_bank_account');
     frm.trigger("order_priority");
   },
   delivery_date: function (frm) {

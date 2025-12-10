@@ -23,14 +23,14 @@ def on_update_after_submit(self, method):
     update_gl_entry(self)
     update_invoice_status(self)
    # Default series_value from last 4 digits before optional -X suffix
-    match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
+    match = re.search(r"-(\d{5})(?:-\d+)?$", self.name)
     if match:
         series_num = match.group(1)
 
         # Update if empty / 0 / 1 / mismatch
         if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
             self.series_value = series_num
-            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value))
+            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value)) 
 
         # redeem_customer_credit_points(self)
 
@@ -373,7 +373,7 @@ def before_validate(self, method):
 
     update_sales_team(self)
 
-    match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
+    match = re.search(r"-(\d{5})(?:-\d+)?$", self.name)
     if match:
         series_num = match.group(1)
 
@@ -393,14 +393,23 @@ def on_submit(self, test):
     contract_status_validation(self)
     validate_credit_note_amount(self)
     contract_status_validate(self)
-    match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
+    credit_limit_exceeded_validation(self)
+    # match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
+    # if match:
+    #     series_num = match.group(1)
+
+    #     # Update if empty / 0 / 1 / mismatch
+    #     if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
+    #         self.series_value = series_num
+    #         frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value))
+    match = re.search(r"-(\d{5})(?:-\d+)?$", self.name)
     if match:
         series_num = match.group(1)
 
         # Update if empty / 0 / 1 / mismatch
         if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
             self.series_value = series_num
-            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value))
+            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value)) 
     # import re
     # from frappe.utils import cint
    
@@ -538,6 +547,16 @@ def on_submit(self, test):
 #                 f"the outstanding amount ({outstanding_amount}) of the original Sales Invoice {self.return_against}. "
 #                 f"Existing CNs = {total_existing_cns}, Current CN = {cn_amount}."
 #             )
+
+def credit_limit_exceeded_validation(self):
+    """Validate if the customer's credit limit has been exceeded."""
+    if self.company == "Millennium Inframarket TBS Pvt Ltd":
+        customer_credit_limit = frappe.db.get_value("Customer", self.customer, "credit_limit_exceeded")
+
+        if not self.bypass_credit_limit_exceeded:
+            if customer_credit_limit:
+                frappe.throw(f"Credit limit for customer <b>{self.customer}</b> has been exceeded.")
+
 
 def validate_credit_note_amount(self):
     if self.is_return and self.return_against:
@@ -2336,14 +2355,14 @@ def contract_status_validation(self):
     )and
         not all_non_tile
 )
-
-    if needs_contract_validation:
-        if not self.contract_no:
-            frappe.throw("Please select a valid contract.")
-        else:
-            co = frappe.get_doc("Contract", self.contract_no)
-            if not (co.contract_completion_status == "Completed" and co.status == "Active"):
-                frappe.throw("Please select a contract that is 'Completed' and 'Active'.")
+    # if self.company == "Millennium Inframarket TBS Pvt Ltd":
+    #     if needs_contract_validation:
+    #         if not self.contract_no:
+    #             frappe.throw("Please select a valid contract.")
+    #         else:
+    #             co = frappe.get_doc("Contract", self.contract_no)
+    #             if not (co.contract_completion_status == "Completed" and co.status == "Active"):
+    #                 frappe.throw("Please select a contract that is 'Completed' and 'Active'.")
 
 def remove_contract_no_ref(self):
     if self.contract_no:
