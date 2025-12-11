@@ -184,6 +184,20 @@ def execute(filters=None):
     # Apply sales head filter
     sales_head_condition = ""
 
+    territory_condition = ""
+    user = frappe.session.user
+    root_territory = frappe.db.get_value(
+        "User Permission", {"user": user, "allow": "Territory"}, "for_value")
+    if root_territory:
+        territory_condition = " AND so.territory = %(territory)s"
+        values["territory"] = root_territory
+
+    sales_head_users = ["frappe.erpnext+mayur.b@gmail.com"]
+
+    if user in sales_head_users:
+        sales_head_condition = " AND so.sales_head = %(sales_head)s"
+        values["sales_head"] = user
+
     if filters.get("sales_head"):
         sales_head_condition = " AND so.sales_head = %(sales_head)s"
         values["sales_head"] = filters["sales_head"]
@@ -262,6 +276,7 @@ def execute(filters=None):
         {company_condition}
         {dispatch_person_condition}
         {regional_manager_condition}
+        {territory_condition}
         GROUP BY so.name
     """, values, as_dict=True)
     # Return columns and data in the format Frappe expects

@@ -1585,8 +1585,6 @@ def on_update_after_submit(self, method):
     # update_taxes_and_charges(self)
     # customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
     # self.db_set("title", customer_name)
-    self.pending_order_qty = self.total_qty - self.total_delivered_qty
-    self.db_set('pending_order_qty', self.pending_order_qty)
 
 
 def update_taxes_and_charges(self):
@@ -1768,10 +1766,9 @@ def update_sales_order_total_values(self):
     self.db_set('total_picked_qty', flt(total_picked_qty))
     self.db_set('total_picked_weight', total_picked_weight)
     self.db_set('total_delivered_qty', total_delivered_qty)
-    self.db_set('picked_to_be_delivered_qty', self.total_picked_qty -
-                flt(total_delivered_qty - flt(total_wastage_qty)))
-    self.db_set('picked_to_be_delivered_weight', flt(
-        total_picked_weight) - total_deliverd_weight)
+    self.db_set('picked_to_be_delivered_qty', self.total_picked_qty - flt(total_delivered_qty - flt(total_wastage_qty)))
+    self.db_set('picked_to_be_delivered_weight', flt(total_picked_weight) - total_deliverd_weight)
+    self.db_set('pending_order_qty',qty - total_delivered_qty)
 
 # All whitelisted method bellow
 
