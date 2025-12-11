@@ -5,5 +5,5 @@
 from frappe.tests.utils import FrappeTestCase
 
 
-class TestManufacturingPlanning(FrappeTestCase):
+class TestManufacturingPlan(FrappeTestCase):
 	pass

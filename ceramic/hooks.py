@@ -1,6 +1,34 @@
 
 # -*- coding: utf-8 -*-
 from __future__ import unicode_literals
+from ceramic.ceramic.doc_events.custom_salesinvoice_print import custom_get_context
+from ceramic.ceramic.doc_events import twofactor
+from finbyzerp.finbyzerp.doc_events import sales_invoice
+from frappe.www.printview import get_context
+from frappe import twofactor as orgtwofactor
+import erpnext
+from ceramic.api import update_lead_phone_numbers as custom_update_lead_phone_numbers
+import erpnext.crm.utils
+from ceramic.stock_ledger_override import validate_negative_qty_in_future_sle
+from erpnext.stock import stock_ledger
+from ceramic.ceramic.doc_events.stock_ledger_entry import validate_item
+from ceramic.ceramic.doc_events.rename_doc import rename_doc as ceramic_rename_doc
+from frappe.model import rename_doc as frappe_rename_doc
+from ceramic.ceramic.doc_events.sales_invoice import tcs_deduction
+from erpnext.accounts.doctype.sales_taxes_and_charges_template import sales_taxes_and_charges_template
+from ceramic.api import validate_for_tax_category
+from ceramic.batch_creation import make_batches as my_make_batches
+from erpnext.controllers.stock_controller import StockController
+from ceramic.api import toggle_two_factor_auth
+from frappe import twofactor
+from ceramic.api import _get_party_details as my_party_detail
+from erpnext.accounts.party import _get_party_details as party_detail
+from ceramic.ceramic.override.controller.accounts_controller import set_missing_item_details as accounts_controllers_set_missing_item_details
+from erpnext.controllers.accounts_controller import AccountsController
+from ceramic.ceramic.doc_events.opening_invoice_creation_tool import get_invoice_dict, make_invoices, get_opening_invoice_summary
+from erpnext.accounts.doctype.opening_invoice_creation_tool.opening_invoice_creation_tool import OpeningInvoiceCreationTool
+from ceramic.ceramic.doc_events.customer import override_load_dashboard_info
+from erpnext.selling.doctype.customer.customer import Customer
 from . import __version__ as app_version
 
 # import erpnext
@@ -19,8 +47,6 @@ BankStatementTransactionEntry.create_payment_entry = create_payment_entry
 BankStatementTransactionEntry.populate_matching_invoices = populate_matching_invoices
 
 
-from erpnext.selling.doctype.customer.customer import Customer
-from ceramic.ceramic.doc_events.customer import override_load_dashboard_info
 Customer.load_dashboard_info = override_load_dashboard_info
 DeliveryNote.validate = delivery_validate
 # import erpnext
@@ -36,11 +62,7 @@ DeliveryNote.validate = delivery_validate
 # naming series overrides
 # from erpnext.setup.doctype.naming_series.naming_series import NamingSeries
 # from finbyzerp.finbyzerp.doc_events import opening_invoice_creation_tool
-from erpnext.accounts.doctype.opening_invoice_creation_tool.opening_invoice_creation_tool import OpeningInvoiceCreationTool
-from ceramic.ceramic.doc_events.opening_invoice_creation_tool import get_invoice_dict, make_invoices, get_opening_invoice_summary
 # from ceramic.override_default_class_method import get_transactions
-from erpnext.controllers.accounts_controller import AccountsController
-from ceramic.ceramic.override.controller.accounts_controller import set_missing_item_details as accounts_controllers_set_missing_item_details
 AccountsController.set_missing_item_details = accounts_controllers_set_missing_item_details
 # NamingSeries.get_transactions = get_transactions
 OpeningInvoiceCreationTool.get_invoice_dict = get_invoice_dict
@@ -58,44 +80,25 @@ calculate_taxes_and_totals.determine_exclusive_rate = determine_exclusive_rate
 calculate_taxes_and_totals.calculate_taxes = calculate_taxes
 StockLedgerEntry.actual_amt_check = actual_amt_check
 
-from erpnext.accounts.party import _get_party_details as party_detail
-from ceramic.api import _get_party_details as my_party_detail
-party_detail =my_party_detail
+party_detail = my_party_detail
 
 # Override (frappe/frappe/twofactor.py - toggle_two_factor_auth): to prevent all roles enabled for two factor authentication
-from frappe import twofactor
-from ceramic.api import toggle_two_factor_auth
 twofactor.toggle_two_factor_auth = toggle_two_factor_auth
 
-from erpnext.controllers.stock_controller import StockController
-from ceramic.batch_creation import make_batches as my_make_batches
 StockController.make_batches = my_make_batches
 
-from ceramic.api import validate_for_tax_category
-from erpnext.accounts.doctype.sales_taxes_and_charges_template import sales_taxes_and_charges_template
 sales_taxes_and_charges_template.validate_for_tax_category = validate_for_tax_category
 
 
 # finbyzerp override tcs function
-from ceramic.ceramic.doc_events.sales_invoice import tcs_deduction
-from finbyzerp.finbyzerp.doc_events import sales_invoice 
 sales_invoice.tcs_deduction = tcs_deduction
 
-from frappe.model import rename_doc as frappe_rename_doc
-from ceramic.ceramic.doc_events.rename_doc import rename_doc as ceramic_rename_doc
 frappe_rename_doc.rename_doc = ceramic_rename_doc
 
-from erpnext.stock.doctype.stock_ledger_entry.stock_ledger_entry import StockLedgerEntry
-from ceramic.ceramic.doc_events.stock_ledger_entry import validate_item
 StockLedgerEntry.validate_item = validate_item
 
-from erpnext.stock import stock_ledger
-from ceramic.stock_ledger_override import validate_negative_qty_in_future_sle
 stock_ledger.validate_negative_qty_in_future_sle = validate_negative_qty_in_future_sle
 
-
-import erpnext.crm.utils
-from ceramic.api import update_lead_phone_numbers as custom_update_lead_phone_numbers
 
 # Do the actual override
 erpnext.crm.utils.update_lead_phone_numbers = custom_update_lead_phone_numbers
@@ -126,8 +129,9 @@ app_include_js = ["ceramic.bundle.js"]
 # include js in doctype views
 # doctype_js = {"doctype" : "public/js/doctype.js"}
 doctype_list_js = {
-	"Pick List" : "public/js/doctype_js/pick_list_list.js",
-	"Sales Order" : "public/js/doctype_js/sales_order_list.js"
+    "Pick List": "public/js/doctype_js/pick_list_list.js",
+    "Sales Order": "public/js/doctype_js/sales_order_list.js",
+    "Workstation": "public/js/doctype_js/workstation.js"
 }
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -140,7 +144,7 @@ doctype_list_js = {
 
 # website user home page (by Role)
 # role_home_page = {
-#	"Role": "home_page"
+# "Role": "home_page"
 # }
 
 # Website user home page (by function)
@@ -185,7 +189,7 @@ doctype_list_js = {
 # 		"on_update": "method",
 # 		"on_cancel": "method",
 # 		"on_trash": "method"
-#	}
+# }
 # }
 
 # Scheduled Tasks
@@ -201,27 +205,30 @@ doctype_list_js = {
 # 	]
 
 scheduler_events = {
-	"daily": [
-		"ceramic.ceramic.doc_events.sales_order.schedule_daily",
-		# "ceramic.payment_reconcillation.execute"
-	],
-	"daily_long":[
-		"ceramic.api.remove_unnecessary_dd",
-		"ceramic.api.remove_prepared_report"
-	],
-	"cron":{
-		"0  5 * * *":[
-			"ceramic.api.delete_email_queue"
-		],
-		"0 0 1 * *": [
-			"ceramic.api.delete_old_data_sync_logs"
-		]
-	}
+    "daily": [
+        "ceramic.ceramic.doc_events.sales_order.schedule_daily",
+        # "ceramic.payment_reconcillation.execute"
+    ],
+    "daily_long": [
+        "ceramic.api.remove_unnecessary_dd",
+        "ceramic.api.remove_prepared_report"
+    ],
+    "cron": {
+        "0  5 * * *": [
+            "ceramic.api.delete_email_queue"
+        ],
+        "0 0 1 * *": [
+            "ceramic.api.delete_old_data_sync_logs"
+        ],
+        "0 0 * * *": [
+            "ceramic.ceramic.page.manufacturing_plan_d.manufacturing_plan_d.push_pending_plans_forward"
+        ]
+    }
 }
 
 override_doctype_class = {
-	"Stock Entry": "ceramic.override_default_class_method.CustomStockEntry",
-	"Bulk Update":"ceramic.ceramic.override.bulkupdate.CustomBulkUpdate"
+    "Stock Entry": "ceramic.override_default_class_method.CustomStockEntry",
+    "Bulk Update": "ceramic.ceramic.override.bulkupdate.CustomBulkUpdate"
 }
 
 # Testing
@@ -233,16 +240,16 @@ override_doctype_class = {
 # ------------------------------
 #
 override_whitelisted_methods = {
-	# "frappe.desk.notifications.get_open_count": "ceramic.api.get_open_count",
-	# "erpnext.regional.india.utils.generate_ewb_json": "ceramic.ceramic.eway_update.generate_ewb_json",
-	# "erpnext.regional.india.utils.download_ewb_json": "ceramic.ceramic.eway_update.download_ewb_json",
-	"erpnext.stock.doctype.batch.batch.get_batch_no": "ceramic.ceramic.override.stock.batch.get_batch_no",
-	"erpnext.stock.get_item_details.get_item_details": "ceramic.ceramic.override.stock.get_item_details.get_item_details",
-	"finbyzerp.finbyzerp.doc_events.payment_entry.unallocate_payment":"ceramic.ceramic.doc_events.payment_entry.unallocate_payment",
-	"erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_receipt":"ceramic.ceramic.doc_events.purchase_order.make_purchase_receipt",
-	"erpnext.buying.doctype.purchase_order.purchase_order.set_missing_values":"ceramic.ceramic.doc_events.purchase_order.set_missing_values",
-	"erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice":"ceramic.ceramic.doc_events.purchase_order.make_purchase_invoice",
-    "frappe.www.printview.get_html_and_style":"ceramic.ceramic.doc_events.custom_salesinvoice_print.get_html_and_style",
+    # "frappe.desk.notifications.get_open_count": "ceramic.api.get_open_count",
+    # "erpnext.regional.india.utils.generate_ewb_json": "ceramic.ceramic.eway_update.generate_ewb_json",
+    # "erpnext.regional.india.utils.download_ewb_json": "ceramic.ceramic.eway_update.download_ewb_json",
+    "erpnext.stock.doctype.batch.batch.get_batch_no": "ceramic.ceramic.override.stock.batch.get_batch_no",
+    "erpnext.stock.get_item_details.get_item_details": "ceramic.ceramic.override.stock.get_item_details.get_item_details",
+    "finbyzerp.finbyzerp.doc_events.payment_entry.unallocate_payment": "ceramic.ceramic.doc_events.payment_entry.unallocate_payment",
+    "erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_receipt": "ceramic.ceramic.doc_events.purchase_order.make_purchase_receipt",
+    "erpnext.buying.doctype.purchase_order.purchase_order.set_missing_values": "ceramic.ceramic.doc_events.purchase_order.set_missing_values",
+    "erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice": "ceramic.ceramic.doc_events.purchase_order.make_purchase_invoice",
+    "frappe.www.printview.get_html_and_style": "ceramic.ceramic.doc_events.custom_salesinvoice_print.get_html_and_style",
     # "whatsapp_erpnext.whatsapp_erpnext.doc_events.notification.send_notification":"ceramic.ceramic.doc_events.whatsapp_notification.send_notification"
 }
 #
@@ -253,7 +260,6 @@ override_whitelisted_methods = {
 
 # e invoice ceramic
 
-import erpnext
 # from ceramic.e_invoice_ceramic import validate_einvoice_fields,validate_document_name,make_einvoice,get_item_list
 # erpnext.regional.india.e_invoice.utils.validate_einvoice_fields = validate_einvoice_fields
 # from finbyzerp import e_invoice_override
@@ -265,23 +271,21 @@ import erpnext
 # utils.validate_document_name = validate_document_name
 
 
-from erpnext.stock.doctype.stock_ledger_entry.stock_ledger_entry import StockLedgerEntry
-from ceramic.ceramic.doc_events.stock_ledger_entry import validate_item
 StockLedgerEntry.validate_item = validate_item
 
 # erpnext.regional.india.e_invoice.utils.make_einvoice = make_einvoice
 # erpnext.regional.india.e_invoice.utils.get_item_list = get_item_list
 
 override_doctype_class = {
-	"Stock Entry": "ceramic.override_default_class_method.CustomStockEntry",
-	"Bulk Update":"ceramic.ceramic.override.bulkupdate.CustomBulkUpdate"
+    "Stock Entry": "ceramic.override_default_class_method.CustomStockEntry",
+    "Bulk Update": "ceramic.ceramic.override.bulkupdate.CustomBulkUpdate"
 }
 
 override_doctype_dashboards = {
-	# "Sales Order": "ceramic.ceramic.dashboard.sales_order.get_data",
-	"Pick List": "ceramic.ceramic.dashboard.pick_list.get_data",
-	"Delivery Note": "ceramic.ceramic.dashboard.delivery_note.get_data",
-	"Sales Invoice": "ceramic.ceramic.dashboard.sales_invoice.get_data",
+    # "Sales Order": "ceramic.ceramic.dashboard.sales_order.get_data",
+    "Pick List": "ceramic.ceramic.dashboard.pick_list.get_data",
+    "Delivery Note": "ceramic.ceramic.dashboard.delivery_note.get_data",
+    "Sales Invoice": "ceramic.ceramic.dashboard.sales_invoice.get_data",
 }
 
 # app_include_css = [
@@ -289,237 +293,233 @@ override_doctype_dashboards = {
 # ]
 
 doctype_js = {
-	"Delivery Note": "public/js/doctype_js/delivery_note.js",
-	"Sales Invoice": "public/js/doctype_js/sales_invoice.js",
-	"Sales Order": "public/js/doctype_js/sales_order.js",
-	"Payment Entry": "public/js/doctype_js/payment_entry.js",
-	"Journal Entry":"public/js/doctype_js/journal_entry.js",
-	"Purchase Order": "public/js/doctype_js/purchase_order.js",
-	"Purchase Invoice": "public/js/doctype_js/purchase_invoice.js",
-	"Purchase Receipt": "public/js/doctype_js/purchase_receipt.js",
-	"Item": "public/js/doctype_js/item.js",
-	"BOM": "public/js/doctype_js/bom.js",
-	"Work Order": "public/js/doctype_js/work_order.js",
-	"Stock Entry": "public/js/doctype_js/stock_entry.js",
-	"Pick List": "public/js/doctype_js/pick_list.js",
-	"Company": "public/js/doctype_js/company.js",
-	"Quotation": "public/js/doctype_js/quotation.js",
-	"Customer": "public/js/doctype_js/customer.js",
-	"User":"public/js/doctype_js/user.js",
-	"Bank Statement Transaction Entry": "public/js/doctype_js/bank_statement_transaction_entry.js",
-	"Contact":"public/js/doctype_js/contact.js",
-	"Contract":"public/js/doctype_js/contract.js",
+    "Delivery Note": "public/js/doctype_js/delivery_note.js",
+    "Sales Invoice": "public/js/doctype_js/sales_invoice.js",
+    "Sales Order": "public/js/doctype_js/sales_order.js",
+    "Payment Entry": "public/js/doctype_js/payment_entry.js",
+    "Journal Entry": "public/js/doctype_js/journal_entry.js",
+    "Purchase Order": "public/js/doctype_js/purchase_order.js",
+    "Purchase Invoice": "public/js/doctype_js/purchase_invoice.js",
+    "Purchase Receipt": "public/js/doctype_js/purchase_receipt.js",
+    "Item": "public/js/doctype_js/item.js",
+    "BOM": "public/js/doctype_js/bom.js",
+    "Work Order": "public/js/doctype_js/work_order.js",
+    "Stock Entry": "public/js/doctype_js/stock_entry.js",
+    "Pick List": "public/js/doctype_js/pick_list.js",
+    "Company": "public/js/doctype_js/company.js",
+    "Quotation": "public/js/doctype_js/quotation.js",
+    "Customer": "public/js/doctype_js/customer.js",
+    "User": "public/js/doctype_js/user.js",
+    "Bank Statement Transaction Entry": "public/js/doctype_js/bank_statement_transaction_entry.js",
+    "Contact": "public/js/doctype_js/contact.js",
+    "Contract": "public/js/doctype_js/contract.js",
 }
 
 doc_events = {
-	"Contract":{
-		"on_submit":"ceramic.ceramic.doc_events.contract.on_submit",
-        "on_cancel":"ceramic.ceramic.doc_events.contract.on_cancel"
-	},
-	"User":{
-		"validate":"ceramic.api.validate_default_user"
-	},
-	"Account": {
-		"validate": "ceramic.ceramic.doc_events.account.validate",
-		"on_trash": "ceramic.ceramic.doc_events.account.on_trash",
-	},
-	"Contact":{
-		"validate":"ceramic.ceramic.doc_events.contact.validate",
-	},
-	"Cost Center": {
-		"after_rename": "ceramic.ceramic.doc_events.cost_center.after_rename",
-		"validate": "ceramic.ceramic.doc_events.cost_center.validate",
-		"on_trash": "ceramic.ceramic.doc_events.cost_center.on_trash",
-	},
-	"Warehouse": {
-		"after_rename": "ceramic.ceramic.doc_events.warehouse.after_rename",
-		"validate": "ceramic.ceramic.doc_events.warehouse.validate",
-		"on_trash": "ceramic.ceramic.doc_events.warehouse.on_trash",
-	},
-	"Sales Order": {
-		#"before_save": "ceramic.api.before_save",
-		#"before_naming": "ceramic.api.before_naming",
-		"before_validate": [
-			"ceramic.ceramic.doc_events.sales_order.before_validate"
-			#"ceramic.api.naming_series_validate"
-		],
-		"validate": [
-			# "ceramic.controllers.item_validation.validate_item_authority", 
-			"ceramic.ceramic.doc_events.sales_order.validate"
-		],
-		"on_submit": "ceramic.ceramic.doc_events.sales_order.on_submit",
-		"before_validate_after_submit": "ceramic.ceramic.doc_events.sales_order.before_validate_after_submit",
-		"validate_after_submit": "ceramic.ceramic.doc_events.sales_order.validate_after_submit",
-		"before_update_after_submit": "ceramic.ceramic.doc_events.sales_order.before_update_after_submit",
-		"on_update_after_submit": "ceramic.ceramic.doc_events.sales_order.on_update_after_submit",
-		"before_cancel": "ceramic.ceramic.doc_events.sales_order.before_cancel",
-		"on_cancel": "ceramic.ceramic.doc_events.sales_order.on_cancel",
-		"on_trash": "ceramic.ceramic.doc_events.sales_order.on_trash",
-		# "before_submit": "ceramic.ceramic.doc_events.sales_order.before_submit",
+    "Contract": {
+        "on_submit": "ceramic.ceramic.doc_events.contract.on_submit",
+        "on_cancel": "ceramic.ceramic.doc_events.contract.on_cancel"
+    },
+    "User": {
+        "validate": "ceramic.api.validate_default_user"
+    },
+    "Account": {
+        "validate": "ceramic.ceramic.doc_events.account.validate",
+        "on_trash": "ceramic.ceramic.doc_events.account.on_trash",
+    },
+    "Contact": {
+        "validate": "ceramic.ceramic.doc_events.contact.validate",
+    },
+    "Cost Center": {
+        "after_rename": "ceramic.ceramic.doc_events.cost_center.after_rename",
+        "validate": "ceramic.ceramic.doc_events.cost_center.validate",
+        "on_trash": "ceramic.ceramic.doc_events.cost_center.on_trash",
+    },
+    "Warehouse": {
+        "after_rename": "ceramic.ceramic.doc_events.warehouse.after_rename",
+        "validate": "ceramic.ceramic.doc_events.warehouse.validate",
+        "on_trash": "ceramic.ceramic.doc_events.warehouse.on_trash",
+    },
+    "Sales Order": {
+        # "before_save": "ceramic.api.before_save",
+        # "before_naming": "ceramic.api.before_naming",
+        "before_validate": [
+            "ceramic.ceramic.doc_events.sales_order.before_validate"
+            # "ceramic.api.naming_series_validate"
+        ],
+        "validate": [
+            # "ceramic.controllers.item_validation.validate_item_authority",
+            "ceramic.ceramic.doc_events.sales_order.validate"
+        ],
+        "on_submit": "ceramic.ceramic.doc_events.sales_order.on_submit",
+        "before_validate_after_submit": "ceramic.ceramic.doc_events.sales_order.before_validate_after_submit",
+        "validate_after_submit": "ceramic.ceramic.doc_events.sales_order.validate_after_submit",
+        "before_update_after_submit": "ceramic.ceramic.doc_events.sales_order.before_update_after_submit",
+        "on_update_after_submit": "ceramic.ceramic.doc_events.sales_order.on_update_after_submit",
+        "before_cancel": "ceramic.ceramic.doc_events.sales_order.before_cancel",
+        "on_cancel": "ceramic.ceramic.doc_events.sales_order.on_cancel",
+        "on_trash": "ceramic.ceramic.doc_events.sales_order.on_trash",
+        # "before_submit": "ceramic.ceramic.doc_events.sales_order.before_submit",
 
-	},
-	"Pick List": {
-		"before_validate": "ceramic.api.naming_series_validate",
-		"validate": "ceramic.ceramic.doc_events.pick_list.validate",
-		"before_submit": "ceramic.ceramic.doc_events.pick_list.before_submit",
-		"on_submit": "ceramic.ceramic.doc_events.pick_list.on_submit",
-		"on_cancel": "ceramic.ceramic.doc_events.pick_list.on_cancel",
-		"before_update_after_submit": "ceramic.ceramic.doc_events.pick_list.before_update_after_submit"
-	},
-	"Delivery Note": {
-		"before_validate": [
-			"ceramic.ceramic.doc_events.delivery_note.before_validate", 
-			"ceramic.api.naming_series_validate",
-			# "ceramic.controllers.item_validation.validate_item_authority"
-		],
-		"validate": [
-			"ceramic.ceramic.doc_events.delivery_note.validate"
-		],
-		"before_save": "ceramic.ceramic.doc_events.delivery_note.before_save",
-		"before_submit": "ceramic.ceramic.doc_events.delivery_note.before_submit",
-		"on_submit": "ceramic.ceramic.doc_events.delivery_note.on_submit",
-		"on_cancel": "ceramic.ceramic.doc_events.delivery_note.on_cancel",
-	},
-	"Sales Invoice": {
-		"before_naming": [
-			"ceramic.ceramic.doc_events.sales_invoice.before_naming",
-		],
-		"before_validate": [
-			"ceramic.ceramic.doc_events.sales_invoice.before_validate", 
-		],
-		"validate": [
-			"ceramic.ceramic.doc_events.sales_invoice.validate",
-			# "ceramic.controllers.item_validation.validate_item_authority",
-		],
-		"on_submit": "ceramic.ceramic.doc_events.sales_invoice.on_submit",
-		"before_update_after_submit": "ceramic.ceramic.doc_events.sales_invoice.before_update_after_submit",
-		"on_cancel": "ceramic.ceramic.doc_events.sales_invoice.on_cancel",
-		"on_trash": "ceramic.ceramic.doc_events.sales_invoice.on_trash",
-		"before_submit": "ceramic.ceramic.doc_events.sales_invoice.before_submit",
-		"on_update_after_submit": "ceramic.ceramic.doc_events.sales_invoice.on_update_after_submit"
-	},
-	"Purchase Order": {
-		#"before_naming": "ceramic.api.before_naming",
-		"before_validate": [
-			"ceramic.api.naming_series_validate", 
-			"ceramic.ceramic.doc_events.purchase_order.before_validate"
-		],
-		# "validate": "ceramic.controllers.item_validation.validate_item_authority",
-		"on_submit": "ceramic.ceramic.doc_events.purchase_order.on_submit",
-	},
-	"Purchase Receipt":{
-		#"before_naming": "ceramic.api.before_naming",
-		"before_validate": [
-			"ceramic.api.naming_series_validate",
-			"ceramic.ceramic.doc_events.purchase_receipt.before_validate",
-		],
-		# "validate": "ceramic.controllers.item_validation.validate_item_authority"
-	},
-	"Purchase Invoice": {
-		"before_naming": [
-			"ceramic.ceramic.doc_events.purchase_invoice.before_naming",
-			#"ceramic.api.before_naming",
-		],
-		"before_validate": [
-			"ceramic.ceramic.doc_events.purchase_invoice.before_validate", 
-			"ceramic.api.naming_series_validate"
-		],
-		"validate": [
-			# "ceramic.controllers.item_validation.validate_item_authority",
-			"ceramic.ceramic.doc_events.purchase_invoice.validate"
-		],
-		"on_submit": "ceramic.ceramic.doc_events.purchase_invoice.on_submit",
-		"on_cancel": "ceramic.ceramic.doc_events.purchase_invoice.on_cancel",
-		"on_trash": "ceramic.ceramic.doc_events.purchase_invoice.on_trash",
-	},
+    },
+    "Pick List": {
+        "before_validate": "ceramic.api.naming_series_validate",
+        "validate": "ceramic.ceramic.doc_events.pick_list.validate",
+        "before_submit": "ceramic.ceramic.doc_events.pick_list.before_submit",
+        "on_submit": "ceramic.ceramic.doc_events.pick_list.on_submit",
+        "on_cancel": "ceramic.ceramic.doc_events.pick_list.on_cancel",
+        "before_update_after_submit": "ceramic.ceramic.doc_events.pick_list.before_update_after_submit"
+    },
+    "Delivery Note": {
+        "before_validate": [
+            "ceramic.ceramic.doc_events.delivery_note.before_validate",
+            "ceramic.api.naming_series_validate",
+            # "ceramic.controllers.item_validation.validate_item_authority"
+        ],
+        "validate": [
+            "ceramic.ceramic.doc_events.delivery_note.validate"
+        ],
+        "before_save": "ceramic.ceramic.doc_events.delivery_note.before_save",
+        "before_submit": "ceramic.ceramic.doc_events.delivery_note.before_submit",
+        "on_submit": "ceramic.ceramic.doc_events.delivery_note.on_submit",
+        "on_cancel": "ceramic.ceramic.doc_events.delivery_note.on_cancel",
+    },
+    "Sales Invoice": {
+        "before_naming": [
+            "ceramic.ceramic.doc_events.sales_invoice.before_naming",
+        ],
+        "before_validate": [
+            "ceramic.ceramic.doc_events.sales_invoice.before_validate",
+        ],
+        "validate": [
+            "ceramic.ceramic.doc_events.sales_invoice.validate",
+            # "ceramic.controllers.item_validation.validate_item_authority",
+        ],
+        "on_submit": "ceramic.ceramic.doc_events.sales_invoice.on_submit",
+        "before_update_after_submit": "ceramic.ceramic.doc_events.sales_invoice.before_update_after_submit",
+        "on_cancel": "ceramic.ceramic.doc_events.sales_invoice.on_cancel",
+        "on_trash": "ceramic.ceramic.doc_events.sales_invoice.on_trash",
+        "before_submit": "ceramic.ceramic.doc_events.sales_invoice.before_submit",
+        "on_update_after_submit": "ceramic.ceramic.doc_events.sales_invoice.on_update_after_submit"
+    },
+    "Purchase Order": {
+        # "before_naming": "ceramic.api.before_naming",
+        "before_validate": [
+            "ceramic.api.naming_series_validate",
+            "ceramic.ceramic.doc_events.purchase_order.before_validate"
+        ],
+        # "validate": "ceramic.controllers.item_validation.validate_item_authority",
+        "on_submit": "ceramic.ceramic.doc_events.purchase_order.on_submit",
+    },
+    "Purchase Receipt": {
+        # "before_naming": "ceramic.api.before_naming",
+        "before_validate": [
+            "ceramic.api.naming_series_validate",
+            "ceramic.ceramic.doc_events.purchase_receipt.before_validate",
+        ],
+        # "validate": "ceramic.controllers.item_validation.validate_item_authority"
+    },
+    "Purchase Invoice": {
+        "before_naming": [
+            "ceramic.ceramic.doc_events.purchase_invoice.before_naming",
+            # "ceramic.api.before_naming",
+        ],
+        "before_validate": [
+            "ceramic.ceramic.doc_events.purchase_invoice.before_validate",
+            "ceramic.api.naming_series_validate"
+        ],
+        "validate": [
+            # "ceramic.controllers.item_validation.validate_item_authority",
+            "ceramic.ceramic.doc_events.purchase_invoice.validate"
+        ],
+        "on_submit": "ceramic.ceramic.doc_events.purchase_invoice.on_submit",
+        "on_cancel": "ceramic.ceramic.doc_events.purchase_invoice.on_cancel",
+        "on_trash": "ceramic.ceramic.doc_events.purchase_invoice.on_trash",
+    },
     # "Item":{
     #     "on_submit":"ceramic.ceramic.doc_events.items.on_submit",
     #     "validate":"ceramic.ceramic.doc_events.items.validate",
     #     "after_insert":"ceramic.ceramic.doc_events.items.after_insert",
     #     "on_update":"ceramic.ceramic.doc_events.items.on_update"
     # },
-	"BOM": {
-		"before_naming": "ceramic.ceramic.doc_events.bom.before_naming",
-		"before_validate": "ceramic.ceramic.doc_events.bom.before_validate",
-		"before_cancel": "ceramic.ceramic.doc_events.bom.before_cancel",
-		"before_submit": "ceramic.ceramic.doc_events.bom.before_submit",
-		"before_update_after_submit": "ceramic.ceramic.doc_events.bom.before_update_after_submit"
-	},
-	
-	"Work Order":{
-		'before_submit': "ceramic.ceramic.doc_events.work_order.before_submit",
-		'before_cancel': "ceramic.ceramic.doc_events.work_order.before_cancel",
-	},
-	"Payment Entry": {
-		'before_naming':"ceramic.ceramic.doc_events.payment_entry.before_namming",
-		#"before_naming": "ceramic.api.before_naming",
-		"before_validate": "ceramic.api.naming_series_validate",
-		"validate": "ceramic.ceramic.doc_events.payment_entry.validate",
-		"on_submit": "ceramic.ceramic.doc_events.payment_entry.on_submit",
-		"on_cancel": "ceramic.ceramic.doc_events.payment_entry.on_cancel",
-		"before_cancel": "ceramic.ceramic.doc_events.payment_entry.before_cancel",
-		"on_trash": "ceramic.ceramic.doc_events.payment_entry.on_trash",
-		"on_update_after_submit": "ceramic.ceramic.doc_events.payment_entry.on_update_after_submit",
-	},	
-	"Stock Entry":{
-		"before_validate": "ceramic.ceramic.doc_events.stock_entry.before_validate",
-		'before_submit': "ceramic.ceramic.doc_events.stock_entry.before_submit",
-		'on_submit':"ceramic.batch_creation.stock_entry_on_sumbit",
-		'before_cancel': "ceramic.ceramic.doc_events.stock_entry.before_cancel",
-		# 'on_cancel': "ceramic.ceramic.doc_events.stock_entry.on_cancel",
-		'before_save': "ceramic.ceramic.doc_events.stock_entry.before_save",
-		'validate': [
-			"ceramic.ceramic.doc_events.stock_entry.validate",
-			# "ceramic.controllers.item_validation.validate_item_authority"
-		],
-	},
-	"Fiscal Year": {
-		'before_save': 'ceramic.ceramic.doc_events.fiscal_year.before_save'
-	},
-	"Batch":{
-		"before_naming": "ceramic.ceramic.doc_events.batch.batch_before_name",
-	},
-	"Customer": {
-		"before_save":"ceramic.ceramic.doc_events.customer.before_save",
-		"before_validate": "ceramic.ceramic.doc_events.customer.before_validate",
-		'validate':"ceramic.ceramic.doc_events.customer.validate",
-	},
-	"Lead": {
-		'validate':"ceramic.ceramic.doc_events.lead.validate",
-	},
-	"Journal Entry":{
-		"on_submit":"ceramic.ceramic.doc_events.journal_entry.on_submit"
-	},
-    "Quotation":{
-		"before_validate": "ceramic.ceramic.doc_events.quotation.validate"
-	},
-	"GL Entry": {
-		"validate": "ceramic.ceramic.doc_events.gl_entry.validate"
-	},
-	"Unreconcile Payments":{
-		"on_submit":"ceramic.ceramic.doc_events.unreconcile_payment.on_submit"
-	},
+    "BOM": {
+        "before_naming": "ceramic.ceramic.doc_events.bom.before_naming",
+        "before_validate": "ceramic.ceramic.doc_events.bom.before_validate",
+        "before_cancel": "ceramic.ceramic.doc_events.bom.before_cancel",
+        "before_submit": "ceramic.ceramic.doc_events.bom.before_submit",
+        "before_update_after_submit": "ceramic.ceramic.doc_events.bom.before_update_after_submit"
+    },
+
+    "Work Order": {
+        'before_submit': "ceramic.ceramic.doc_events.work_order.before_submit",
+        'before_cancel': "ceramic.ceramic.doc_events.work_order.before_cancel",
+    },
+    "Payment Entry": {
+        'before_naming': "ceramic.ceramic.doc_events.payment_entry.before_namming",
+        # "before_naming": "ceramic.api.before_naming",
+        "before_validate": "ceramic.api.naming_series_validate",
+        "validate": "ceramic.ceramic.doc_events.payment_entry.validate",
+        "on_submit": "ceramic.ceramic.doc_events.payment_entry.on_submit",
+        "on_cancel": "ceramic.ceramic.doc_events.payment_entry.on_cancel",
+        "before_cancel": "ceramic.ceramic.doc_events.payment_entry.before_cancel",
+        "on_trash": "ceramic.ceramic.doc_events.payment_entry.on_trash",
+        "on_update_after_submit": "ceramic.ceramic.doc_events.payment_entry.on_update_after_submit",
+    },
+    "Stock Entry": {
+        "before_validate": "ceramic.ceramic.doc_events.stock_entry.before_validate",
+        'before_submit': "ceramic.ceramic.doc_events.stock_entry.before_submit",
+        'on_submit': "ceramic.batch_creation.stock_entry_on_sumbit",
+        'before_cancel': "ceramic.ceramic.doc_events.stock_entry.before_cancel",
+        # 'on_cancel': "ceramic.ceramic.doc_events.stock_entry.on_cancel",
+        'before_save': "ceramic.ceramic.doc_events.stock_entry.before_save",
+        'validate': [
+            "ceramic.ceramic.doc_events.stock_entry.validate",
+            # "ceramic.controllers.item_validation.validate_item_authority"
+        ],
+    },
+    "Fiscal Year": {
+        'before_save': 'ceramic.ceramic.doc_events.fiscal_year.before_save'
+    },
+    "Batch": {
+        "before_naming": "ceramic.ceramic.doc_events.batch.batch_before_name",
+    },
+    "Customer": {
+        "before_save": "ceramic.ceramic.doc_events.customer.before_save",
+        "before_validate": "ceramic.ceramic.doc_events.customer.before_validate",
+        'validate': "ceramic.ceramic.doc_events.customer.validate",
+    },
+    "Lead": {
+        'validate': "ceramic.ceramic.doc_events.lead.validate",
+    },
+    "Journal Entry": {
+        "on_submit": "ceramic.ceramic.doc_events.journal_entry.on_submit"
+    },
+    "Quotation": {
+        "before_validate": "ceramic.ceramic.doc_events.quotation.validate"
+    },
+    "GL Entry": {
+        "validate": "ceramic.ceramic.doc_events.gl_entry.validate"
+    },
+    "Unreconcile Payments": {
+        "on_submit": "ceramic.ceramic.doc_events.unreconcile_payment.on_submit"
+    },
     # "WhatsApp Message": {
     #     "after_save": "ceramic.ceramic.doc_events.whatsapp_message.after_save"
     # }
 }
 
 
-from frappe import twofactor as orgtwofactor
-from ceramic.ceramic.doc_events import twofactor 
-orgtwofactor.get_verification_obj=twofactor.get_verification_obj
+orgtwofactor.get_verification_obj = twofactor.get_verification_obj
 
 
-from ceramic.ceramic.doc_events.custom_salesinvoice_print import custom_get_context 
-from frappe.www.printview  import get_context
-get_context=custom_get_context
+get_context = custom_get_context
 
 fixtures = [
     {
         "dt": "Custom Field",
         "filters": {"module": ["in", ["Ceramic"]]},
     },
-	{
+    {
         "dt": "Property Setter",
         "filters": {"module": ["in", ["Ceramic"]]},
     }

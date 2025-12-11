@@ -1,0 +1,463 @@
+// Copyright (c) 2025, Finbyz and contributors
+// For license information, please see license.txt
+
+frappe.ui.form.on("Manufacturing Plan", {
+  refresh: function (frm) {
+    // Check if the document is submitted
+    if (
+      frm.doc.docstatus === 1 &&
+      !frm.doc.is_started &&
+      frm.doc.status !== "Completed"
+    ) {
+      frm.add_custom_button(__("Start Manufacturing"), function () {
+        frappe.db
+          .set_value(frm.doctype, frm.doc.name, "is_started", 1)
+          .then(() => {
+            frappe.db.set_value(
+              frm.doctype,
+              frm.doc.name,
+              "actual_start_date_time",
+              frappe.datetime.now_datetime()
+            );
+            frappe.msgprint(__("Manufacturing process started."));
+            frm.reload_doc(); // Refresh form to show the updated checkbox
+          });
+      });
+    }
+    if (frm.doc.is_started) {
+      frm.add_custom_button(__("Finish Manufacturing"), function () {
+        frappe.db.set_value(
+          frm.doctype,
+          frm.doc.name,
+          "actual_end_date_time",
+          frappe.datetime.now_datetime()
+        );
+        frappe.db.set_value(frm.doctype, frm.doc.name, "status", "Completed");
+        frappe.db.set_value(frm.doctype, frm.doc.name, "is_started", 0);
+        frm.reload_doc();
+      });
+    }
+  },
+  digital_box_status: function (frm) {
+    if (frm.doc.digital_box_status == "Running") {
+      frm.doc.status = "Running";
+
+      frm.refresh_field("status");
+    } else if (frm.doc.digital_box_status == "Completed") {
+      frm.doc.status = "Matching";
+
+      frm.refresh_field("status");
+    }
+  },
+  packing_box_status: function (frm) {
+    if (frm.doc.packing_box_status == "Running") {
+      frm.doc.status = "Running";
+
+      frm.refresh_field("status");
+    } else if (frm.doc.packing_box_status == "Completed") {
+      frm.doc.status = "Cutting";
+
+      frm.refresh_field("status");
+    }
+  },
+  workstation: function (frm) {
+    if (frm.doc.workstation && frm.doc.item_group) {
+      frappe.db.get_doc("Workstation", frm.doc.workstation).then((doc) => {
+        let row = doc.item_group_capacity.find(
+          (r) => r.item_group === frm.doc.item_group
+        );
+        if (row) {
+          let time_per_unit = row.time_per_unit;
+          // Do something with the value
+          console.log("Time per unit:", time_per_unit);
+
+          // Example: set it in a field
+          frm.set_value("time_per_unit", time_per_unit);
+        } else {
+          frappe.msgprint(
+            `No matching item group found in Workstation ${frm.doc.workstation}`
+          );
+        }
+      });
+    }
+  },
+  additional_qty: function (frm) {
+    let total_additional_qty = flt(frm.doc.additional_qty) || 0;
+
+    if (frm.doc.sales_order && frm.doc.sales_order.length > 0) {
+      console.log("Calculating total additional qty from item group capacity");
+      frm.doc.sales_order.forEach((row) => {
+        total_additional_qty += flt(row.to_plan_qty);
+      });
+    }
+
+    frm.set_value("total_planned_qty", total_additional_qty);
+    frm.refresh_field("total_planned_qty");
+  },
+  remove_sales_order: function (frm) {
+    // Use all child rows, not only selected ones
+    const rows = frm.doc.sales_order || [];
+
+    if (!rows.length) {
+      frappe.msgprint("No sales order rows found.");
+      return;
+    }
+
+    // Build HTML table for dialog preview
+    const buildTableHtml = (rows) => {
+      let html = `<div style="max-height:360px; overflow:auto;"><table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th style="width:30px"><input type="checkbox" id="so_chk_all" /></th>
+                    <th>Sales Order</th>
+                    <th>Item Code</th>
+                    <th>Qty</th>
+                    <th>Pending To Plan</th>
+                </tr>
+            </thead>
+            <tbody>`;
+      rows.forEach((r) => {
+        html += `
+                <tr data-name="${r.name}">
+                    <td><input type="checkbox" class="so_row_chk" data-name="${
+                      r.name
+                    }" /></td>
+                    <td>${frappe.utils.escape_html(r.sales_order || "")}</td>
+                    <td>${frappe.utils.escape_html(
+                      r.sales_order_item_ref || ""
+                    )}</td>
+                    <td>${frappe.utils.escape_html(r.ordered_qty || "0")}</td>
+                    <td>${frappe.utils.escape_html(
+                      r.to_plan_qty || r.pending_qty || "0"
+                    )}</td>
+                </tr>`;
+      });
+      html += `</tbody></table></div>`;
+      return html;
+    };
+
+    const d = new frappe.ui.Dialog({
+      title: __("All Sales Orders"),
+      size: "extra-large",
+      fields: [
+        { fieldtype: "HTML", fieldname: "table_html", label: __("Preview") },
+      ],
+      primary_action_label: __("Remove Selected"),
+      primary_action: () => {
+        const $wrapper = d.fields_dict.table_html.$wrapper;
+        const checked = $wrapper
+          .find(".so_row_chk:checked")
+          .map(function () {
+            return $(this).attr("data-name");
+          })
+          .get();
+
+        if (!checked.length) {
+          frappe.msgprint("No rows checked for removal.");
+          return;
+        }
+
+        // map to actual rows in frm.doc.sales_order and gather their idx
+        const toRemove = checked
+          .map((name) => {
+            const row = frm.doc.sales_order.find((r) => r.name === name);
+            return row
+              ? {
+                  name: row.name,
+                  idx: row.idx,
+                  sales_order_item_ref: row.sales_order_item_ref,
+                  to_plan_qty: row.to_plan_qty,
+                }
+              : null;
+          })
+          .filter(Boolean);
+
+        if (!toRemove.length) {
+          frappe.msgprint(
+            "Selected rows were not found (they may have been removed)."
+          );
+          d.hide();
+          return;
+        }
+
+        // Sort by idx descending to avoid index shifting
+        toRemove.sort((a, b) => b.idx - a.idx);
+
+        console.log(toRemove);
+
+        frappe.call({
+          method:
+            "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.remove_sales_order_planned_qty",
+          args: {
+            rows: toRemove,
+          },
+          callback: function (data) {
+            console.log("return", data.message);
+            // Remove rows robustly
+            toRemove.forEach((r) => {
+              try {
+                // Prefer grid.remove by zero-based index
+                frm.fields_dict.sales_order.grid.remove(r.idx - 1);
+              } catch (e) {
+                // Fallback: find the grid row by name and remove it
+                const grid_row = frm.fields_dict.sales_order.grid.get_row(
+                  r.name
+                );
+                if (grid_row) {
+                  grid_row.remove();
+                } else {
+                  // As a last resort, remove from frm.doc and refresh
+                  const i = frm.doc.sales_order.findIndex(
+                    (x) => x.name === r.name
+                  );
+                  if (i !== -1) {
+                    frm.doc.sales_order.splice(i, 1);
+                  }
+                }
+              }
+            });
+
+            frm.refresh_field("sales_order");
+            d.hide();
+            frappe.msgprint(__(`${toRemove.length} row(s) removed.`));
+            frm.save();
+          },
+        });
+      },
+    });
+
+    d.show();
+    d.fields_dict.table_html.$wrapper.html(buildTableHtml(rows));
+
+    // wire select-all after content is attached
+    d.fields_dict.table_html.$wrapper
+      .find("#so_chk_all")
+      .on("change", function () {
+        const checked = $(this).is(":checked");
+        d.fields_dict.table_html.$wrapper
+          .find(".so_row_chk")
+          .prop("checked", checked);
+      });
+  },
+  get_sales_order: function (frm) {
+    if (!frm.doc.item_code) {
+      frappe.msgprint("Please select an Item Code first.");
+      return;
+    }
+
+    frappe.call({
+      method:
+        "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.get_sales_orders_pending_to_plan",
+      args: { item_code: frm.doc.item_code },
+      callback: function (r) {
+        if (!(r.message && r.message.length)) {
+          frm.clear_table("sales_order");
+          frm.refresh_field("sales_order");
+          frm.set_value("total_planned_qty", 0);
+          frappe.msgprint("No Sales Orders found with pending plan qty.");
+          return;
+        }
+
+        const rows = r.message;
+
+        // Build HTML table for dialog
+        let table_html = `
+      <div style="max-height:400px; overflow:auto;">
+      <table class="table table-bordered">
+        <thead>
+          <tr>
+            <th style="width:40px"><input type="checkbox" id="__select_all_so" /></th>
+            <th>Sales Order</th>
+            <th style="width:250px; text-align:center;">Sales Order Item Ref</th>
+            <th style="width:150px; text-align:center;">Ordered Qty</th>
+            <th style="width:150px; text-align:center;">Pending To Plan</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+
+        rows.forEach((d, idx) => {
+          const cb_id = `so_cb_${idx}`;
+          table_html += `
+        <tr data-idx="${idx}" data-so-item="${frappe.utils.escape_html(
+            d.sales_order_item || ""
+          )}">
+          <td style="vertical-align:middle">
+            <input type="checkbox" id="${cb_id}" class="so_select_cb" data-idx="${idx}" />
+          </td>
+          <td style="vertical-align:middle">${frappe.utils.escape_html(
+            d.sales_order || ""
+          )}</td>
+          <td style="vertical-align:middle">${frappe.utils.escape_html(
+            d.sales_order_item || ""
+          )}</td>
+          <td style="vertical-align:middle">${frappe.utils.escape_html(
+            d.ordered_qty == null ? "" : d.ordered_qty
+          )}</td>
+          <td style="vertical-align:middle">${frappe.utils.escape_html(
+            d.pending_to_plan_qty == null ? "" : d.pending_to_plan_qty
+          )}</td>
+        </tr>
+      `;
+        });
+
+        table_html += `</tbody></table></div>`;
+
+        // Create dialog
+        const d = new frappe.ui.Dialog({
+          title: __("Add Sales Orders to Plan"),
+          size: "extra-large",
+          fields: [
+            {
+              fieldtype: "HTML",
+              fieldname: "orders_html",
+              options: table_html,
+            },
+            {
+              fieldtype: "Button",
+              fieldname: "add_selected",
+              label: __("Add Selected"),
+            },
+            {
+              fieldtype: "Button",
+              fieldname: "cancel_btn",
+              label: __("Cancel"),
+            },
+          ],
+          primary_action_label: __("Add Selected"),
+          primary_action(values) {
+            // Primary action will perform the same add logic as the Add button
+            const wrapper = d.get_field("orders_html").$wrapper;
+
+            // collect checked indexes
+            const selected = [];
+            wrapper.find(".so_select_cb:checked").each(function () {
+              const idx = $(this).data("idx");
+              if (typeof idx !== "undefined") selected.push(parseInt(idx, 10));
+            });
+
+            console.log(selected);
+
+            if (!selected.length) {
+              frappe.msgprint(
+                __("Please select at least one Sales Order to add.")
+              );
+              return;
+            }
+
+            // Build a set of existing sales_order_item_ref to avoid duplicates
+            const existing_refs = new Set(
+              (frm.doc.sales_order || []).map((r) => r.sales_order_item_ref)
+            );
+
+            // Add each selected row to frm.sales_order (skipping duplicates)
+            let actuallyAdded = 0;
+            selected.forEach((i) => {
+              const drow = rows[i];
+              if (!drow) return;
+              // skip if already present
+              if (
+                drow.sales_order_item &&
+                existing_refs.has(drow.sales_order_item)
+              ) {
+                return;
+              }
+
+              const child = frm.add_child("sales_order");
+              // populate fields - adjust names to match your child table fieldnames
+              child.sales_order = drow.sales_order;
+              child.sales_order_item_ref = drow.sales_order_item;
+              child.sales_order_item = drow.sales_order_item;
+              child.ordered_qty = drow.ordered_qty;
+              child.to_plan_qty = drow.pending_to_plan_qty;
+
+              if (drow.sales_order_item)
+                existing_refs.add(drow.sales_order_item);
+              actuallyAdded++;
+            });
+
+            // Recalculate total_planned_qty (sum of ordered_qty)
+            let total = 0;
+            (frm.doc.sales_order || []).forEach((d) => {
+              total += d.ordered_qty || 0;
+            });
+            frm.set_value("total_planned_qty", total);
+
+            frm.refresh_field("sales_order");
+            frm.refresh_field("total_planned_qty");
+
+            d.hide();
+            frappe.msgprint(__(`${actuallyAdded} Sales Order(s) added.`));
+          },
+        });
+
+        // When dialog is shown, wire up select-all and button handlers
+        d.show();
+
+        const wrapper = d.get_field("orders_html").$wrapper;
+
+        // select all checkbox handler
+        wrapper.on("change", "#__select_all_so", function () {
+          const checked = $(this).is(":checked");
+          wrapper.find(".so_select_cb").prop("checked", checked);
+        });
+
+        // Connect the inline "Add Selected" button to trigger the primary action (same behavior)
+        $(d.body).on(
+          "click",
+          "button[data-fieldname='add_selected']",
+          function (ev) {
+            ev && ev.preventDefault();
+            d.get_primary_btn().trigger("click");
+          }
+        );
+
+        // Cancel button
+        $(d.body).on(
+          "click",
+          "button[data-fieldname='cancel_btn']",
+          function (ev) {
+            ev && ev.preventDefault();
+            d.hide();
+          }
+        );
+
+        // Optionally set default: check all by default
+        wrapper.find(".so_select_cb").prop("checked", true);
+        wrapper.find("#__select_all_so").prop("checked", true);
+
+        // Inform user
+        frappe.msgprint(`Fetched ${rows.length} Sales Orders.`);
+      },
+    });
+  },
+
+  total_planned_qty: function (frm) {
+    let total_duration = 0;
+    total_duration =
+      flt(frm.doc.total_planned_qty) * flt(frm.doc.time_per_unit);
+    frm.set_value("total_job_duration", total_duration);
+  },
+});
+
+function open_remove_dialog(frm) {
+  let d = new frappe.ui.Dialog({
+    title: "Remove Sales Order",
+    size: "large",
+    fields: [
+      {
+        fieldname: "html_table",
+        fieldtype: "HTML",
+      },
+    ],
+    primary_action_label: "Remove Selected",
+    primary_action: function () {
+      // your logic
+    },
+  });
+
+  d.show();
+
+  // now frm.doc.sales_order WILL have rows
+  console.log("Inside dialog:", frm.doc.sales_order);
+}

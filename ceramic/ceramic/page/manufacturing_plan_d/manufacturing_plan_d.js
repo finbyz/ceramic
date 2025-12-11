@@ -1,0 +1,752 @@
+frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
+  var page = frappe.ui.make_app_page({
+    parent: wrapper,
+    title: "Manufacturing Plan Dashboard",
+    single_column: true,
+  });
+
+  page.main.html(`
+  <div class="p-4">
+    <div class="flex w-full items-center justify-between mb-4">
+      <div id="field-area" class="flex gap-4 items-center flex-nowrap"></div>
+    </div>
+
+    <div id="kanban-wrapper">
+      <div id="kanban-container" class="p-4 bg-white rounded shadow-sm">
+        <div class="text-muted">Select the Workstation.</div>
+      </div>
+    </div>
+  </div>
+`);
+
+  const field_area = $("#field-area").addClass("flex flex-wrap gap-4");
+
+  // Workstation field
+  const workstation_field = frappe.ui.form.make_control({
+    parent: $('<div class="w-1/3 min-w-[250px] p-2"></div>').appendTo(
+      "#field-area"
+    ),
+    df: {
+      fieldtype: "Link",
+      fieldname: "workstation",
+      label: "Workstation",
+      options: "Workstation",
+      reqd: 1,
+    },
+  });
+  workstation_field.make_input();
+  workstation_field.refresh();
+
+  // Start Date field
+  const start_date_field = frappe.ui.form.make_control({
+    parent: $('<div class="w-1/3 min-w-[250px] p-2"></div>').appendTo(
+      "#field-area"
+    ),
+    df: {
+      fieldtype: "Date",
+      fieldname: "start_date",
+      label: "Start Date",
+    },
+  });
+  start_date_field.make_input();
+  start_date_field.refresh();
+
+  // local cache to re-render on resize
+  let last_dashboard_data = null;
+  let last_start_date_value = null;
+  let last_wrapper = null;
+
+  // Debounce helper
+  function debounce(fn, wait = 150) {
+    let t;
+    return function () {
+      clearTimeout(t);
+      const args = arguments;
+      t = setTimeout(() => fn.apply(this, args), wait);
+    };
+  }
+
+  // Determine visible columns (3-7) from available width
+  function getVisibleColumns() {
+    // Use the wrapper width if available, otherwise window width
+    const container = document.querySelector("#kanban-wrapper");
+    const width = container ? container.clientWidth : window.innerWidth;
+    // Heuristic: aim ~220px per column; adjust as needed
+    const approxColWidth = 220;
+    let cols = Math.floor(width / approxColWidth);
+    if (cols < 3) cols = 3;
+    if (cols > 7) cols = 7;
+    return cols;
+  }
+
+  // ✅ Function to trigger dashboard reload
+  function refresh_dashboard() {
+    const workstation = workstation_field.get_value();
+    const start_date = start_date_field.get_value();
+
+    if (workstation) {
+      load_dashboard_data(page, workstation, start_date);
+    }
+  }
+
+  // ✅ Event listeners for workstation field
+  workstation_field.$input.on(
+    "change blur awesomplete-selectcomplete",
+    function () {
+      refresh_dashboard();
+    }
+  );
+
+  // ✅ Event listeners for start date field
+  start_date_field.$input.on(
+    "change blur awesomplete-selectcomplete",
+    function () {
+      refresh_dashboard();
+    }
+  );
+
+  // ✅ Auto-load if value already exists
+  if (workstation_field.get_value()) {
+    refresh_dashboard();
+  }
+
+  function load_dashboard_data(
+    page,
+    workstation = null,
+    start_date_value = null
+  ) {
+    const $wrapper = page.main.find("#kanban-wrapper");
+    last_wrapper = $wrapper; // store for resize re-render
+
+    // Add styling (kept your styles)
+    if (!$wrapper.data("kanban-styles-added")) {
+      $wrapper.append(`
+      <style>
+        /* ===== Overall Layout ===== */
+        #kanban-container {
+          display: flex;
+          flex-direction: column;
+          gap: 0;
+          width: 100%;
+          background: #f8f9fa;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+        .kanban-header { display: grid; background: #fff; padding: 16px 0; font-weight: 600; border-bottom: 2px solid #e9ecef; text-align: center; font-size: 14px; }
+        .header-cell { padding: 8px; border-right: 1px solid #e9ecef; }
+        .kanban-row { display: grid; background: #fff; border-bottom: 1px solid #e9ecef; min-height: 120px; }
+        .workstation-label { background: #fff; border-right: 1px solid #e9ecef; font-weight: 600; font-size: 14px; padding: 16px 8px; text-align: center; color: #333; display:flex; align-items:center; justify-content:center; }
+        .kanban-column { background: #f9fafb; min-height: 120px; padding: 12px; display:flex; flex-direction:column; align-items:stretch; border-right:1px solid #e9ecef; transition:background .2s ease; }
+        .kanban-column:last-child { border-right:none; }
+        .kanban-column.drag-over { background:#e6f2ff; border:2px dashed #007bff; }
+        .kanban-card { background: #f9faff; border:1px solid #e3e6ef; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:13px; box-shadow:0 1px 3px rgba(0,0,0,0.05); transition:all .2s ease; }
+        .kanban-card:hover { background:#eef2ff; box-shadow:0 4px 8px rgba(0,0,0,0.08); transform: translateY(-2px); }
+        .kanban-card .card-title { font-weight:700; color:#2c3e50; font-size:13px; margin-bottom:6px; }
+        .kanban-card .card-detail { font-size:12px; color:#444; margin-bottom:3px; }
+        .status-pill { display:inline-block; padding:2px 6px; border-radius:12px; font-size:11px; font-weight:600; color:white; margin-top:4px; }
+        .status-completed { background-color:#28a745; }
+        .status-in-progress { background-color:#ffc107; }
+        .status-not-started { background-color:#6c757d; }
+        .empty-column { color:#adb5bd; font-size:12px; text-align:center; padding:20px; font-style:italic; }
+        /* calendar specific */
+        .calendar-header { display:grid; background:#f8f9fb; text-align:center; font-weight:600; border-bottom:1px solid #e0e0e0; color:#555; }
+        .calendar-header div { padding:10px 0; }
+        .calendar-grid { display:grid; border-left:1px solid #e0e0e0; border-top:1px solid #e0e0e0; }
+        .calendar-cell { border-right:1px solid #e0e0e0; border-bottom:1px solid #e0e0e0; min-height:500px; padding:6px; vertical-align:top; overflow-y:auto; background:#fff; }
+        .calendar-date { font-size:13px; color:#555; font-weight:500; margin-bottom:4px; }
+      </style>
+      `);
+      $wrapper.data("kanban-styles-added", true);
+    }
+
+    let start_date_value_obj = null;
+    try {
+      const raw_date = start_date_value || start_date_field?.get_value?.();
+      if (raw_date) {
+        const parsed_date = frappe.datetime.str_to_obj(raw_date);
+        if (parsed_date instanceof Date && !isNaN(parsed_date)) {
+          start_date_value_obj = parsed_date;
+        }
+      }
+    } catch (e) {
+      console.warn("Invalid start_date value:", e);
+      start_date_value_obj = null;
+    }
+
+    // Fetch data from Manufacturing Plan
+    frappe.call({
+      method: "frappe.client.get_list",
+      args: {
+        doctype: "Manufacturing Plan",
+        filters: workstation ? { workstation: workstation } : {},
+        fields: [
+          "name",
+          "workstation",
+          "planned_date",
+          "status",
+          "item_code",
+          "item_group",
+          "total_planned_qty",
+          "total_job_duration",
+          "estimated_end_date_time",
+          "estimated_start_date_time",
+        ],
+        limit_page_length: 500,
+      },
+      callback(r) {
+        if (!r.message || !r.message.length) {
+          $wrapper
+            .find("#kanban-container")
+            .html(
+              "<div class='text-muted' style='padding: 20px;'>No manufacturing plans found</div>"
+            );
+          last_dashboard_data = [];
+          last_start_date_value = start_date_value_obj;
+          return;
+        }
+        last_dashboard_data = r.message;
+        last_start_date_value = start_date_value_obj;
+        render_kanban($wrapper, r.message, start_date_value_obj);
+      },
+    });
+  }
+
+  // Re-render on resize (debounced)
+  window.addEventListener(
+    "resize",
+    debounce(function () {
+      // only re-render if we have data
+      if (last_dashboard_data && last_wrapper) {
+        render_kanban(last_wrapper, last_dashboard_data, last_start_date_value);
+      }
+    }, 180)
+  );
+
+  function render_kanban($wrapper, data, start_date_value = null) {
+    // how many columns to show
+    const visibleColumns = getVisibleColumns();
+
+    // Build the sequence of days starting at start_date (or today)
+    const startDate = start_date_value || new Date();
+    const all_dates = [];
+    for (let i = 0; i < visibleColumns; i++) {
+      const dateObj = new Date(startDate);
+      dateObj.setDate(startDate.getDate() + i);
+      const formatted = frappe.format(dateObj, { fieldtype: "Date" });
+      all_dates.push({ obj: dateObj, formatted });
+    }
+
+    // Group data by planned_date — initialize keys for visible columns
+    const grouped = {};
+    all_dates.forEach(({ formatted }) => (grouped[formatted] = []));
+
+    const todayFormatted = frappe.format(new Date(), { fieldtype: "Date" });
+
+    data.forEach((d) => {
+      let date = d.planned_date
+        ? frappe.format(d.planned_date, { fieldtype: "Date" })
+        : todayFormatted;
+      // If the plan's date is within our visible window, put it there.
+      if (grouped[date]) {
+        grouped[date].push(d);
+      } else {
+        // optional: ignore plans outside the visible window
+      }
+    });
+
+    // Sort cards by estimated_start_date_time
+    Object.keys(grouped).forEach((date) => {
+      grouped[date].sort((a, b) => {
+        const t1 = a.estimated_start_date_time
+          ? new Date(a.estimated_start_date_time).getTime()
+          : 0;
+        const t2 = b.estimated_start_date_time
+          ? new Date(b.estimated_start_date_time).getTime()
+          : 0;
+        return t1 - t2;
+      });
+    });
+
+    // Grid template based on visibleColumns
+    const gridTemplateColumns = `repeat(${visibleColumns}, 1fr)`;
+
+    // Insert calendar header & grid HTML
+    const weekDays = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+    const headerHtml = all_dates
+      .map(({ obj }) => {
+        const dayName = weekDays[obj.getDay()];
+        const label = `${dayName}, ${obj.toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+        })}`;
+        return `<div>${label}</div>`;
+      })
+      .join("");
+
+    let html = `<div class="calendar-header" style="grid-template-columns: ${gridTemplateColumns};">${headerHtml}</div><div class="calendar-grid" style="grid-template-columns: ${gridTemplateColumns};">`;
+
+    all_dates.forEach(({ obj, formatted }) => {
+      const dayNum = obj.getDate();
+      const cards = grouped[formatted];
+
+      html += `
+      <div class="calendar-cell" data-date="${formatted}">
+        <div class="calendar-date">${dayNum}</div>
+        ${
+          cards && cards.length
+            ? cards.map(card_html).join("")
+            : '<div class="empty-column">No plans</div>'
+        }
+      </div>
+    `;
+    });
+
+    html += `</div>`; // end .calendar-grid
+
+    $wrapper.find("#kanban-container").html(html);
+    enable_drag_and_drop($wrapper);
+  }
+
+  function card_html(doc) {
+    let statusClass = "status-not-started";
+    if (doc.status === "Completed") statusClass = "status-completed";
+    else if (doc.status === "In Progress") statusClass = "status-in-progress";
+
+    function stringToColor(str) {
+      if (!str) return "#f4f6ff";
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      const hue = Math.abs(hash) % 360;
+      return `hsl(${hue}, 70%, 85%)`;
+    }
+
+    const cardColor = stringToColor(doc.item_group || "");
+
+    const formatDateTime = (dt) => {
+      if (!dt) return "-";
+      const date = new Date(dt);
+      return date.toLocaleString();
+    };
+
+    return `
+    <div class="kanban-card" 
+         draggable="true" 
+         data-name="${doc.name}"
+         data-workstation="${doc.workstation || ""}"
+         style="background-color:${cardColor};">
+      <div class="card-title">${doc.item_code || "(No Item Code)"}</div>
+      <div class="card-detail">
+        <b>Status:</b> 
+        <span class="status-pill ${statusClass}">${doc.status || "-"}</span>
+      </div>
+      <div class="card-detail"><b>Item Group:</b> ${doc.item_group || "-"}</div>
+      <div class="card-detail"><b>Total Qty:</b> ${
+        doc.total_planned_qty || "-"
+      }</div>
+      <div class="card-detail hidden"><b>Estimated Start:</b> ${formatDateTime(
+        doc.estimated_start_date_time
+      )}</div>
+      <div class="card-detail hidden"><b>Estimated End:</b> ${formatDateTime(
+        doc.estimated_end_date_time
+      )}</div>
+    </div>
+  `;
+  }
+
+  function enable_drag_and_drop($wrapper) {
+    let dragData = {};
+
+    // === Open dialog on card click ===
+    $wrapper.on("click", ".kanban-card", function (e) {
+      e.stopPropagation();
+
+      const cardName = $(this).data("name");
+      if (!cardName) {
+        console.warn("No card name found on click.");
+        return;
+      }
+
+      console.log("Open dialog for", cardName);
+
+      frappe.call({
+        method: "frappe.client.get",
+        args: {
+          doctype: "Manufacturing Plan",
+          name: cardName,
+        },
+        callback: function (r) {
+          try {
+            if (!r.message) {
+              frappe.msgprint("Could not fetch Manufacturing Plan details.");
+              return;
+            }
+
+            const doc = r.message;
+
+            const d = new frappe.ui.Dialog({
+              title: `Manufacturing Plan: ${doc.name}`,
+              size: "extra-large",
+              primary_action_label: "Open Full Form",
+              primary_action(values) {
+                frappe.set_route("Form", "Manufacturing Plan", doc.name);
+                d.hide();
+              },
+            });
+
+            // Build detail fields array (label, value)
+            const fields = [
+              ["Item Code", doc.item_code || "-"],
+              ["Time per Unit", doc.time_per_unit ?? "-"],
+              ["Item Group", doc.item_group || "-"],
+              ["Status", doc.status || "-"],
+              ["Workstation", doc.workstation || "-"],
+              ["Digital Box Status", doc.digital_box_status || "-"],
+              ["Digital Box Count", doc.digital_box_count ?? "-"],
+              ["Packing Box Status", doc.packing_box_status || "-"],
+              ["Packing Box Count", doc.packing_box_count ?? "-"],
+              ["Additional Qty", doc.additional_qty ?? "-"],
+              ["Total Planned Qty", doc.total_planned_qty ?? "-"],
+              ["Total Job Duration", doc.total_job_duration ?? "-"],
+              ["Sequence", doc.sequence ?? "-"],
+              [
+                "Planned Date",
+                doc.planned_date
+                  ? frappe.format(doc.planned_date, { fieldtype: "Date" })
+                  : "-",
+              ],
+              [
+                "Estimated Start Date Time",
+                doc.estimated_start_date_time
+                  ? frappe.format(doc.estimated_start_date_time, {
+                      fieldtype: "Datetime",
+                    })
+                  : "-",
+              ],
+              [
+                "Estimated End Date Time",
+                doc.estimated_end_date_time
+                  ? frappe.format(doc.estimated_end_date_time, {
+                      fieldtype: "Datetime",
+                    })
+                  : "-",
+              ],
+              [
+                "Actual Start Date Time",
+                doc.actual_start_date_time
+                  ? frappe.format(doc.actual_start_date_time, {
+                      fieldtype: "Datetime",
+                    })
+                  : "-",
+              ],
+              [
+                "Actual End Date Time",
+                doc.actual_end_date_time
+                  ? frappe.format(doc.actual_end_date_time, {
+                      fieldtype: "Datetime",
+                    })
+                  : "-",
+              ],
+              ["Remark", doc.remark || "-"],
+            ];
+
+            // Build HTML using a 2-column CSS grid
+            let html = `
+            <div style="padding:16px; font-size:13px;">
+              <div style="display:grid; grid-template-columns: 1fr 1fr; 
+                          gap:12px 48px; align-items:start;">
+          `;
+
+            fields.forEach(function (f) {
+              html += `
+              <div>
+                <span style="font-weight:600;">${f[0]}:</span>
+                <span>${f[1]}</span>
+              </div>`;
+            });
+
+            html += `</div>`;
+
+            // Sales Order table
+            if (doc.sales_order && doc.sales_order.length > 0) {
+              html += `
+              <div style="margin-top:22px;">
+                <h4 style="margin:0 0 10px 0; font-size:15px; font-weight:600;">
+                  Sales Orders
+                </h4>
+                <div style="overflow:auto;">
+                  <table style="width:100%; border-collapse:collapse; font-size:13px;">
+                    <thead>
+                      <tr style="background:#f7f7f7;">
+                        <th style="padding:8px; border:1px solid #e8e8e8;">No.</th>
+                        <th style="padding:8px; border:1px solid #e8e8e8;">Sales Order</th>
+                        <th style="padding:8px; border:1px solid #e8e8e8;">Sales Order Item Ref</th>
+                        <th style="padding:8px; border:1px solid #e8e8e8; text-align:right;">Ordered Qty</th>
+                        <th style="padding:8px; border:1px solid #e8e8e8; text-align:right;">To Plan Qty</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${doc.sales_order
+                        .map((row, idx) => {
+                          const bg = idx % 2 === 0 ? "#ffffff" : "#fafafa";
+                          return `
+                            <tr style="background:${bg}">
+                              <td style="padding:8px; border:1px solid #e8e8e8;">${
+                                idx + 1
+                              }</td>
+                              <td style="padding:8px; border:1px solid #e8e8e8;">${
+                                row.sales_order || "-"
+                              }</td>
+                              <td style="padding:8px; border:1px solid #e8e8e8;">${
+                                row.sales_order_item_ref || "-"
+                              }</td>
+                              <td style="padding:8px; border:1px solid #e8e8e8; text-align:right;">${
+                                row.ordered_qty ?? 0
+                              }</td>
+                              <td style="padding:8px; border:1px solid #e8e8e8; text-align:right;">${
+                                row.to_plan_qty ?? 0
+                              }</td>
+                            </tr>`;
+                        })
+                        .join("")}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            `;
+            }
+
+            html += `</div>`;
+
+            d.show();
+
+            const $modal_body = d.$wrapper?.find(".modal-body").length
+              ? d.$wrapper.find(".modal-body")
+              : d.$body;
+
+            if ($modal_body?.length) {
+              $modal_body.html(html);
+            } else {
+              console.error("Dialog body not found to insert HTML.", d);
+              frappe.msgprint(
+                "Unable to render dialog contents (check console)."
+              );
+            }
+          } catch (err) {
+            console.error("Error rendering Manufacturing Plan dialog:", err);
+            frappe.msgprint("Error rendering details — see console for info.");
+          }
+        },
+        error: function (err) {
+          console.error("frappe.client.get failed:", err);
+          frappe.msgprint("Failed to fetch Manufacturing Plan (see console).");
+        },
+      });
+    });
+
+    // === Drag start ===
+    $wrapper.on("dragstart", ".kanban-card", function (e) {
+      const card = $(this);
+      const sourceCell = card.closest(".calendar-cell");
+      const sourceDate = sourceCell.data("date");
+      const cardIndex = card.index();
+
+      const sourceList = sourceCell
+        .find(".kanban-card")
+        .map(function () {
+          return $(this).data("name");
+        })
+        .get();
+
+      dragData = {
+        name: card.data("name"),
+        sourceDate,
+        sourceIndex: cardIndex,
+        sourceList,
+      };
+
+      e.originalEvent.dataTransfer.setData("text/plain", dragData.name);
+      card.addClass("dragging");
+    });
+
+    // === Drag end ===
+    $wrapper.on("dragend", ".kanban-card", function () {
+      $(this).removeClass("dragging");
+      $wrapper.find(".calendar-cell").removeClass("drag-over");
+    });
+
+    // === Drag over ===
+    $wrapper.on("dragover", ".calendar-cell", function (e) {
+      e.preventDefault();
+      $(this).addClass("drag-over");
+    });
+
+    // === Drag leave ===
+    $wrapper.on("dragleave", ".calendar-cell", function () {
+      $(this).removeClass("drag-over");
+    });
+
+    // === Drop handler ===
+    $wrapper.on("drop", ".calendar-cell", function (e) {
+      e.preventDefault();
+      $(this).removeClass("drag-over");
+
+      const targetCell = $(this);
+      const targetDate = targetCell.data("date");
+      const cardName = e.originalEvent.dataTransfer.getData("text/plain");
+
+      if (!dragData.name) return;
+
+      const cardEl = $wrapper.find(`.kanban-card[data-name='${cardName}']`);
+      const sourceCell = $wrapper.find(
+        `.calendar-cell[data-date='${dragData.sourceDate}']`
+      );
+
+      const workstation = cardEl.data("workstation");
+
+      const afterElement = getDragAfterElement(targetCell, e.clientY);
+
+      if (afterElement == null) {
+        // Insert at TOP
+        targetCell.prepend(cardEl);
+      } else {
+        // Insert BEFORE detected element
+        cardEl.insertBefore(afterElement);
+      }
+
+      // Get new index after moving
+      const newIndex = targetCell.find(".kanban-card").index(cardEl);
+
+      // Determine movement direction
+      const direction = detectMovementDirection(
+        dragData,
+        sourceCell,
+        targetCell,
+        $wrapper
+      );
+
+      const update_list = getUpdateListFromSnapshot(
+        targetCell,
+        dragData.name,
+        dragData.sourceIndex,
+        newIndex
+      );
+
+      const movementData = {
+        card_name: dragData.name,
+        from_date: dragData.sourceDate,
+        to_date: targetDate,
+        from_index: dragData.sourceIndex,
+        to_index: newIndex,
+        direction,
+        workstation,
+        update_list,
+      };
+
+      console.log("🧭 Movement detected:", movementData);
+
+      frappe.call({
+        method: `ceramic.ceramic.page.manufacturing_plan_d.manufacturing_plan_d.moved_${direction}`,
+        args: movementData,
+        callback(r) {
+          // frappe.show_alert({
+          //   message: `Moved ${movementData.card_name} ${direction} (from ${movementData.from_date} → ${movementData.to_date})`,
+          //   indicator: "green",
+          // });
+
+          setTimeout(() => {
+            const workstation = workstation_field.get_value();
+            const start_date = start_date_field.get_value();
+            load_dashboard_data(page, workstation, start_date);
+          }, 300);
+        },
+      });
+    });
+
+    // === Detect movement direction ===
+    function detectMovementDirection(
+      dragData,
+      sourceCell,
+      targetCell,
+      $wrapper
+    ) {
+      const allCells = $wrapper.find(".calendar-cell").toArray();
+      const sourceIndex = allCells.indexOf(sourceCell[0]);
+      const targetIndex = allCells.indexOf(targetCell[0]);
+
+      if (sourceIndex > targetIndex) return "forward";
+      if (sourceIndex < targetIndex) return "backward";
+
+      // same column - detect up/down
+      const cardEls = targetCell.find(".kanban-card").toArray();
+      const newIndex = cardEls.indexOf(
+        targetCell.find(`[data-name='${dragData.name}']`)[0]
+      );
+      if (newIndex > dragData.sourceIndex) return "upward";
+      if (newIndex < dragData.sourceIndex) return "downward";
+
+      return "none";
+    }
+
+    function getDragAfterElement(container, y) {
+      const draggableElements = [
+        ...container.find(".kanban-card:not(.dragging)"),
+      ];
+
+      return draggableElements.reduce(
+        (closest, child) => {
+          const box = child.getBoundingClientRect();
+          const offset = y - box.top - box.height / 2;
+
+          if (offset < 0 && offset > closest.offset) {
+            return { offset: offset, element: child };
+          } else {
+            return closest;
+          }
+        },
+        { offset: Number.NEGATIVE_INFINITY }
+      ).element;
+    }
+  }
+
+  // === Snapshot-based update list ===
+  function getUpdateListFromSnapshot(
+    targetCell,
+    draggedCardName,
+    sourceIndex,
+    newIndex
+  ) {
+    const finalList = targetCell
+      .find(".kanban-card")
+      .map(function () {
+        return $(this).data("name");
+      })
+      .get();
+
+    const finalDraggedIndex = finalList.indexOf(draggedCardName);
+    sourceIndex = sourceIndex - 1;
+
+    console.log("getUpdateListFromSnapshot -> finalList:", finalList);
+    console.log("draggedCardName:", draggedCardName);
+    console.log("finalDraggedIndex:", finalDraggedIndex);
+    console.log("sourceIndex (snapshot):", sourceIndex);
+
+    if (finalDraggedIndex === -1 || sourceIndex === -1) {
+      console.warn("Index missing — returning full finalList.");
+      return finalList;
+    }
+
+    const start = Math.min(finalDraggedIndex, sourceIndex);
+    const end = Math.max(finalDraggedIndex, sourceIndex);
+
+    const s = Math.max(0, start);
+    const e = Math.min(finalList.length - 1, end);
+
+    const updateList = finalList.slice(s, e + 1);
+    console.log("updateList:", updateList);
+
+    return updateList;
+  }
+};
