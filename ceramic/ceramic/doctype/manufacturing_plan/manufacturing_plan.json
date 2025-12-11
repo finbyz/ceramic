@@ -1,0 +1,267 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "format:MFP-{#####}",
+ "creation": "2025-10-23 12:41:33.658983",
+ "default_view": "List",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "amended_from",
+  "item_code",
+  "item_group",
+  "workstation",
+  "column_break_dx0ib",
+  "time_per_unit",
+  "status",
+  "section_break_a3y0y",
+  "digital_box_status",
+  "digital_box_count",
+  "column_break_a616x",
+  "packing_box_status",
+  "packing_box_count",
+  "section_break_jdggr",
+  "get_sales_order",
+  "remove_sales_order",
+  "sales_order",
+  "section_break_foqfk",
+  "additional_qty",
+  "sequence",
+  "estimated_start_date_time",
+  "actual_start_date_time",
+  "column_break_lhtqn",
+  "total_planned_qty",
+  "total_job_duration",
+  "planned_date",
+  "estimated_end_date_time",
+  "actual_end_date_time",
+  "is_started",
+  "remark"
+ ],
+ "fields": [
+  {
+   "fieldname": "workstation",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Workstation",
+   "options": "Workstation"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Manufacturing Plan",
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Item Code",
+   "options": "Item"
+  },
+  {
+   "fetch_from": "item_code.item_group",
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "label": "Item Group",
+   "options": "Item Group"
+  },
+  {
+   "fieldname": "time_per_unit",
+   "fieldtype": "Float",
+   "label": "Time per Unit"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Not Started\nMatching\nRunning\nCutting\nPacking\nCompleted"
+  },
+  {
+   "fieldname": "column_break_dx0ib",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_jdggr",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "get_sales_order",
+   "fieldtype": "Button",
+   "label": "Get Sales order"
+  },
+  {
+   "fieldname": "sales_order",
+   "fieldtype": "Table",
+   "label": "Sales Order",
+   "options": "Manufacturing Plan Sales Order"
+  },
+  {
+   "fieldname": "section_break_foqfk",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "total_planned_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Planned Qty",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sequence",
+   "fieldtype": "Int",
+   "in_filter": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Sequence"
+  },
+  {
+   "fieldname": "column_break_lhtqn",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_job_duration",
+   "fieldtype": "Duration",
+   "label": "Total Job Duration",
+   "read_only": 1
+  },
+  {
+   "fieldname": "planned_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Planned Date"
+  },
+  {
+   "fieldname": "estimated_start_date_time",
+   "fieldtype": "Datetime",
+   "in_filter": 1,
+   "label": "Estimated Start Date Time",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "actual_start_date_time",
+   "fieldtype": "Datetime",
+   "label": "Actual Start Date Time",
+   "read_only": 1
+  },
+  {
+   "fieldname": "estimated_end_date_time",
+   "fieldtype": "Datetime",
+   "label": "Estimated End Date Time",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "actual_end_date_time",
+   "fieldtype": "Datetime",
+   "label": "Actual End Date Time",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "is_started",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Is started"
+  },
+  {
+   "fieldname": "additional_qty",
+   "fieldtype": "Int",
+   "label": "Additional Qty"
+  },
+  {
+   "fieldname": "section_break_a3y0y",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "digital_box_status",
+   "fieldtype": "Select",
+   "label": "Digital Box Status",
+   "options": "\nRunning\nCompleted"
+  },
+  {
+   "depends_on": "eval:doc.digital_box_status",
+   "fieldname": "digital_box_count",
+   "fieldtype": "Int",
+   "label": "Digital Box Count"
+  },
+  {
+   "fieldname": "column_break_a616x",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "packing_box_status",
+   "fieldtype": "Select",
+   "label": "Packing Box Status",
+   "options": "\nRunning\nCompleted"
+  },
+  {
+   "depends_on": "eval:doc.packing_box_status",
+   "fieldname": "packing_box_count",
+   "fieldtype": "Int",
+   "label": "Packing Box Count"
+  },
+  {
+   "fieldname": "remark",
+   "fieldtype": "Small Text",
+   "label": "Remark"
+  },
+  {
+   "fieldname": "remove_sales_order",
+   "fieldtype": "Button",
+   "label": "Remove Sales Order"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "is_calendar_and_gantt": 1,
+ "links": [],
+ "modified": "2025-12-10 10:55:29.298582",
+ "modified_by": "Administrator",
+ "module": "Ceramic",
+ "name": "Manufacturing Plan",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "track_views": 1
+}

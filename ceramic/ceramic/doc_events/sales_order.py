@@ -57,7 +57,7 @@ def on_submit(self, method):
     update_sales_order_total_values(self)
     set_so_ref(self)
     # check_qty_rate(self)
-    update_order_rank(self)
+    # update_order_rank(self)
     check_verify_mobile_no(self)
     # customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
     # self.db_set("title", customer_name)
@@ -2372,12 +2372,13 @@ def update_delivered_quantities(sales_order):
 
         # Start transaction
         frappe.db.begin()
-        
+
         for item in list(doc.items):
             delivered = flt(item.delivered_qty)
             if delivered > 0:
                 if flt(item.qty) != delivered:
-                    frappe.db.set_value("Sales Order Item", item.name, "qty", delivered)
+                    frappe.db.set_value("Sales Order Item",
+                                        item.name, "qty", delivered)
                 updated_items.append(item)
                 items_to_keep.append(item.name)
             else:
@@ -2405,14 +2406,15 @@ def update_delivered_quantities(sales_order):
                 FROM `tabSales Order Item`
                 WHERE parent = %s AND name IN ({})
             """.format(", ".join(["%s"] * len(items_to_keep))), [sales_order] + items_to_keep)
-            
+
             if result and result[0]:
                 total_qty = flt(result[0][0]) or 0
                 total_weight = flt(result[0][1]) or 0
                 total_picked_qty = flt(result[0][2]) or 0
-                
+
                 pending_order_qty = total_qty - total_picked_qty
-                delivered_per = (total_picked_qty / total_qty) * 100 if total_qty else 0
+                delivered_per = (total_picked_qty / total_qty) * \
+                    100 if total_qty else 0
 
                 # ✅ Update parent fields
                 frappe.db.set_value("Sales Order", sales_order, {
@@ -2424,10 +2426,11 @@ def update_delivered_quantities(sales_order):
 
         # Commit transaction
         frappe.db.commit()
-        
+
         # Reload the document to reflect changes
-        frappe.db.after_commit(lambda: frappe.get_doc("Sales Order", sales_order).reload())
-        
+        frappe.db.after_commit(lambda: frappe.get_doc(
+            "Sales Order", sales_order).reload())
+
         return {
             "status": "success",
             "message": _("✅ Delivered item quantities updated. Totals & pending order qty refreshed."),
