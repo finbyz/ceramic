@@ -10,6 +10,24 @@ frappe.ui.form.on("Workstation", {
       calculate_capacity(frm, row.doctype, row.name);
     });
   },
+
+  update_manufacturing_plan: function (frm) {
+    frappe.call({
+      method:
+        "ceramic.ceramic.doc_events.workstation.update_manufacturing_plans",
+      args: {
+        workstation: frm.doc.name,
+        item_group_capacity: frm.doc.item_group_capacity, // child table
+      },
+      callback: function (r) {
+        if (r.message) {
+          frappe.msgprint(
+            `${r.message.updated} of ${r.message.total_plans} plans updated`
+          );
+        }
+      },
+    });
+  },
 });
 
 function update_item_group_capacity(frm) {
@@ -70,6 +88,9 @@ frappe.ui.form.on("Workstation Item Group", {
     frappe.model.set_value(cdt, cdn, "item_group_capacity", capacity);
     frappe.model.set_value(cdt, cdn, "time_per_unit", per_minute_capacity);
   },
+  item_group_capacity: function (frm, cdt, cdn) {
+    calculate_capacity(frm, cdt, cdn);
+  },
 });
 
 function calculate_capacity(frm, cdt, cdn) {
@@ -79,16 +100,17 @@ function calculate_capacity(frm, cdt, cdn) {
   let kinal_cycle_speed = frm.doc.kinal_cycle_speed || 0;
   let capacity_margin = frm.doc.capacity_margin || 0;
 
-  // Calculate base capacity
-  let capacity = flt(kinal_cycle_speed) * flt(row.item_group_factor);
+  // // Calculate base capacity
+  // let capacity = flt(kinal_cycle_speed) * flt(row.item_group_factor);
 
-  // Apply margin (capacity_margin is assumed to be a percentage, e.g. 20 means +20%)
-  capacity = capacity * (1 + flt(capacity_margin) / 100);
+  // // Apply margin (capacity_margin is assumed to be a percentage, e.g. 20 means +20%)
+  // capacity = capacity * (1 + flt(capacity_margin) / 100);
 
   // per unit capacity (per minute)
-  let per_minute_capacity = capacity / 60;
+  let per_minute_capacity =
+    1440 * (kinal_cycle_speed / row.item_group_capacity);
 
   // Update child table fields
-  frappe.model.set_value(cdt, cdn, "item_group_capacity", capacity);
+  // frappe.model.set_value(cdt, cdn, "item_group_capacity", capacity);
   frappe.model.set_value(cdt, cdn, "time_per_unit", per_minute_capacity);
 }

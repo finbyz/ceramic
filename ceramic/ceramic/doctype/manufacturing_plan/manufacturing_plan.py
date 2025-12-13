@@ -170,7 +170,7 @@ class ManufacturingPlan(Document):
 
             duration = timedelta(seconds=self.total_job_duration)
 
-            self.estimated_start_date_time = start
+            # self.estimated_start_date_time = start
             self.estimated_end_date_time = start + duration
             self.planned_date = start.date()
 
