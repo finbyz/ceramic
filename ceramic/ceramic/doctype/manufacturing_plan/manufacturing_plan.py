@@ -8,6 +8,7 @@ from datetime import timedelta
 from frappe import _
 from datetime import datetime, timedelta
 import json
+from ceramic.ceramic.page.manufacturing_plan_d.manufacturing_plan_d import update_estimated_date_time_full_workstation
 
 
 class ManufacturingPlan(Document):
@@ -23,10 +24,12 @@ class ManufacturingPlan(Document):
             self.update_sequence_on_change()
 
     def before_delete(self):
+        frappe.throw("before_delete")
         try:
             frappe.log_error(
                 f"ManufacturingPlan.before_delete called for {self.name}", "MP Debug")
             remove_sales_order_planned_qty(self.sales_order)
+            # rearrange_manufacturing_plan(self.sequence, self.workstation)
         except Exception:
             frappe.log_error(frappe.get_traceback(),
                              "ManufacturingPlan.before_delete error")
@@ -37,12 +40,14 @@ class ManufacturingPlan(Document):
             frappe.log_error(
                 f"ManufacturingPlan.on_trash called for {self.name}", "MP Debug")
             remove_sales_order_planned_qty(self.sales_order)
+            rearrange_manufacturing_plan(self.sequence, self.workstation)
         except Exception:
             frappe.log_error(frappe.get_traceback(),
                              "ManufacturingPlan.on_trash error")
 
     # Keep on_delete for completeness (may not be called in some flows)
     def on_delete(self):
+        frappe.throw("on_delete")
         try:
             frappe.log_error(
                 f"ManufacturingPlan.on_delete called for {self.name}", "MP Debug")
@@ -221,6 +226,18 @@ class ManufacturingPlan(Document):
 
             # Commit changes to reflect in DB immediately
             frappe.db.commit()
+
+
+def rearrange_manufacturing_plan(sequence, workstation):
+    sequence = int(sequence)
+
+    frappe.db.sql("""
+        UPDATE `tabManufacturing Plan`
+        SET sequence = sequence - 1
+        WHERE sequence > %s
+          AND workstation = %s
+    """, (sequence, workstation))
+    update_estimated_date_time_full_workstation(workstation)
 
 
 @frappe.whitelist()
