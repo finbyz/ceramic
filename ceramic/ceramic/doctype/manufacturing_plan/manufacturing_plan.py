@@ -964,3 +964,59 @@ def update_estimated_date_time(workstation):
 
         # Set previous_end for next iteration (use the saved doc's end)
         previous_end = doc.estimated_end_date_time
+
+
+@frappe.whitelist()
+def set_company():
+    all_plans = frappe.db.sql("""
+        SELECT name
+        FROM `tabManufacturing Plan`
+        WHERE company IS NULL OR company = ''
+    """, as_dict=True)
+
+    for plan in all_plans:
+        doc = frappe.get_doc("Manufacturing Plan", plan.name)
+
+        # safety check: sales_order child table exists
+        if not doc.sales_order:
+            continue
+
+        so_name = doc.sales_order[0].sales_order
+        if not so_name:
+            continue
+
+        sales_order = frappe.get_doc("Sales Order", so_name)
+
+        doc.company = sales_order.company
+        doc.save(ignore_permissions=True)
+
+        print(str(doc.name))
+
+
+def manufacturing_plan_query(user):
+    # Admin can see all records
+    if frappe.session.user == "Administrator":
+        return ""
+
+    user_companies = frappe.db.sql(
+        """
+        SELECT for_value
+        FROM `tabUser Permission`
+        WHERE user = %s
+        AND allow = 'Company'
+        """,
+        (frappe.session.user,),
+        as_list=True
+    )
+
+    # No company permission → no records
+    if not user_companies:
+        return "1=0"
+
+    # Flatten list [['A'], ['B']] → ['A', 'B']
+    allowed_companies = [c[0] for c in user_companies]
+
+    # Escape values safely
+    companies = ", ".join(frappe.db.escape(c) for c in allowed_companies)
+
+    return f"`tabManufacturing Plan`.company IN ({companies})"

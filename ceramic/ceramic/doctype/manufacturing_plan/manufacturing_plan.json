@@ -37,7 +37,8 @@
   "estimated_end_date_time",
   "actual_end_date_time",
   "is_started",
-  "remark"
+  "remark",
+  "company"
  ],
  "fields": [
   {
@@ -222,12 +223,19 @@
    "fieldname": "remove_sales_order",
    "fieldtype": "Button",
    "label": "Remove Sales Order"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Company",
+   "options": "Company"
   }
  ],
  "index_web_pages_for_search": 1,
  "is_calendar_and_gantt": 1,
  "links": [],
- "modified": "2025-12-10 10:55:29.298582",
+ "modified": "2025-12-15 12:07:13.408091",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Manufacturing Plan",
