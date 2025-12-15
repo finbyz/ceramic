@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from datetime import timedelta
 from frappe import _
 from datetime import datetime, timedelta
+from frappe.utils import now_datetime
 import json
 from ceramic.ceramic.page.manufacturing_plan_d.manufacturing_plan_d import update_estimated_date_time_full_workstation
 
@@ -17,6 +18,7 @@ class ManufacturingPlan(Document):
         self.check_time_per_unit()
         self.check_esitmated_datetimes()
         self.update_manufacturing_plan()
+        self.check_actual_date_time()
 
     def before_save(self):
         # Check if the 'sequence' field has changed
@@ -226,6 +228,27 @@ class ManufacturingPlan(Document):
 
             # Commit changes to reflect in DB immediately
             frappe.db.commit()
+
+    def check_actual_date_time(self):
+        now = now_datetime()
+
+        # 1️⃣ If status is Planned → reset everything
+        if self.status == "Planned":
+            self.actual_start_date_time = None
+            self.actual_end_date_time = None
+            return
+
+        # 2️⃣ Set actual start time once when moving out of Planned
+        if not self.actual_start_date_time:
+            self.actual_start_date_time = now
+
+        # 3️⃣ Set actual end time only once when Completed
+        if self.status == "Completed":
+            if not self.actual_end_date_time:
+                self.actual_end_date_time = now
+        else:
+            # 4️⃣ If moved back from Completed → clear end time
+            self.actual_end_date_time = None
 
 
 def rearrange_manufacturing_plan(sequence, workstation):
