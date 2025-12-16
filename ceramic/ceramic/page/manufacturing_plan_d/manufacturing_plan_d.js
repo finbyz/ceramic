@@ -7,10 +7,76 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
 
   page.main.html(`
   <div class="p-4">
+    <!-- Header -->
     <div class="flex w-full items-center justify-between mb-4">
+
+      <!-- Left: Filters -->
       <div id="field-area" class="flex gap-4 items-center flex-nowrap"></div>
+
+      <!-- Right: Dashboard Actions -->
+      <div class="flex items-center" style="gap:8px;">
+
+        <!-- Previous -->
+        <button
+          class="btn btn-default btn-sm"
+          id="btn-prev"
+          title="Previous"
+          style="
+            min-width:34px;
+            height:34px;
+            padding:0;
+            display:inline-flex;
+            align-items:center;
+            justify-content:center;
+            font-size:14px;
+          "
+        >
+          <i class="fa fa-chevron-left"></i>
+        </button>
+
+        <!-- Next -->
+        <button
+          class="btn btn-default btn-sm"
+          id="btn-next"
+          title="Next"
+          style="
+            min-width:34px;
+            height:34px;
+            padding:0;
+            display:inline-flex;
+            align-items:center;
+            justify-content:center;
+            font-size:14px;
+          "
+        >
+          <i class="fa fa-chevron-right"></i>
+        </button>
+
+        <!-- Extra spacing before refresh (double gap) -->
+        <div style="width:16px;"></div>
+
+        <!-- Refresh -->
+        <button
+          class="btn btn-primary btn-sm"
+          id="btn-refresh"
+          title="Refresh"
+          style="
+            min-width:34px;
+            height:34px;
+            padding:0;
+            display:inline-flex;
+            align-items:center;
+            justify-content:center;
+            font-size:14px;
+          "
+        >
+          <i class="fa fa-refresh"></i>
+        </button>
+
+      </div>
     </div>
 
+    <!-- Kanban -->
     <div id="kanban-wrapper">
       <div id="kanban-container" class="p-4 bg-white rounded shadow-sm">
         <div class="text-muted">Select the Workstation.</div>
@@ -36,6 +102,11 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
   });
   workstation_field.make_input();
   workstation_field.refresh();
+
+  // ✅ Refresh button → reload dashboard data
+  $("#btn-refresh").on("click", function () {
+    refresh_dashboard();
+  });
 
   // Start Date field
   const start_date_field = frappe.ui.form.make_control({
@@ -190,6 +261,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           "total_job_duration",
           "estimated_end_date_time",
           "estimated_start_date_time",
+          "sequence",
         ],
         limit_page_length: 500,
       },
@@ -254,19 +326,13 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
       }
     });
 
-    // Sort cards by estimated_start_date_time
     Object.keys(grouped).forEach((date) => {
       grouped[date].sort((a, b) => {
-        const t1 = a.estimated_start_date_time
-          ? new Date(a.estimated_start_date_time).getTime()
-          : 0;
-        const t2 = b.estimated_start_date_time
-          ? new Date(b.estimated_start_date_time).getTime()
-          : 0;
-        return t1 - t2;
+        const s1 = a.sequence ?? 0;
+        const s2 = b.sequence ?? 0;
+        return s1 - s2;
       });
     });
-
     // Grid template based on visibleColumns
     const gridTemplateColumns = `repeat(${visibleColumns}, 1fr)`;
 
@@ -361,7 +427,8 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
 
     // === Open dialog on card click ===
     $wrapper.on("click", ".kanban-card", function (e) {
-      e.stopPropagation();
+      e.preventDefault();
+      e.stopImmediatePropagation();
 
       const cardName = $(this).data("name");
       if (!cardName) {
@@ -609,10 +676,10 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
       const afterElement = getDragAfterElement(targetCell, e.clientY);
 
       if (afterElement == null) {
-        // Insert at TOP
-        targetCell.prepend(cardEl);
+        // Drop at bottom
+        targetCell.append(cardEl);
       } else {
-        // Insert BEFORE detected element
+        // Drop before hovered card
         cardEl.insertBefore(afterElement);
       }
 
@@ -633,6 +700,10 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
         dragData.sourceIndex,
         newIndex
       );
+
+      if (!direction || direction === "none") {
+        return;
+      }
 
       const movementData = {
         card_name: dragData.name,

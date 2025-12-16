@@ -123,7 +123,8 @@
    "in_filter": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Sequence"
+   "label": "Sequence",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_lhtqn",
@@ -235,7 +236,7 @@
  "index_web_pages_for_search": 1,
  "is_calendar_and_gantt": 1,
  "links": [],
- "modified": "2025-12-15 16:40:19.145410",
+ "modified": "2025-12-16 13:22:42.547010",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Manufacturing Plan",

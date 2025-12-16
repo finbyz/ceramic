@@ -22,7 +22,7 @@ class ManufacturingPlan(Document):
 
     def before_save(self):
         # Check if the 'sequence' field has changed
-        if self.has_value_changed("sequence") and not self.is_new():
+        if self.has_value_changed("sequence") and not self.is_new() and self.sequence:
             self.update_sequence_on_change()
 
     def before_delete(self):
@@ -186,14 +186,14 @@ class ManufacturingPlan(Document):
         new_value = self.sequence
 
         # --- Validation checks ---
-        if new_value is None:
-            frappe.throw(_("Sequence value cannot be empty."))
+        # if new_value is None:
+        #     frappe.throw(_("Sequence value cannot be empty."))
 
-        if new_value == 0:
-            frappe.throw(_("Sequence value cannot be zero."))
+        # if new_value == 0:
+        #     frappe.throw(_("Sequence value cannot be zero."))
 
-        if new_value < 0:
-            frappe.throw(_("Sequence value must be positive."))
+        # if new_value < 0:
+        #     frappe.throw(_("Sequence value must be positive."))
 
         # Get current highest sequence
         max_sequence = frappe.db.get_value(
@@ -246,12 +246,15 @@ class ManufacturingPlan(Document):
         if self.status == "Completed":
             if not self.actual_end_date_time:
                 self.actual_end_date_time = now
+            rearrange_after_completer(self)
         else:
             # 4️⃣ If moved back from Completed → clear end time
             self.actual_end_date_time = None
 
 
 def rearrange_manufacturing_plan(sequence, workstation):
+    if not sequence:
+        return
     sequence = int(sequence)
 
     frappe.db.sql("""
@@ -317,6 +320,11 @@ def remove_sales_order_planned_qty(rows):
 
 # manufacturing_plan_scheduling.py
 # Place this in your app's Python module
+
+
+def rearrange_after_completer(self):
+    rearrange_manufacturing_plan(self.sequence, self.workstation)
+    self.sequence = 0
 
 
 @frappe.whitelist()
