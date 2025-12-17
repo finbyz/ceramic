@@ -109,6 +109,7 @@ class ManufacturingPlan(Document):
                     SELECT name, sequence, estimated_start_date_time, estimated_end_date_time
                     FROM `tabManufacturing Plan`
                     WHERE workstation = %s
+                    AND status != Completed
                     ORDER BY sequence DESC
                     LIMIT 1
                 """, (self.workstation,), as_dict=True)
@@ -214,6 +215,7 @@ class ManufacturingPlan(Document):
                     WHERE sequence > %s AND sequence <= %s
                     AND name != %s
                     AND workstation = %s
+                    AND status != Completed
                 """, (old_value, new_value, self.name, self.workstation))
 
             elif old_value > new_value:
@@ -224,6 +226,7 @@ class ManufacturingPlan(Document):
                     WHERE sequence >= %s AND sequence < %s
                     AND name != %s
                     AND workstation = %s
+                    AND status != Completed
                 """, (new_value, old_value, self.name, self.workstation))
 
             # Commit changes to reflect in DB immediately
@@ -261,7 +264,8 @@ def rearrange_manufacturing_plan(sequence, workstation):
         UPDATE `tabManufacturing Plan`
         SET sequence = sequence - 1
         WHERE sequence > %s
-          AND workstation = %s
+        AND workstation = %s
+        AND status != Completed
     """, (sequence, workstation))
     update_estimated_date_time_full_workstation(workstation)
 
@@ -363,6 +367,7 @@ def resequence_after_drop(plan_name, new_date, above_plan_name=None):
                 FROM `tabManufacturing Plan`
                 WHERE workstation = %(workstation)s
                 AND planned_date < %(new_date)s
+                AND status != Completed
                 ORDER BY sequence DESC
                 LIMIT 1
             """, {
@@ -405,6 +410,7 @@ def resequence_after_drop(plan_name, new_date, above_plan_name=None):
                 modified = NOW(),
                 modified_by = %(user)s
             WHERE name = %(plan_name)s
+            AND status != Completed
         """, {
             'new_sequence': new_sequence,
             'new_start': new_start_datetime,
@@ -424,6 +430,7 @@ def resequence_after_drop(plan_name, new_date, above_plan_name=None):
             WHERE workstation = %(workstation)s
             AND sequence >= %(new_sequence)s
             AND name != %(plan_name)s
+            AND status != Completed
             ORDER BY sequence ASC
         """, {
             'workstation': workstation,
@@ -439,6 +446,7 @@ def resequence_after_drop(plan_name, new_date, above_plan_name=None):
                 WHERE workstation = %(workstation)s
                 AND sequence > %(old_sequence)s
                 AND name != %(plan_name)s
+                AND status != Completed
                 ORDER BY sequence ASC
             """, {
                 'workstation': workstation,
@@ -479,6 +487,7 @@ def resequence_after_drop(plan_name, new_date, above_plan_name=None):
                     modified = NOW(),
                     modified_by = %(user)s
                 WHERE name = %(name)s
+                AND status != Completed
             """, {
                 'sequence': current_seq,
                 'start_dt': current_start,
@@ -526,6 +535,7 @@ def get_workstation_sequence_info(workstation, date):
             FROM `tabManufacturing Plan`
             WHERE workstation = %(workstation)s
             AND planned_date < %(date)s
+            AND status != Completed
             ORDER BY sequence DESC
             LIMIT 1
         """, {
@@ -539,6 +549,7 @@ def get_workstation_sequence_info(workstation, date):
             FROM `tabManufacturing Plan`
             WHERE workstation = %(workstation)s
             AND planned_date = %(date)s
+            AND status != Completed
             ORDER BY sequence ASC
         """, {
             'workstation': workstation,
@@ -705,7 +716,7 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                 frappe.db.sql("""
                     UPDATE `tabManufacturing Plan`
                     SET sequence = sequence + 1
-                    WHERE workstation = %s AND sequence >= %s AND name != %s
+                    WHERE workstation = %s AND sequence >= %s AND name != %s AND status != Completed
                 """, (workstation, new_sequence, plan.name))
 
                 # update Sales Order Item planned qtys
@@ -776,7 +787,8 @@ def get_existing_planned(item_code, workstation, high_priority):
         SELECT name
         FROM `tabManufacturing Plan`
         WHERE item_code = %s
-          AND workstation = %s
+        AND workstation = %s
+        AND status != Completed
         ORDER BY sequence {order}
         LIMIT 1
     """, (item_code, workstation), as_dict=True)
@@ -796,7 +808,8 @@ def get_push_after_plan(item_group, workstation, high_priority):
         SELECT name
         FROM `tabManufacturing Plan`
         WHERE item_group = %s
-          AND workstation = %s
+        AND workstation = %s
+        AND status != Completed
         ORDER BY estimated_start_date_time {order}
         LIMIT 1
     """, (item_group, workstation), as_dict=True)
@@ -835,6 +848,7 @@ def bulk_sequence_update(selected_list, new_sequence):
         SELECT name, workstation
         FROM `tabManufacturing Plan`
         WHERE name IN ({placeholders_sel})
+        AND status != Completed
     """
     rows = frappe.db.sql(query, tuple(selected_list), as_dict=True)
     if not rows:
@@ -853,6 +867,7 @@ def bulk_sequence_update(selected_list, new_sequence):
         SELECT name
         FROM `tabManufacturing Plan`
         WHERE workstation = %s
+        AND status != Completed
         ORDER BY sequence ASC, name ASC
         """,
         (workstation,), as_dict=True
@@ -887,7 +902,7 @@ def bulk_sequence_update(selected_list, new_sequence):
     update_sql = f"""
         UPDATE `tabManufacturing Plan`
         SET `sequence` = CASE `name` {case_sql} ELSE `sequence` END
-        WHERE `workstation` = %s
+        WHERE `workstation` = %s AND status != Completed
     """
 
     final_params = tuple(case_params) + (workstation,)
@@ -933,7 +948,7 @@ def update_estimated_date_time(workstation):
             "planned_date",
             "sequence",
         ],
-        filters={"workstation": workstation},
+        filters={"workstation": workstation, "status": ["!=", "Completed"]},
         order_by="sequence asc"
     )
 
@@ -1003,6 +1018,7 @@ def set_company():
         SELECT name
         FROM `tabManufacturing Plan`
         WHERE company IS NULL OR company = ''
+        AND status != Completed
     """, as_dict=True)
 
     for plan in all_plans:

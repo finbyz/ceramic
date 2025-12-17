@@ -6,84 +6,84 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
   });
 
   page.main.html(`
-  <div class="p-4">
-    <!-- Header -->
-    <div class="flex w-full items-center justify-between mb-4">
+    <div class="p-4">
+      <!-- Header -->
+      <div class="flex w-full items-center justify-between mb-4">
 
-      <!-- Left: Filters -->
-      <div id="field-area" class="flex gap-4 items-center flex-nowrap"></div>
+        <!-- Left: Filters -->
+        <div id="field-area" class="flex gap-4 items-center flex-nowrap"></div>
 
-      <!-- Right: Dashboard Actions -->
-      <div class="flex items-center" style="gap:8px;">
+        <!-- Right: Dashboard Actions -->
+        <div class="flex items-center" style="gap:8px;">
 
-        <!-- Previous -->
-        <button
-          class="btn btn-default btn-sm"
-          id="btn-prev"
-          title="Previous"
-          style="
-            min-width:34px;
-            height:34px;
-            padding:0;
-            display:inline-flex;
-            align-items:center;
-            justify-content:center;
-            font-size:14px;
-          "
-        >
-          <i class="fa fa-chevron-left"></i>
-        </button>
+          <!-- Previous -->
+          <button
+            class="btn btn-default btn-sm"
+            id="btn-prev"
+            title="Previous"
+            style="
+              min-width:34px;
+              height:34px;
+              padding:0;
+              display:inline-flex;
+              align-items:center;
+              justify-content:center;
+              font-size:14px;
+            "
+          >
+            <i class="fa fa-chevron-left"></i>
+          </button>
 
-        <!-- Next -->
-        <button
-          class="btn btn-default btn-sm"
-          id="btn-next"
-          title="Next"
-          style="
-            min-width:34px;
-            height:34px;
-            padding:0;
-            display:inline-flex;
-            align-items:center;
-            justify-content:center;
-            font-size:14px;
-          "
-        >
-          <i class="fa fa-chevron-right"></i>
-        </button>
+          <!-- Next -->
+          <button
+            class="btn btn-default btn-sm"
+            id="btn-next"
+            title="Next"
+            style="
+              min-width:34px;
+              height:34px;
+              padding:0;
+              display:inline-flex;
+              align-items:center;
+              justify-content:center;
+              font-size:14px;
+            "
+          >
+            <i class="fa fa-chevron-right"></i>
+          </button>
 
-        <!-- Extra spacing before refresh (double gap) -->
-        <div style="width:16px;"></div>
+          <!-- Extra spacing before refresh (double gap) -->
+          <div style="width:16px;"></div>
 
-        <!-- Refresh -->
-        <button
-          class="btn btn-primary btn-sm"
-          id="btn-refresh"
-          title="Refresh"
-          style="
-            min-width:34px;
-            height:34px;
-            padding:0;
-            display:inline-flex;
-            align-items:center;
-            justify-content:center;
-            font-size:14px;
-          "
-        >
-          <i class="fa fa-refresh"></i>
-        </button>
+          <!-- Refresh -->
+          <button
+            class="btn btn-primary btn-sm"
+            id="btn-refresh"
+            title="Refresh"
+            style="
+              min-width:34px;
+              height:34px;
+              padding:0;
+              display:inline-flex;
+              align-items:center;
+              justify-content:center;
+              font-size:14px;
+            "
+          >
+            <i class="fa fa-refresh"></i>
+          </button>
 
+        </div>
+      </div>
+
+      <!-- Kanban -->
+      <div id="kanban-wrapper">
+        <div id="kanban-container" class="p-4 bg-white rounded shadow-sm">
+          <div class="text-muted">Select the Workstation.</div>
+        </div>
       </div>
     </div>
-
-    <!-- Kanban -->
-    <div id="kanban-wrapper">
-      <div id="kanban-container" class="p-4 bg-white rounded shadow-sm">
-        <div class="text-muted">Select the Workstation.</div>
-      </div>
-    </div>
-  </div>
-`);
+  `);
 
   const field_area = $("#field-area").addClass("flex flex-wrap gap-4");
 
@@ -106,6 +106,78 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
   // ✅ Refresh button → reload dashboard data
   $("#btn-refresh").on("click", function () {
     refresh_dashboard();
+  });
+
+  // ⬅ Previous button
+  $("#btn-prev").on("click", function () {
+    const workstation = workstation_field.get_value();
+    if (!workstation) return; // must have workstation
+
+    let start_date = start_date_field.get_value();
+
+    // ✅ If no start_date, use today's date
+    let dateObj;
+    if (start_date) {
+      dateObj = frappe.datetime.str_to_obj(start_date);
+    } else {
+      dateObj = frappe.datetime.now_date
+        ? frappe.datetime.str_to_obj(frappe.datetime.now_date())
+        : new Date();
+    }
+
+    // Safety check
+    if (!(dateObj instanceof Date) || isNaN(dateObj)) {
+      console.warn("Invalid start date");
+      return;
+    }
+
+    // ⬅ Move backward by 1 day
+    dateObj.setDate(dateObj.getDate() - 1);
+
+    // Format back to yyyy-mm-dd
+    const new_start_date = frappe.datetime.obj_to_str(dateObj);
+
+    // Update field value (UI + internal state)
+    start_date_field.set_value(new_start_date);
+
+    // Reload dashboard with new date
+    load_dashboard_data(page, workstation, new_start_date);
+  });
+
+  // ➡ Next button
+  $("#btn-next").on("click", function () {
+    const workstation = workstation_field.get_value();
+    if (!workstation) return; // must have workstation
+
+    let start_date = start_date_field.get_value();
+
+    // ✅ If no start_date, use today's date
+    let dateObj;
+    if (start_date) {
+      dateObj = frappe.datetime.str_to_obj(start_date);
+    } else {
+      dateObj = frappe.datetime.now_date
+        ? frappe.datetime.str_to_obj(frappe.datetime.now_date())
+        : new Date();
+    }
+
+    // Safety check
+    if (!(dateObj instanceof Date) || isNaN(dateObj)) {
+      console.warn("Invalid start date");
+      return;
+    }
+
+    // ➡ Move forward by 1 day
+    dateObj.setDate(dateObj.getDate() + 1);
+
+    // Format back to yyyy-mm-dd
+    const new_start_date = frappe.datetime.obj_to_str(dateObj);
+
+    // Update field value (UI + internal state)
+    start_date_field.set_value(new_start_date);
+
+    // Reload dashboard with new date
+    load_dashboard_data(page, workstation, new_start_date);
   });
 
   // Start Date field
@@ -192,41 +264,41 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
     // Add styling (kept your styles)
     if (!$wrapper.data("kanban-styles-added")) {
       $wrapper.append(`
-      <style>
-        /* ===== Overall Layout ===== */
-        #kanban-container {
-          display: flex;
-          flex-direction: column;
-          gap: 0;
-          width: 100%;
-          background: #f8f9fa;
-          border-radius: 12px;
-          overflow: hidden;
-        }
-        .kanban-header { display: grid; background: #fff; padding: 16px 0; font-weight: 600; border-bottom: 2px solid #e9ecef; text-align: center; font-size: 14px; }
-        .header-cell { padding: 8px; border-right: 1px solid #e9ecef; }
-        .kanban-row { display: grid; background: #fff; border-bottom: 1px solid #e9ecef; min-height: 120px; }
-        .workstation-label { background: #fff; border-right: 1px solid #e9ecef; font-weight: 600; font-size: 14px; padding: 16px 8px; text-align: center; color: #333; display:flex; align-items:center; justify-content:center; }
-        .kanban-column { background: #f9fafb; min-height: 120px; padding: 12px; display:flex; flex-direction:column; align-items:stretch; border-right:1px solid #e9ecef; transition:background .2s ease; }
-        .kanban-column:last-child { border-right:none; }
-        .kanban-column.drag-over { background:#e6f2ff; border:2px dashed #007bff; }
-        .kanban-card { background: #f9faff; border:1px solid #e3e6ef; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:13px; box-shadow:0 1px 3px rgba(0,0,0,0.05); transition:all .2s ease; }
-        .kanban-card:hover { background:#eef2ff; box-shadow:0 4px 8px rgba(0,0,0,0.08); transform: translateY(-2px); }
-        .kanban-card .card-title { font-weight:700; color:#2c3e50; font-size:13px; margin-bottom:6px; }
-        .kanban-card .card-detail { font-size:12px; color:#444; margin-bottom:3px; }
-        .status-pill { display:inline-block; padding:2px 6px; border-radius:12px; font-size:11px; font-weight:600; color:white; margin-top:4px; }
-        .status-completed { background-color:#28a745; }
-        .status-in-progress { background-color:#ffc107; }
-        .status-not-started { background-color:#6c757d; }
-        .empty-column { color:#adb5bd; font-size:12px; text-align:center; padding:20px; font-style:italic; }
-        /* calendar specific */
-        .calendar-header { display:grid; background:#f8f9fb; text-align:center; font-weight:600; border-bottom:1px solid #e0e0e0; color:#555; }
-        .calendar-header div { padding:10px 0; }
-        .calendar-grid { display:grid; border-left:1px solid #e0e0e0; border-top:1px solid #e0e0e0; }
-        .calendar-cell { border-right:1px solid #e0e0e0; border-bottom:1px solid #e0e0e0; min-height:500px; padding:6px; vertical-align:top; overflow-y:auto; background:#fff; }
-        .calendar-date { font-size:13px; color:#555; font-weight:500; margin-bottom:4px; }
-      </style>
-      `);
+        <style>
+          /* ===== Overall Layout ===== */
+          #kanban-container {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            width: 100%;
+            background: #f8f9fa;
+            border-radius: 12px;
+            overflow: hidden;
+          }
+          .kanban-header { display: grid; background: #fff; padding: 16px 0; font-weight: 600; border-bottom: 2px solid #e9ecef; text-align: center; font-size: 14px; }
+          .header-cell { padding: 8px; border-right: 1px solid #e9ecef; }
+          .kanban-row { display: grid; background: #fff; border-bottom: 1px solid #e9ecef; min-height: 120px; }
+          .workstation-label { background: #fff; border-right: 1px solid #e9ecef; font-weight: 600; font-size: 14px; padding: 16px 8px; text-align: center; color: #333; display:flex; align-items:center; justify-content:center; }
+          .kanban-column { background: #f9fafb; min-height: 120px; padding: 12px; display:flex; flex-direction:column; align-items:stretch; border-right:1px solid #e9ecef; transition:background .2s ease; }
+          .kanban-column:last-child { border-right:none; }
+          .kanban-column.drag-over { background:#e6f2ff; border:2px dashed #007bff; }
+          .kanban-card { background: #f9faff; border:1px solid #e3e6ef; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:13px; box-shadow:0 1px 3px rgba(0,0,0,0.05); transition:all .2s ease; }
+          .kanban-card:hover { background:#eef2ff; box-shadow:0 4px 8px rgba(0,0,0,0.08); transform: translateY(-2px); }
+          .kanban-card .card-title { font-weight:700; color:#2c3e50; font-size:13px; margin-bottom:6px; }
+          .kanban-card .card-detail { font-size:12px; color:#444; margin-bottom:3px; }
+          .status-pill { display:inline-block; padding:2px 6px; border-radius:12px; font-size:11px; font-weight:600; color:white; margin-top:4px; }
+          .status-completed { background-color:#28a745; }
+          .status-in-progress { background-color:#ffc107; }
+          .status-not-started { background-color:#6c757d; }
+          .empty-column { color:#adb5bd; font-size:12px; text-align:center; padding:20px; font-style:italic; }
+          /* calendar specific */
+          .calendar-header { display:grid; background:#f8f9fb; text-align:center; font-weight:600; border-bottom:1px solid #e0e0e0; color:#555; }
+          .calendar-header div { padding:10px 0; }
+          .calendar-grid { display:grid; border-left:1px solid #e0e0e0; border-top:1px solid #e0e0e0; }
+          .calendar-cell { border-right:1px solid #e0e0e0; border-bottom:1px solid #e0e0e0; min-height:500px; padding:6px; vertical-align:top; overflow-y:auto; background:#fff; }
+          .calendar-date { font-size:13px; color:#555; font-weight:500; margin-bottom:4px; }
+        </style>
+        `);
       $wrapper.data("kanban-styles-added", true);
     }
 
@@ -357,15 +429,15 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
       const cards = grouped[formatted];
 
       html += `
-      <div class="calendar-cell" data-date="${formatted}">
-        <div class="calendar-date">${dayNum}</div>
-        ${
-          cards && cards.length
-            ? cards.map(card_html).join("")
-            : '<div class="empty-column">No plans</div>'
-        }
-      </div>
-    `;
+        <div class="calendar-cell" data-date="${formatted}">
+          <div class="calendar-date">${dayNum}</div>
+          ${
+            cards && cards.length
+              ? cards.map(card_html).join("")
+              : '<div class="empty-column">No plans</div>'
+          }
+        </div>
+      `;
     });
 
     html += `</div>`; // end .calendar-grid
@@ -398,28 +470,30 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
     };
 
     return `
-    <div class="kanban-card" 
-         draggable="true" 
-         data-name="${doc.name}"
-         data-workstation="${doc.workstation || ""}"
-         style="background-color:${cardColor};">
-      <div class="card-title">${doc.item_code || "(No Item Code)"}</div>
-      <div class="card-detail">
-        <b>Status:</b> 
-        <span class="status-pill ${statusClass}">${doc.status || "-"}</span>
+      <div class="kanban-card" 
+          draggable="true" 
+          data-name="${doc.name}"
+          data-workstation="${doc.workstation || ""}"
+          style="background-color:${cardColor};">
+        <div class="card-title">${doc.item_code || "(No Item Code)"}</div>
+        <div class="card-detail">
+          <b>Status:</b> 
+          <span class="status-pill ${statusClass}">${doc.status || "-"}</span>
+        </div>
+        <div class="card-detail"><b>Item Group:</b> ${
+          doc.item_group || "-"
+        }</div>
+        <div class="card-detail"><b>Total Qty:</b> ${
+          doc.total_planned_qty || "-"
+        }</div>
+        <div class="card-detail hidden"><b>Estimated Start:</b> ${formatDateTime(
+          doc.estimated_start_date_time
+        )}</div>
+        <div class="card-detail hidden"><b>Estimated End:</b> ${formatDateTime(
+          doc.estimated_end_date_time
+        )}</div>
       </div>
-      <div class="card-detail"><b>Item Group:</b> ${doc.item_group || "-"}</div>
-      <div class="card-detail"><b>Total Qty:</b> ${
-        doc.total_planned_qty || "-"
-      }</div>
-      <div class="card-detail hidden"><b>Estimated Start:</b> ${formatDateTime(
-        doc.estimated_start_date_time
-      )}</div>
-      <div class="card-detail hidden"><b>Estimated End:</b> ${formatDateTime(
-        doc.estimated_end_date_time
-      )}</div>
-    </div>
-  `;
+    `;
   }
 
   function enable_drag_and_drop($wrapper) {
@@ -521,17 +595,17 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
 
             // Build HTML using a 2-column CSS grid
             let html = `
-            <div style="padding:16px; font-size:13px;">
-              <div style="display:grid; grid-template-columns: 1fr 1fr; 
-                          gap:12px 48px; align-items:start;">
-          `;
+              <div style="padding:16px; font-size:13px;">
+                <div style="display:grid; grid-template-columns: 1fr 1fr; 
+                            gap:12px 48px; align-items:start;">
+            `;
 
             fields.forEach(function (f) {
               html += `
-              <div>
-                <span style="font-weight:600;">${f[0]}:</span>
-                <span>${f[1]}</span>
-              </div>`;
+                <div>
+                  <span style="font-weight:600;">${f[0]}:</span>
+                  <span>${f[1]}</span>
+                </div>`;
             });
 
             html += `</div>`;
@@ -539,50 +613,50 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             // Sales Order table
             if (doc.sales_order && doc.sales_order.length > 0) {
               html += `
-              <div style="margin-top:22px;">
-                <h4 style="margin:0 0 10px 0; font-size:15px; font-weight:600;">
-                  Sales Orders
-                </h4>
-                <div style="overflow:auto;">
-                  <table style="width:100%; border-collapse:collapse; font-size:13px;">
-                    <thead>
-                      <tr style="background:#f7f7f7;">
-                        <th style="padding:8px; border:1px solid #e8e8e8;">No.</th>
-                        <th style="padding:8px; border:1px solid #e8e8e8;">Sales Order</th>
-                        <th style="padding:8px; border:1px solid #e8e8e8;">Sales Order Item Ref</th>
-                        <th style="padding:8px; border:1px solid #e8e8e8; text-align:right;">Ordered Qty</th>
-                        <th style="padding:8px; border:1px solid #e8e8e8; text-align:right;">To Plan Qty</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      ${doc.sales_order
-                        .map((row, idx) => {
-                          const bg = idx % 2 === 0 ? "#ffffff" : "#fafafa";
-                          return `
-                            <tr style="background:${bg}">
-                              <td style="padding:8px; border:1px solid #e8e8e8;">${
-                                idx + 1
-                              }</td>
-                              <td style="padding:8px; border:1px solid #e8e8e8;">${
-                                row.sales_order || "-"
-                              }</td>
-                              <td style="padding:8px; border:1px solid #e8e8e8;">${
-                                row.sales_order_item_ref || "-"
-                              }</td>
-                              <td style="padding:8px; border:1px solid #e8e8e8; text-align:right;">${
-                                row.ordered_qty ?? 0
-                              }</td>
-                              <td style="padding:8px; border:1px solid #e8e8e8; text-align:right;">${
-                                row.to_plan_qty ?? 0
-                              }</td>
-                            </tr>`;
-                        })
-                        .join("")}
-                    </tbody>
-                  </table>
+                <div style="margin-top:22px;">
+                  <h4 style="margin:0 0 10px 0; font-size:15px; font-weight:600;">
+                    Sales Orders
+                  </h4>
+                  <div style="overflow:auto;">
+                    <table style="width:100%; border-collapse:collapse; font-size:13px;">
+                      <thead>
+                        <tr style="background:#f7f7f7;">
+                          <th style="padding:8px; border:1px solid #e8e8e8;">No.</th>
+                          <th style="padding:8px; border:1px solid #e8e8e8;">Sales Order</th>
+                          <th style="padding:8px; border:1px solid #e8e8e8;">Sales Order Item Ref</th>
+                          <th style="padding:8px; border:1px solid #e8e8e8; text-align:right;">Ordered Qty</th>
+                          <th style="padding:8px; border:1px solid #e8e8e8; text-align:right;">To Plan Qty</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${doc.sales_order
+                          .map((row, idx) => {
+                            const bg = idx % 2 === 0 ? "#ffffff" : "#fafafa";
+                            return `
+                              <tr style="background:${bg}">
+                                <td style="padding:8px; border:1px solid #e8e8e8;">${
+                                  idx + 1
+                                }</td>
+                                <td style="padding:8px; border:1px solid #e8e8e8;">${
+                                  row.sales_order || "-"
+                                }</td>
+                                <td style="padding:8px; border:1px solid #e8e8e8;">${
+                                  row.sales_order_item_ref || "-"
+                                }</td>
+                                <td style="padding:8px; border:1px solid #e8e8e8; text-align:right;">${
+                                  row.ordered_qty ?? 0
+                                }</td>
+                                <td style="padding:8px; border:1px solid #e8e8e8; text-align:right;">${
+                                  row.to_plan_qty ?? 0
+                                }</td>
+                              </tr>`;
+                          })
+                          .join("")}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
-            `;
+              `;
             }
 
             html += `</div>`;

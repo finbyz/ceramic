@@ -292,6 +292,7 @@ def moved_forward_support(card_name, from_date, to_date, from_index, to_index, d
     if workstation:
         filters["workstation"] = workstation
     filters["planned_date"] = to_date
+    filters['status'] = ['!=', 'Completed']
 
     # --- Fetch all cards for that date, ordered by start time
     existing_cards = frappe.get_all(
