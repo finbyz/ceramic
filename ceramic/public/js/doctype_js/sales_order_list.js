@@ -96,86 +96,88 @@ frappe.listview_settings["Sales Order"] = {
         return;
       }
 
-      // Create a vertical list
       let names = selected.map((d) => d.name);
       let names_html = names.join("<br>");
 
-      // Dialog Box
-      let dialog = new frappe.ui.Dialog({
-        title: __("Create Manufacturing Plan"),
-        fields: [
-          {
-            fieldtype: "HTML",
-            fieldname: "orders_html",
-            options: `<div>
-                    <b>Selected Sales Orders:</b><br>
-                    ${names_html}
-                </div>`,
-          },
-          {
-            label: "Workstation",
-            fieldname: "workstation",
-            fieldtype: "Link",
-            options: "Workstation",
-            reqd: 1,
-          },
-          // start a new section (optional visual separation)
-          {
-            fieldtype: "Section Break",
-            fieldname: "checks_section",
-          },
+      frappe.call({
+        method: "frappe.client.get",
+        args: {
+          doctype: "Sales Order",
+          name: names[0],
+        },
+        callback: function (r) {
+          if (!r.message || !r.message.company) {
+            frappe.msgprint(__("Company not found in Sales Order."));
+            return;
+          }
 
-          // First checkbox (left column)
-          {
-            label: "Merge with Existing",
-            fieldname: "merge_with_existing",
-            fieldtype: "Check",
-            default: 0,
-          },
-
-          // Create the second column
-          {
-            fieldtype: "Column Break",
-            fieldname: "col_break_1",
-          },
-
-          // Second checkbox (right column)
-          {
-            label: "High Priority",
-            fieldname: "high_priority",
-            fieldtype: "Check",
-            default: 0,
-          },
-        ],
-        primary_action_label: "Create",
-        primary_action(values) {
           frappe.call({
-            method:
-              "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.create_manufacturing_plan",
+            method: "frappe.client.get_list",
             args: {
-              sales_orders: names,
-              workstation: values.workstation,
-              merge_with_existing: values.merge_with_existing,
-              high_priority: values.high_priority,
+              doctype: "Workstation",
+              filters: { company: r.message.company },
+              fields: ["name"],
+              order_by: "name asc",
+              limit_page_length: 1,
             },
-            callback(r) {
-              console.log(r);
-              if (r.message) {
-                if (r.message.success) {
-                  frappe.msgprint(r.message.message);
-                } else {
-                  frappe.msgprint(r.message.message);
-                }
-              } else if (!r.message) {
-                frappe.msgprint(r);
-              }
-              dialog.hide();
+            callback: function (res) {
+              let workstation = res.message?.[0]?.name || "";
+
+              // ✅ Create dialog AFTER workstation is ready
+              let dialog = new frappe.ui.Dialog({
+                title: __("Create Manufacturing Plan"),
+                fields: [
+                  {
+                    fieldtype: "HTML",
+                    fieldname: "orders_html",
+                    options: `<b>Selected Sales Orders:</b><br>${names_html}`,
+                  },
+                  {
+                    label: "Workstation",
+                    fieldname: "workstation",
+                    fieldtype: "Link",
+                    options: "Workstation",
+                    default: workstation,
+                    reqd: 1,
+                  },
+                  { fieldtype: "Section Break" },
+                  {
+                    label: "Merge with Existing",
+                    fieldname: "merge_with_existing",
+                    fieldtype: "Check",
+                    default: 0,
+                  },
+                  { fieldtype: "Column Break" },
+                  {
+                    label: "High Priority",
+                    fieldname: "high_priority",
+                    fieldtype: "Check",
+                    default: 0,
+                  },
+                ],
+                primary_action_label: "Create",
+                primary_action(values) {
+                  frappe.call({
+                    method:
+                      "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.create_manufacturing_plan",
+                    args: {
+                      sales_orders: names,
+                      workstation: values.workstation,
+                      merge_with_existing: values.merge_with_existing,
+                      high_priority: values.high_priority,
+                    },
+                    callback() {
+                      dialog.hide();
+                    },
+                  });
+                },
+              });
+
+              dialog.show();
             },
           });
         },
       });
-
-      dialog.show();
     });
   },
 };
