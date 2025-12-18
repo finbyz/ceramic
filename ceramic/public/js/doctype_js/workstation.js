@@ -1,11 +1,11 @@
 frappe.ui.form.on("Workstation", {
   kinal_cycle_speed: function (frm) {
-    update_item_group_capacity(frm);
+    // update_item_group_capacity(frm);
   },
 
   // Trigger when capacity_margin changes
   capacity_margin: function (frm) {
-    update_item_group_capacity(frm);
+    // update_item_group_capacity(frm);
     frm.doc.item_group_capacity.forEach((row) => {
       calculate_capacity(frm, row.doctype, row.name);
     });

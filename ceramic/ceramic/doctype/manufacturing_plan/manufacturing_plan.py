@@ -41,8 +41,8 @@ class ManufacturingPlan(Document):
         try:
             frappe.log_error(
                 f"ManufacturingPlan.on_trash called for {self.name}", "MP Debug")
-            remove_sales_order_planned_qty(self.sales_order)
             rearrange_manufacturing_plan(self.sequence, self.workstation)
+            remove_sales_order_planned_qty(self.sales_order)
         except Exception:
             frappe.log_error(frappe.get_traceback(),
                              "ManufacturingPlan.on_trash error")

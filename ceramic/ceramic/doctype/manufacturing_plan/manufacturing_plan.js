@@ -75,8 +75,9 @@ frappe.ui.form.on("Manufacturing Plan", {
           frm.set_value("time_per_unit", time_per_unit);
         } else {
           frappe.msgprint(
-            `No matching item group found in Workstation ${frm.doc.workstation}`
+            `No matching item group found in Workstation ${frm.doc.workstation}.\nUsing Default Capacity.`
           );
+          frm.set_value("time_per_unit", doc.default_item_group_capacity);
         }
       });
     }
@@ -251,9 +252,6 @@ frappe.ui.form.on("Manufacturing Plan", {
       args: { item_code: frm.doc.item_code },
       callback: function (r) {
         if (!(r.message && r.message.length)) {
-          frm.clear_table("sales_order");
-          frm.refresh_field("sales_order");
-          frm.set_value("total_planned_qty", 0);
           frappe.msgprint("No Sales Orders found with pending plan qty.");
           return;
         }
