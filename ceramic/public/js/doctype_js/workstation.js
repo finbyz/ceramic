@@ -107,17 +107,12 @@ function calculate_capacity(frm, cdt, cdn) {
 
   // Get values from parent
   let kinal_cycle_speed = frm.doc.kinal_cycle_speed || 0;
-  let capacity_margin = frm.doc.capacity_margin || 0;
-
-  // // Calculate base capacity
-  // let capacity = flt(kinal_cycle_speed) * flt(row.item_group_factor);
-
-  // // Apply margin (capacity_margin is assumed to be a percentage, e.g. 20 means +20%)
-  // capacity = capacity * (1 + flt(capacity_margin) / 100);
+  let capacity_margin = flt(frm.doc.capacity_margin) || 0;
+  let margin_factor = capacity_margin > 0 ? 1 + capacity_margin / 100 : 1;
 
   // per unit capacity (per minute)
   let per_minute_capacity =
-    1440 * (kinal_cycle_speed / row.item_group_capacity);
+    1440 * (kinal_cycle_speed / row.item_group_capacity) * margin_factor;
 
   // Update child table fields
   // frappe.model.set_value(cdt, cdn, "item_group_capacity", capacity);
