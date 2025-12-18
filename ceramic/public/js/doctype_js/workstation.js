@@ -1,6 +1,7 @@
 frappe.ui.form.on("Workstation", {
   kinal_cycle_speed: function (frm) {
     // update_item_group_capacity(frm);
+    recalculate_all_rows(frm);
   },
 
   // Trigger when capacity_margin changes
@@ -92,6 +93,14 @@ frappe.ui.form.on("Workstation Item Group", {
     calculate_capacity(frm, cdt, cdn);
   },
 });
+
+function recalculate_all_rows(frm) {
+  (frm.doc.item_group_capacity || []).forEach((row) => {
+    calculate_capacity(frm, row.doctype, row.name);
+  });
+
+  frm.refresh_field("item_group_capacity");
+}
 
 function calculate_capacity(frm, cdt, cdn) {
   let row = locals[cdt][cdn];
