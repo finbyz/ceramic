@@ -287,9 +287,26 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           .kanban-card .card-title { font-weight:700; color:#2c3e50; font-size:13px; margin-bottom:6px; }
           .kanban-card .card-detail { font-size:12px; color:#444; margin-bottom:3px; }
           .status-pill { display:inline-block; padding:2px 6px; border-radius:12px; font-size:11px; font-weight:600; color:white; margin-top:4px; }
-          .status-completed { background-color:#28a745; }
-          .status-in-progress { background-color:#ffc107; }
-          .status-not-started { background-color:#6c757d; }
+          /* ===== Status Pills (Frappe-style) ===== */
+          .status-planned {
+            background-color: #6c757d; /* grey */
+          }
+          .status-sampling {
+            background-color: #17a2b8; /* cyan */
+          }
+          .status-matching-completed {
+            background-color: #007bff; /* blue */
+          }
+          .status-running-on-line {
+            background-color: #fd7e14; /* orange */
+          }
+          .status-packing-started {
+            background-color: #ffc107; /* yellow */
+            color: #212529; /* readable text */
+          }
+          .status-completed {
+            background-color: #28a745; /* green */
+          }
           .empty-column { color:#adb5bd; font-size:12px; text-align:center; padding:20px; font-style:italic; }
           /* calendar specific */
           .calendar-header { display:grid; background:#f8f9fb; text-align:center; font-weight:600; border-bottom:1px solid #e0e0e0; color:#555; }
@@ -446,10 +463,21 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
     enable_drag_and_drop($wrapper);
   }
 
+  function getStatusClass(status) {
+    const map = {
+      Planned: "status-planned",
+      Sampling: "status-sampling",
+      "Matching Completed": "status-matching-completed",
+      "Running on Line": "status-running-on-line",
+      "Packing Started": "status-packing-started",
+      Completed: "status-completed",
+    };
+
+    return map[status] || "status-planned";
+  }
+
   function card_html(doc) {
-    let statusClass = "status-not-started";
-    if (doc.status === "Completed") statusClass = "status-completed";
-    else if (doc.status === "In Progress") statusClass = "status-in-progress";
+    let statusClass = getStatusClass(doc.status);
 
     function stringToColor(str) {
       if (!str) return "#f4f6ff";
