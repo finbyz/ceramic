@@ -710,7 +710,10 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                         "to_plan_qty": sales["to_plan_qty"]
                     })
 
-                plan.insert()
+                try:
+                    plan.insert()
+                except Exception as e:
+                    frappe.log_error("Error in pLan saving", str(e))
 
                 # shift other sequences (increment those that are >= our new slot)
                 frappe.db.sql("""
