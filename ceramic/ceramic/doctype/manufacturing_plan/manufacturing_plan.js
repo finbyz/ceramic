@@ -39,27 +39,34 @@ frappe.ui.form.on("Manufacturing Plan", {
     }
   },
   digital_box_status: function (frm) {
-    if (frm.doc.digital_box_status == "Running") {
-      frm.doc.status = "Running";
-
-      frm.refresh_field("status");
-    } else if (frm.doc.digital_box_status == "Completed") {
-      frm.doc.status = "Matching";
+    if (frm.doc.digital_box_status == "Completed") {
+      frm.doc.status = "Completed";
 
       frm.refresh_field("status");
     }
   },
-  packing_box_status: function (frm) {
-    if (frm.doc.packing_box_status == "Running") {
-      frm.doc.status = "Running";
+  status: function (frm) {
+    if (frm.doc.status == "Running on Line") {
+      frm.doc.digital_box_status = "Running";
 
-      frm.refresh_field("status");
-    } else if (frm.doc.packing_box_status == "Completed") {
-      frm.doc.status = "Cutting";
+      frm.refresh_field("digital_box_status");
+    } else if (frm.doc.status == "Completed") {
+      frm.doc.digital_box_status = "Completed";
 
-      frm.refresh_field("status");
+      frm.refresh_field("digital_box_status");
     }
   },
+  // packing_box_status: function (frm) {
+  //   if (frm.doc.packing_box_status == "Running") {
+  //     frm.doc.status = "Running";
+
+  //     frm.refresh_field("status");
+  //   } else if (frm.doc.packing_box_status == "Completed") {
+  //     frm.doc.status = "Cutting";
+
+  //     frm.refresh_field("status");
+  //   }
+  // },
   workstation: function (frm) {
     if (frm.doc.workstation && frm.doc.item_group) {
       frappe.db.get_doc("Workstation", frm.doc.workstation).then((doc) => {

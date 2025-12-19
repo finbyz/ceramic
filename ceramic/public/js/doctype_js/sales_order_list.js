@@ -140,6 +140,12 @@ frappe.listview_settings["Sales Order"] = {
                     default: workstation,
                     reqd: 1,
                   },
+                  {
+                    label: "Item Group",
+                    fieldname: "item_group",
+                    fieldtype: "Link",
+                    options: "Item Group",
+                  },
                   { fieldtype: "Section Break" },
                   {
                     label: "Merge with Existing",
@@ -165,6 +171,7 @@ frappe.listview_settings["Sales Order"] = {
                       workstation: values.workstation,
                       merge_with_existing: values.merge_with_existing,
                       high_priority: values.high_priority,
+                      item_group: values.item_group || null,
                     },
                     callback() {
                       dialog.hide();

@@ -282,10 +282,26 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           .kanban-column { background: #f9fafb; min-height: 120px; padding: 12px; display:flex; flex-direction:column; align-items:stretch; border-right:1px solid #e9ecef; transition:background .2s ease; }
           .kanban-column:last-child { border-right:none; }
           .kanban-column.drag-over { background:#e6f2ff; border:2px dashed #007bff; }
-          .kanban-card { background: #f9faff; border:1px solid #e3e6ef; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:13px; box-shadow:0 1px 3px rgba(0,0,0,0.05); transition:all .2s ease; }
+          .kanban-card {
+            background: #f9faff;
+            border: 1px solid #e3e6ef;
+            border-radius: 8px;
+            padding: 6px 8px;          /* ⬅ smaller padding */
+            margin-bottom: 6px;        /* ⬅ less gap */
+            font-size: 12px;           /* ⬅ smaller text */
+            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+          }
           .kanban-card:hover { background:#eef2ff; box-shadow:0 4px 8px rgba(0,0,0,0.08); transform: translateY(-2px); }
-          .kanban-card .card-title { font-weight:700; color:#2c3e50; font-size:13px; margin-bottom:6px; }
-          .kanban-card .card-detail { font-size:12px; color:#444; margin-bottom:3px; }
+          .kanban-card .card-title {
+            font-weight: 600;
+            font-size: 12px;
+            margin-bottom: 2px;        /* ⬅ tighter */
+          }
+          .kanban-card .card-detail {
+            font-size: 11px;
+            margin-bottom: 1px;        /* ⬅ tighter */
+            line-height: 1.2;
+          }
           .status-pill { display:inline-block; padding:2px 6px; border-radius:12px; font-size:11px; font-weight:600; color:white; margin-top:4px; }
           /* ===== Status Pills (Frappe-style) ===== */
           .status-planned {
@@ -508,7 +524,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           <b>Status:</b> 
           <span class="status-pill ${statusClass}">${doc.status || "-"}</span>
         </div>
-        <div class="card-detail"><b>Item Group:</b> ${
+        <div class="card-detail hidden"><b>Item Group:</b> ${
           doc.item_group || "-"
         }</div>
         <div class="card-detail"><b>Total Qty:</b> ${
@@ -556,7 +572,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             const doc = r.message;
 
             const d = new frappe.ui.Dialog({
-              title: `Manufacturing Plan: ${doc.name}`,
+              title: `Manufacturing Plan: ${doc.name} - ${doc.item_code} (${doc.item_code})`,
               size: "extra-large",
               primary_action_label: "Open Full Form",
               primary_action(values) {
@@ -567,41 +583,41 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
 
             // Build detail fields array (label, value)
             const fields = [
-              ["Item Code", doc.item_code || "-"],
-              ["Time per Unit", doc.time_per_unit ?? "-"],
-              ["Item Group", doc.item_group || "-"],
+              ["Total Planned Qty", doc.total_planned_qty ?? "-"],
               ["Status", doc.status || "-"],
-              ["Workstation", doc.workstation || "-"],
+              // ["Item Code", doc.item_code || "-"],
+              // ["Time per Unit", doc.time_per_unit ?? "-"],
+              // ["Item Group", doc.item_group || "-"],
+              // ["Workstation", doc.workstation || "-"],
               ["Digital Box Status", doc.digital_box_status || "-"],
               ["Digital Box Count", doc.digital_box_count ?? "-"],
-              ["Packing Box Status", doc.packing_box_status || "-"],
-              ["Packing Box Count", doc.packing_box_count ?? "-"],
-              ["Additional Qty", doc.additional_qty ?? "-"],
-              ["Total Planned Qty", doc.total_planned_qty ?? "-"],
-              ["Total Job Duration", doc.total_job_duration ?? "-"],
-              ["Sequence", doc.sequence ?? "-"],
+              // ["Packing Box Status", doc.packing_box_status || "-"],
+              // ["Packing Box Count", doc.packing_box_count ?? "-"],
+              // ["Additional Qty", doc.additional_qty ?? "-"],
+              // ["Total Job Duration", doc.total_job_duration ?? "-"],
+              // ["Sequence", doc.sequence ?? "-"],
               [
                 "Planned Date",
                 doc.planned_date
                   ? frappe.format(doc.planned_date, { fieldtype: "Date" })
                   : "-",
               ],
-              [
-                "Estimated Start Date Time",
-                doc.estimated_start_date_time
-                  ? frappe.format(doc.estimated_start_date_time, {
-                      fieldtype: "Datetime",
-                    })
-                  : "-",
-              ],
-              [
-                "Estimated End Date Time",
-                doc.estimated_end_date_time
-                  ? frappe.format(doc.estimated_end_date_time, {
-                      fieldtype: "Datetime",
-                    })
-                  : "-",
-              ],
+              // [
+              //   "Estimated Start Date Time",
+              //   doc.estimated_start_date_time
+              //     ? frappe.format(doc.estimated_start_date_time, {
+              //         fieldtype: "Datetime",
+              //       })
+              //     : "-",
+              // ],
+              // [
+              //   "Estimated End Date Time",
+              //   doc.estimated_end_date_time
+              //     ? frappe.format(doc.estimated_end_date_time, {
+              //         fieldtype: "Datetime",
+              //       })
+              //     : "-",
+              // ],
               [
                 "Actual Start Date Time",
                 doc.actual_start_date_time

@@ -571,7 +571,7 @@ def get_workstation_sequence_info(workstation, date):
 
 
 @frappe.whitelist()
-def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, high_priority):
+def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, high_priority, item_group):
     """
     Group Sales Order Items by item_code, sum their to-plan qty,
     and create / merge Manufacturing Plan(s) with child sales_order rows.
@@ -583,17 +583,29 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
         # collect all sales order items that still need planning
         sales_order_items = []
         for order in sales_orders_list:
-            soi = frappe.db.sql("""
-                SELECT name, parent, item_code, item_group, qty, picked_qty
-                FROM `tabSales Order Item`
-                WHERE parent=%s
+            conditions = """
+                parent = %s
                 AND manufacturing_planned_qty < (qty - picked_qty)
-            """, (order,), as_dict=True)
+            """
+            values = [order]
+
+            if item_group:
+                conditions += " AND item_group = %s"
+                values.append(item_group)
+
+            soi = frappe.db.sql(f"""
+                SELECT name, parent, item_code, item_group, qty, picked_qty, packing_type
+                FROM `tabSales Order Item`
+                WHERE {conditions}
+            """, tuple(values), as_dict=True)
+
             sales_order_items.extend(soi)
 
         # GROUPING: map item_code -> aggregated info
         grouped = {}
         for item in sales_order_items:
+            customer = frappe.get_value(
+                "Sales Order", item["parent"], "customer")
             code = item["item_code"]
             # calculate how much still needs to be planned for this SO item row
             to_plan_qty = int(float(item.get("qty", 0) or 0) -
@@ -606,6 +618,8 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                     "item_code": code,
                     "item_group": item.get("item_group"),
                     "total_qty": 0,
+                    "packing_type": item.get("packing_type"),
+                    "customer": customer,
                     "parent_sales_orders": []  # list of dicts; include so_item_name for updates
                 }
 
@@ -617,7 +631,9 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                 # Sales Order name (for child table 'sales_order' field)
                 "parent": item["parent"],
                 "ordered_qty": int(float(item.get("qty", 0) or 0)),
-                "to_plan_qty": to_plan_qty
+                "to_plan_qty": to_plan_qty,
+                "packing_type": item.get("packing_type"),
+                "customer": customer,
             })
 
         # Convert grouped dict to a list for iteration
@@ -627,7 +643,9 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                 "item_code": g["item_code"],
                 "item_group": g["item_group"],
                 "total_qty": g["total_qty"],
-                "parent_sales_orders": g["parent_sales_orders"]
+                "parent_sales_orders": g["parent_sales_orders"],
+                "packing_type": g['packing_type'],
+                "customer": g["customer"]
             })
 
         if not final_list:
@@ -660,7 +678,9 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                             "sales_order": sales["parent"],
                             "sales_order_item_ref": sales["so_item_name"],
                             "ordered_qty": sales["ordered_qty"],
-                            "to_plan_qty": sales["to_plan_qty"]
+                            "to_plan_qty": sales["to_plan_qty"],
+                            "packing_type": sales["packing_type"],
+                            "customer": sales["customer"]
                         })
 
                     existing_plan.save()
@@ -707,7 +727,9 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                         "sales_order": sales["parent"],
                         "sales_order_item_ref": sales["so_item_name"],
                         "ordered_qty": sales["ordered_qty"],
-                        "to_plan_qty": sales["to_plan_qty"]
+                        "to_plan_qty": sales["to_plan_qty"],
+                        "packing_type": sales["packing_type"],
+                        "customer": sales["customer"]
                     })
 
                 try:
@@ -747,7 +769,9 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                     "sales_order": sales["parent"],
                     "sales_order_item_ref": sales["so_item_name"],
                     "ordered_qty": sales["ordered_qty"],
-                    "to_plan_qty": sales["to_plan_qty"]
+                    "to_plan_qty": sales["to_plan_qty"],
+                    "packing_type": sales["packing_type"],
+                    "customer": sales["customer"]
                 })
 
             plan.insert()
