@@ -1094,3 +1094,46 @@ def manufacturing_plan_query(user):
     companies = ", ".join(frappe.db.escape(c) for c in allowed_companies)
 
     return f"`tabManufacturing Plan`.company IN ({companies})"
+
+
+@frappe.whitelist()
+def sync_packing_type_from_sales_order_item():
+    """
+    Sync packing_type from Sales Order Item
+    into Manufacturing Plan > Sales Order child table
+    """
+    plans = frappe.get_all(
+        "Manufacturing Plan",
+        fields=["name"]
+    )
+
+    updated_rows = 0
+
+    for plan in plans:
+        doc = frappe.get_doc("Manufacturing Plan", plan.name)
+        changed = False
+
+        for row in doc.sales_order:  # ⚠️ child table fieldname
+            if not row.sales_order_item_ref:
+                continue
+
+            packing_type = frappe.db.get_value(
+                "Sales Order Item",
+                row.sales_order_item_ref,
+                "packing_type"
+            )
+
+            if packing_type and row.packing_type != packing_type:
+                row.packing_type = packing_type
+                changed = True
+                updated_rows += 1
+
+        if changed:
+            doc.save(ignore_permissions=True)
+
+    frappe.db.commit()
+
+    return {
+        "manufacturing_plans": len(plans),
+        "rows_updated": updated_rows
+    }

@@ -654,53 +654,62 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
 
             html += `</div>`;
 
-            // Sales Order table
+            // Sales Order table (Grouped by Packing Type)
             if (doc.sales_order && doc.sales_order.length > 0) {
+              // 1️⃣ Group by packing_type and sum to_plan_qty
+              const packingTypeMap = {};
+
+              doc.sales_order.forEach((row) => {
+                const packingType = row.packing_type || "Not Specified";
+                const qty = flt(row.to_plan_qty) || 0;
+
+                if (!packingTypeMap[packingType]) {
+                  packingTypeMap[packingType] = 0;
+                }
+                packingTypeMap[packingType] += qty;
+              });
+
+              // 2️⃣ Convert map to array for rendering
+              const groupedRows = Object.entries(packingTypeMap);
+
               html += `
-                <div style="margin-top:22px;">
-                  <h4 style="margin:0 0 10px 0; font-size:15px; font-weight:600;">
-                    Sales Orders
-                  </h4>
-                  <div style="overflow:auto;">
-                    <table style="width:100%; border-collapse:collapse; font-size:13px;">
-                      <thead>
-                        <tr style="background:#f7f7f7;">
-                          <th style="padding:8px; border:1px solid #e8e8e8;">No.</th>
-                          <th style="padding:8px; border:1px solid #e8e8e8;">Sales Order</th>
-                          <th style="padding:8px; border:1px solid #e8e8e8;">Sales Order Item Ref</th>
-                          <th style="padding:8px; border:1px solid #e8e8e8; text-align:right;">Ordered Qty</th>
-                          <th style="padding:8px; border:1px solid #e8e8e8; text-align:right;">To Plan Qty</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        ${doc.sales_order
-                          .map((row, idx) => {
-                            const bg = idx % 2 === 0 ? "#ffffff" : "#fafafa";
-                            return `
-                              <tr style="background:${bg}">
-                                <td style="padding:8px; border:1px solid #e8e8e8;">${
-                                  idx + 1
-                                }</td>
-                                <td style="padding:8px; border:1px solid #e8e8e8;">${
-                                  row.sales_order || "-"
-                                }</td>
-                                <td style="padding:8px; border:1px solid #e8e8e8;">${
-                                  row.sales_order_item_ref || "-"
-                                }</td>
-                                <td style="padding:8px; border:1px solid #e8e8e8; text-align:right;">${
-                                  row.ordered_qty ?? 0
-                                }</td>
-                                <td style="padding:8px; border:1px solid #e8e8e8; text-align:right;">${
-                                  row.to_plan_qty ?? 0
-                                }</td>
-                              </tr>`;
-                          })
-                          .join("")}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              `;
+    <div style="margin-top:22px;">
+      <h4 style="margin:0 0 10px 0; font-size:15px; font-weight:600;">
+        Packing Summary
+      </h4>
+      <div style="overflow:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:13px;">
+          <thead>
+            <tr style="background:#f7f7f7;">
+              <th style="padding:8px; border:1px solid #e8e8e8;">
+                Packing Type
+              </th>
+              <th style="padding:8px; border:1px solid #e8e8e8; text-align:right;">
+                To Plan Qty
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            ${groupedRows
+              .map(([packingType, totalQty], idx) => {
+                const bg = idx % 2 === 0 ? "#ffffff" : "#fafafa";
+                return `
+                  <tr style="background:${bg}">
+                    <td style="padding:8px; border:1px solid #e8e8e8;">
+                      ${packingType}
+                    </td>
+                    <td style="padding:8px; border:1px solid #e8e8e8; text-align:right;">
+                      ${totalQty}
+                    </td>
+                  </tr>
+                `;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
             }
 
             html += `</div>`;
