@@ -1085,7 +1085,7 @@ def manufacturing_plan_query(user):
 
     # No company permission → no records
     if not user_companies:
-        return "1=0"
+        return ""
 
     # Flatten list [['A'], ['B']] → ['A', 'B']
     allowed_companies = [c[0] for c in user_companies]

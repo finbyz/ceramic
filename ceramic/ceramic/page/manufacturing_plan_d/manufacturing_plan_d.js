@@ -549,12 +549,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
       e.stopImmediatePropagation();
 
       const cardName = $(this).data("name");
-      if (!cardName) {
-        console.warn("No card name found on click.");
-        return;
-      }
-
-      console.log("Open dialog for", cardName);
+      if (!cardName) return;
 
       frappe.call({
         method: "frappe.client.get",
@@ -563,182 +558,239 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           name: cardName,
         },
         callback: function (r) {
-          try {
-            if (!r.message) {
-              frappe.msgprint("Could not fetch Manufacturing Plan details.");
-              return;
-            }
+          if (!r.message) {
+            frappe.msgprint("Could not fetch Manufacturing Plan details.");
+            return;
+          }
 
-            const doc = r.message;
+          const doc = r.message;
 
-            const d = new frappe.ui.Dialog({
-              title: `Manufacturing Plan: ${doc.name} - ${doc.item_code} (${doc.item_code})`,
-              size: "extra-large",
-              primary_action_label: "Open Full Form",
-              primary_action(values) {
-                frappe.set_route("Form", "Manufacturing Plan", doc.name);
-                d.hide();
-              },
+          const d = new frappe.ui.Dialog({
+            title: `${doc.item_code} - ( ${doc.item_group} )`,
+            size: "extra-large",
+            primary_action_label: "Open Full Form",
+            primary_action() {
+              frappe.set_route("Form", "Manufacturing Plan", doc.name);
+              d.hide();
+            },
+          });
+
+          // =======================
+          // DETAILS (WITH ✏️ EDIT)
+          // =======================
+          let html = `
+        <div style="padding:16px; font-size:13px;">
+          <div style="
+            display:grid;
+            grid-template-columns:1fr 1fr;
+            gap:12px 48px;
+          ">
+
+            ${editableRow("Status", doc.status || "-", "status", "select", [
+              "Planned",
+              "Sampling",
+              "Matching Completed",
+              "Running on Line",
+              "Completed",
+            ])}
+
+            ${editableRow(
+              "Digital Box Status",
+              doc.digital_box_status || "-",
+              "digital_box_status",
+              "select",
+              ["Running", "Completed"]
+            )}
+
+            ${editableRow(
+              "Digital Box Count",
+              doc.digital_box_count ?? "-",
+              "digital_box_count",
+              "int"
+            )}
+
+            <div><b>Total Planned Qty:</b> ${doc.total_planned_qty ?? "-"}</div>
+
+            <div><b>Planned Date:</b> ${
+              doc.planned_date
+                ? frappe.format(doc.planned_date, { fieldtype: "Date" })
+                : "-"
+            }</div>
+
+            <div><b>Actual Start Date Time:</b> ${
+              doc.actual_start_date_time
+                ? frappe.format(doc.actual_start_date_time, {
+                    fieldtype: "Datetime",
+                  })
+                : "-"
+            }</div>
+
+            <div><b>Actual End Date Time:</b> ${
+              doc.actual_end_date_time
+                ? frappe.format(doc.actual_end_date_time, {
+                    fieldtype: "Datetime",
+                  })
+                : "-"
+            }</div>
+
+            <div><b>Remark:</b> ${doc.remark || "-"}</div>
+          </div>
+      `;
+
+          // =======================
+          // PACKING SUMMARY (RESTORED)
+          // =======================
+          if (doc.sales_order?.length) {
+            const packingTypeMap = {};
+
+            doc.sales_order.forEach((row) => {
+              const type = row.packing_type || "Not Specified";
+              packingTypeMap[type] =
+                (packingTypeMap[type] || 0) + (flt(row.to_plan_qty) || 0);
             });
 
-            // Build detail fields array (label, value)
-            const fields = [
-              ["Total Planned Qty", doc.total_planned_qty ?? "-"],
-              ["Status", doc.status || "-"],
-              // ["Item Code", doc.item_code || "-"],
-              // ["Time per Unit", doc.time_per_unit ?? "-"],
-              // ["Item Group", doc.item_group || "-"],
-              // ["Workstation", doc.workstation || "-"],
-              ["Digital Box Status", doc.digital_box_status || "-"],
-              ["Digital Box Count", doc.digital_box_count ?? "-"],
-              // ["Packing Box Status", doc.packing_box_status || "-"],
-              // ["Packing Box Count", doc.packing_box_count ?? "-"],
-              // ["Additional Qty", doc.additional_qty ?? "-"],
-              // ["Total Job Duration", doc.total_job_duration ?? "-"],
-              // ["Sequence", doc.sequence ?? "-"],
-              [
-                "Planned Date",
-                doc.planned_date
-                  ? frappe.format(doc.planned_date, { fieldtype: "Date" })
-                  : "-",
-              ],
-              // [
-              //   "Estimated Start Date Time",
-              //   doc.estimated_start_date_time
-              //     ? frappe.format(doc.estimated_start_date_time, {
-              //         fieldtype: "Datetime",
-              //       })
-              //     : "-",
-              // ],
-              // [
-              //   "Estimated End Date Time",
-              //   doc.estimated_end_date_time
-              //     ? frappe.format(doc.estimated_end_date_time, {
-              //         fieldtype: "Datetime",
-              //       })
-              //     : "-",
-              // ],
-              [
-                "Actual Start Date Time",
-                doc.actual_start_date_time
-                  ? frappe.format(doc.actual_start_date_time, {
-                      fieldtype: "Datetime",
-                    })
-                  : "-",
-              ],
-              [
-                "Actual End Date Time",
-                doc.actual_end_date_time
-                  ? frappe.format(doc.actual_end_date_time, {
-                      fieldtype: "Datetime",
-                    })
-                  : "-",
-              ],
-              ["Remark", doc.remark || "-"],
-            ];
+            html += `
+          <div style="margin-top:22px;">
+            <h4 style="margin-bottom:10px;">Packing Summary</h4>
+            <table style="width:100%; border-collapse:collapse;">
+              <thead>
+                <tr style="background:#f7f7f7;">
+                  <th style="padding:8px; border:1px solid #e8e8e8;">
+                    Packing Type
+                  </th>
+                  <th style="
+                    padding:8px;
+                    border:1px solid #e8e8e8;
+                    text-align:right;
+                  ">
+                    To Plan Qty
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                ${Object.entries(packingTypeMap)
+                  .map(
+                    ([type, qty], i) => `
+                      <tr style="background:${i % 2 ? "#fafafa" : "#fff"};">
+                        <td style="padding:8px; border:1px solid #e8e8e8;">
+                          ${type}
+                        </td>
+                        <td style="
+                          padding:8px;
+                          border:1px solid #e8e8e8;
+                          text-align:right;
+                        ">
+                          ${qty}
+                        </td>
+                      </tr>
+                    `
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+          }
 
-            // Build HTML using a 2-column CSS grid
-            let html = `
-              <div style="padding:16px; font-size:13px;">
-                <div style="display:grid; grid-template-columns: 1fr 1fr; 
-                            gap:12px 48px; align-items:start;">
-            `;
+          // =======================
+          // FOOTER (RESTORED)
+          // =======================
+          html += `
+          <div style="
+            margin-top:28px;
+            padding-top:12px;
+            border-top:1px solid #e5e7eb;
+            font-size:14px;
+            font-weight:600;
+            text-align:left;
+            color:#374151;
+          ">
+            Manufacturing Plan: ${doc.name}
+          </div>
+        </div>
+      `;
 
-            fields.forEach(function (f) {
-              html += `
-                <div>
-                  <span style="font-weight:600;">${f[0]}:</span>
-                  <span>${f[1]}</span>
-                </div>`;
-            });
+          d.show();
+          d.$wrapper.find(".modal-body").html(html);
 
-            html += `</div>`;
+          // =======================
+          // ✏️ INLINE EDIT HANDLER
+          // =======================
+          d.$wrapper.on("click", ".edit-icon", function () {
+            const wrapper = $(this).closest(".editable");
+            const field = wrapper.data("field");
+            const type = wrapper.data("type");
+            const options = wrapper.data("options")?.split("||") || [];
+            const current = wrapper.find(".value").text().trim();
 
-            // Sales Order table (Grouped by Packing Type)
-            if (doc.sales_order && doc.sales_order.length > 0) {
-              // 1️⃣ Group by packing_type and sum to_plan_qty
-              const packingTypeMap = {};
+            let input;
 
-              doc.sales_order.forEach((row) => {
-                const packingType = row.packing_type || "Not Specified";
-                const qty = flt(row.to_plan_qty) || 0;
-
-                if (!packingTypeMap[packingType]) {
-                  packingTypeMap[packingType] = 0;
-                }
-                packingTypeMap[packingType] += qty;
+            if (type === "select") {
+              input = $(
+                `<select class="form-control form-control-sm"></select>`
+              );
+              options.forEach((opt) => {
+                input.append(
+                  `<option value="${opt}" ${
+                    opt === current ? "selected" : ""
+                  }>${opt}</option>`
+                );
               });
-
-              // 2️⃣ Convert map to array for rendering
-              const groupedRows = Object.entries(packingTypeMap);
-
-              html += `
-    <div style="margin-top:22px;">
-      <h4 style="margin:0 0 10px 0; font-size:15px; font-weight:600;">
-        Packing Summary
-      </h4>
-      <div style="overflow:auto;">
-        <table style="width:100%; border-collapse:collapse; font-size:13px;">
-          <thead>
-            <tr style="background:#f7f7f7;">
-              <th style="padding:8px; border:1px solid #e8e8e8;">
-                Packing Type
-              </th>
-              <th style="padding:8px; border:1px solid #e8e8e8; text-align:right;">
-                To Plan Qty
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            ${groupedRows
-              .map(([packingType, totalQty], idx) => {
-                const bg = idx % 2 === 0 ? "#ffffff" : "#fafafa";
-                return `
-                  <tr style="background:${bg}">
-                    <td style="padding:8px; border:1px solid #e8e8e8;">
-                      ${packingType}
-                    </td>
-                    <td style="padding:8px; border:1px solid #e8e8e8; text-align:right;">
-                      ${totalQty}
-                    </td>
-                  </tr>
-                `;
-              })
-              .join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-            }
-
-            html += `</div>`;
-
-            d.show();
-
-            const $modal_body = d.$wrapper?.find(".modal-body").length
-              ? d.$wrapper.find(".modal-body")
-              : d.$body;
-
-            if ($modal_body?.length) {
-              $modal_body.html(html);
             } else {
-              console.error("Dialog body not found to insert HTML.", d);
-              frappe.msgprint(
-                "Unable to render dialog contents (check console)."
+              input = $(
+                `<input type="${
+                  type === "int" ? "number" : "text"
+                }" class="form-control form-control-sm" value="${current}">`
               );
             }
-          } catch (err) {
-            console.error("Error rendering Manufacturing Plan dialog:", err);
-            frappe.msgprint("Error rendering details — see console for info.");
-          }
-        },
-        error: function (err) {
-          console.error("frappe.client.get failed:", err);
-          frappe.msgprint("Failed to fetch Manufacturing Plan (see console).");
+
+            wrapper.find(".value").replaceWith(input);
+            input.focus();
+
+            input.on("blur keydown", function (e) {
+              if (e.type === "keydown" && e.key !== "Enter") return;
+
+              const newValue = $(this).val();
+
+              frappe.call({
+                method: "frappe.client.set_value",
+                args: {
+                  doctype: "Manufacturing Plan",
+                  name: doc.name,
+                  fieldname: field,
+                  value: newValue,
+                },
+                callback() {
+                  input.replaceWith(
+                    `<span class="value">${newValue || "-"}</span>`
+                  );
+                },
+              });
+            });
+          });
         },
       });
     });
+
+    // =======================
+    // HELPER: EDITABLE ROW
+    // =======================
+    function editableRow(label, value, field, type, options = []) {
+      return `
+    <div class="editable"
+         data-field="${field}"
+         data-type="${type}"
+         data-options="${options.join("||")}">
+      <b>${label}:</b>
+      <span class="value">${value}</span>
+      <span class="edit-icon"
+            title="Edit"
+            style="cursor:pointer; color:#6b7280; margin-left:6px;">
+        ✏️
+      </span>
+    </div>
+  `;
+    }
 
     // === Drag start ===
     $wrapper.on("dragstart", ".kanban-card", function (e) {
