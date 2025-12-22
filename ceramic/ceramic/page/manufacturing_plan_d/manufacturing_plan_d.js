@@ -565,14 +565,10 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
 
           const doc = r.message;
 
+          // 🔹 Dialog WITHOUT title & primary action
           const d = new frappe.ui.Dialog({
-            title: `${doc.item_code} - ( ${doc.item_group} )`,
+            title: `${doc.item_code} - ${doc.item_group}`,
             size: "extra-large",
-            primary_action_label: "Open Full Form",
-            primary_action() {
-              frappe.set_route("Form", "Manufacturing Plan", doc.name);
-              d.hide();
-            },
           });
 
           // =======================
@@ -580,6 +576,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           // =======================
           let html = `
         <div style="padding:16px; font-size:13px;">
+
           <div style="
             display:grid;
             grid-template-columns:1fr 1fr;
@@ -634,11 +631,12 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             }</div>
 
             <div><b>Remark:</b> ${doc.remark || "-"}</div>
+
           </div>
       `;
 
           // =======================
-          // PACKING SUMMARY (RESTORED)
+          // PACKING SUMMARY
           // =======================
           if (doc.sales_order?.length) {
             const packingTypeMap = {};
@@ -652,6 +650,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             html += `
           <div style="margin-top:22px;">
             <h4 style="margin-bottom:10px;">Packing Summary</h4>
+
             <table style="width:100%; border-collapse:collapse;">
               <thead>
                 <tr style="background:#f7f7f7;">
@@ -693,25 +692,48 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           }
 
           // =======================
-          // FOOTER (RESTORED)
+          // CUSTOM FOOTER (TITLE + BUTTON)
           // =======================
           html += `
           <div style="
             margin-top:28px;
             padding-top:12px;
             border-top:1px solid #e5e7eb;
-            font-size:14px;
-            font-weight:600;
-            text-align:left;
-            color:#374151;
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
           ">
-            Manufacturing Plan: ${doc.name}
+
+            <div style="
+              font-size:12px;
+              font-weight:200;
+              color:#374151;
+            ">
+              Manufacturing Plan: ${doc.name}
+            </div>
+
+            <button
+              class="btn btn-primary btn-sm"
+              id="open-full-form"
+            >
+              Open Full Form
+            </button>
+
           </div>
+
         </div>
       `;
 
           d.show();
           d.$wrapper.find(".modal-body").html(html);
+
+          // =======================
+          // OPEN FULL FORM
+          // =======================
+          d.$wrapper.on("click", "#open-full-form", function () {
+            frappe.set_route("Form", "Manufacturing Plan", doc.name);
+            d.hide();
+          });
 
           // =======================
           // ✏️ INLINE EDIT HANDLER
@@ -737,11 +759,13 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
                 );
               });
             } else {
-              input = $(
-                `<input type="${
-                  type === "int" ? "number" : "text"
-                }" class="form-control form-control-sm" value="${current}">`
-              );
+              input = $(`
+            <input
+              type="${type === "int" ? "number" : "text"}"
+              class="form-control form-control-sm"
+              value="${current}"
+            >
+          `);
             }
 
             wrapper.find(".value").replaceWith(input);
