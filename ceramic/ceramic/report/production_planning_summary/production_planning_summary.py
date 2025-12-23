@@ -6,11 +6,13 @@ import frappe
 from frappe import _
 from frappe.utils import today, cint
 
+
 def execute(filters=None):
     columns, data = [], []
     columns = get_columns()
     data = get_data(filters)
     return columns, data
+
 
 def get_columns():
     columns = [
@@ -30,7 +32,7 @@ def get_columns():
         {
             "label": _("Punch No"),
             "fieldname": "punch_no",
-            "fieldtype": "Data",			
+            "fieldtype": "Data",
             "width": 80
         },
         {
@@ -38,7 +40,7 @@ def get_columns():
             "label": _("No of Sales Order"),
             "fieldtype": "Int",
             "width": 164
-        },	
+        },
         {
             "fieldname": "packing_type",
             "label": _("Packing Type"),
@@ -123,6 +125,7 @@ def get_columns():
 
     return columns
 
+
 def get_data(filters):
     conditions = get_conditions(filters)
     total_qty_data_conditions = get_conditions_total_qty(filters)
@@ -141,7 +144,7 @@ def get_data(filters):
             AND soi.`qty` != soi.delivered_qty
         GROUP BY
             soi.`item_code`, soi.packing_type
-    """, as_dict = True)
+    """, as_dict=True)
 
     total_qty_data = frappe.db.sql(f"""
         SELECT
@@ -157,12 +160,11 @@ def get_data(filters):
             AND soi.`qty` != soi.delivered_qty
         GROUP BY
             soi.`item_code`, soi.packing_type
-    """, as_dict = True)
+    """, as_dict=True)
 
-    
     total_qty_data_map = {}
     for row in total_qty_data:
-        total_qty_data_map[row.item_code,row.packing_type] = row
+        total_qty_data_map[row.item_code, row.packing_type] = row
 
     for item in data:
         actual_qty = frappe.db.sql(f"""
@@ -178,13 +180,16 @@ def get_data(filters):
         """)
 
         item['actual_qty'] = actual_qty[0][0] or 0.0
-        item['to_manufacture'] = item['pending_qty'] - item['actual_qty'] if item['pending_qty'] > item['actual_qty'] else 0
+        item['to_manufacture'] = item['pending_qty'] - \
+            item['actual_qty'] if item['pending_qty'] > item['actual_qty'] else 0
 
-        item['total_pending_qty'] = total_qty_data_map[item.item_code,item.packing_type].total_pending_qty
-        item['total_to_pick'] = total_qty_data_map[item.item_code,item.packing_type].total_to_pick
-        item['to_remaining']=item['actual_qty'] - item['picked_total']
+        item['total_pending_qty'] = total_qty_data_map[item.item_code,
+                                                       item.packing_type].total_pending_qty
+        item['total_to_pick'] = total_qty_data_map[item.item_code,
+                                                   item.packing_type].total_to_pick
+        item['to_remaining'] = item['actual_qty'] - item['picked_total']
         view_details_html = f"""
-        <div style="background-color: blue; color: white; padding: 5px 10px; text-decoration: none; border-radius: 4px;">
+        <div style="background-color: #D3D3D3; color: white; padding: 5px 10px; text-decoration: none; border-radius: 4px;">
             <a href="#" data-item-code="{item['item_code']}" data-item-group="{item['item_group']}" data-packing-type="{item['packing_type']}" onclick="showItemDetails(this,{filters})">
                 View
             </a>
@@ -192,8 +197,8 @@ def get_data(filters):
         """
         item["view_details"] = view_details_html
 
-
     return data
+
 
 def get_conditions(filters):
     conditions = ''
@@ -208,7 +213,7 @@ def get_conditions(filters):
 
     if filters.get('item_code'):
         conditions += f" AND soi.`item_code` = '{filters.get('item_code')}'"
-    
+
     if filters.get('order_priority'):
         conditions += f" AND soi.`order_item_priority` >= '{cint(filters.get('order_priority'))}'"
 
@@ -221,24 +226,22 @@ def get_conditions(filters):
     if filters.get('date'):
         conditions += f" AND so.`delivery_date` <= '{filters.get('date')}'"
 
-    
     conditions += " AND so.status not in ('On Hold', 'Completed' , 'Closed')"
 
-    
     return conditions
+
 
 def get_conditions_total_qty(filters):
     conditions = ''
     if filters.get('company'):
         conditions += f"so.`company` = '{filters.get('company')}'"
-    
+
     if filters.get('item_group'):
         conditions += f" AND i.`item_group` = '{filters.get('item_group')}'"
-    
+
     if filters.get('item_code'):
         conditions += f" AND soi.`item_code` = '{filters.get('item_code')}'"
-    
-    conditions += " AND so.status not in ('On Hold', 'Completed' , 'Closed')"
-    
-    return conditions
 
+    conditions += " AND so.status not in ('On Hold', 'Completed' , 'Closed')"
+
+    return conditions
