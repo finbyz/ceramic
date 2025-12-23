@@ -1137,3 +1137,34 @@ def sync_packing_type_from_sales_order_item():
         "manufacturing_plans": len(plans),
         "rows_updated": updated_rows
     }
+
+
+@frappe.whitelist()
+def fetch_manufacturing_plans(references):
+    references = frappe.parse_json(references)
+
+    if not references:
+        return {
+            "updated": 0,
+            "total_plans": 0
+        }
+
+    placeholders = ", ".join(["%s"] * len(references))
+
+    data = frappe.db.sql(f"""
+        SELECT 
+            mp.name,
+            mp.item_code,
+            mp.workstation,
+            mp.planned_date,
+            mp.sequence,
+            mp.total_planned_qty
+        FROM `tabManufacturing Plan` mp
+        WHERE mp.item_code IN ({placeholders})
+    """, tuple(references), as_dict=True)
+
+    return {
+        "updated": len(data),
+        "total_plans": len(data),
+        "data": data
+    }

@@ -1192,7 +1192,6 @@ frappe.ui.form.on("Sales Order", {
     // window.open(`/app/query-report/Lot-Wise Balance/%3Fcompany%3D${frm.doc.company}%26sales_order%3D${frm.doc.name}`);
   },
   onload: function (frm) {
-
     // if(frm.doc.company && frm.doc.__islocal){
     //         frappe.db.get_value("Bank Account",{"company":frm.doc.company,"is_company_account":1,"is_default":1},"name", function(r){
     //             frm.set_value("bank_account",r.name);
@@ -1201,7 +1200,7 @@ frappe.ui.form.on("Sales Order", {
     frm.trigger("set_filter_queries");
     frm.trigger("naming_series");
     if (frm.doc.__islocal) {
-      frm.trigger('set_bank_account')
+      frm.trigger("set_bank_account");
     }
     if (frm.doc.per_delivered > 0) {
       cur_frm.set_df_property("tax_category", "allow_on_submit", 0);
@@ -1255,39 +1254,39 @@ frappe.ui.form.on("Sales Order", {
     }
     // ✅ Add Cancel Confirmation logic
     if (frm.doc.docstatus == 1 && frm.doc.workflow_state == "Cancel") {
-    frm.page.set_primary_action(__("Cancel"), function () {
-      frappe.confirm(
-        __("Are you sure you want to cancel this Sales Order?"),
-        function () {
-          // YES → Proceed to cancel
-          frappe.call({
-            method: "frappe.client.cancel",
-            args: {
-              doctype: frm.doc.doctype,
-              name: frm.doc.name,
-            },
-            callback: function (r) {
-              if (!r.exc) {
-                frappe.show_alert({
-                  message: __("Sales Order cancelled successfully."),
-                  indicator: "green",
-                });
-                frm.reload_doc();
-              }
-            },
-          });
-        },
-        function () {
-          // NO → Abort
-          frappe.show_alert({
-            message: __("Cancel action aborted."),
-            indicator: "orange",
-          });
-        }
-      );
-    });
-  }
-},
+      frm.page.set_primary_action(__("Cancel"), function () {
+        frappe.confirm(
+          __("Are you sure you want to cancel this Sales Order?"),
+          function () {
+            // YES → Proceed to cancel
+            frappe.call({
+              method: "frappe.client.cancel",
+              args: {
+                doctype: frm.doc.doctype,
+                name: frm.doc.name,
+              },
+              callback: function (r) {
+                if (!r.exc) {
+                  frappe.show_alert({
+                    message: __("Sales Order cancelled successfully."),
+                    indicator: "green",
+                  });
+                  frm.reload_doc();
+                }
+              },
+            });
+          },
+          function () {
+            // NO → Abort
+            frappe.show_alert({
+              message: __("Cancel action aborted."),
+              indicator: "orange",
+            });
+          }
+        );
+      });
+    }
+  },
   customer: function (frm) {
     if (frm.doc.customer) {
       frm.set_value("primary_customer", "");
@@ -1330,40 +1329,41 @@ frappe.ui.form.on("Sales Order", {
           );
         });
       if (!frm.doc.primary_customer) {
-      	setTimeout(function () {
-      		frm.doc.sales_team = []
-      		frappe.model.with_doc("Customer", frm.doc.customer, function () {
-      			var cus_doc = frappe.model.get_doc("Customer", frm.doc.customer)
-      			$.each(cus_doc.sales_team, function (index, row) {
-      				if (row.company == frm.doc.company) {
-      				frm.set_value('sales_head',row.sales_person)
-      				if (!row.regional_sales_manager){
-      					frm.set_value('regional_sales_manager',row.sales_person)
-      				}
-      				else{
-      					frm.set_value('regional_sales_manager',row.regional_sales_manager)
-      				}
-      				frm.set_value('dispatch_person',row.sales_manager)
+        setTimeout(function () {
+          frm.doc.sales_team = [];
+          frappe.model.with_doc("Customer", frm.doc.customer, function () {
+            var cus_doc = frappe.model.get_doc("Customer", frm.doc.customer);
+            $.each(cus_doc.sales_team, function (index, row) {
+              if (row.company == frm.doc.company) {
+                frm.set_value("sales_head", row.sales_person);
+                if (!row.regional_sales_manager) {
+                  frm.set_value("regional_sales_manager", row.sales_person);
+                } else {
+                  frm.set_value(
+                    "regional_sales_manager",
+                    row.regional_sales_manager
+                  );
+                }
+                frm.set_value("dispatch_person", row.sales_manager);
 
-      				// if(row.sales_person){
-      				// 	let st = frm.add_child("sales_team");
-      				// 	st.sales_person = row.sales_person
-      				// 	st.contact_no = row.contact_no
-      				// 	st.allocated_percentage = row.allocated_percentage
-      				// 	st.allocated_amount = row.allocated_amount
-      				// 	st.commission_rate = row.commission_rate
-      				// 	st.incentives = row.incentives
-      				// 	st.company = row.company
-      				// 	st.regional_sales_manager = frm.doc.regional_sales_manager
-      				// 	st.sales_manager = row.sales_manager
-      				// 	}
-      				}
+                // if(row.sales_person){
+                // 	let st = frm.add_child("sales_team");
+                // 	st.sales_person = row.sales_person
+                // 	st.contact_no = row.contact_no
+                // 	st.allocated_percentage = row.allocated_percentage
+                // 	st.allocated_amount = row.allocated_amount
+                // 	st.commission_rate = row.commission_rate
+                // 	st.incentives = row.incentives
+                // 	st.company = row.company
+                // 	st.regional_sales_manager = frm.doc.regional_sales_manager
+                // 	st.sales_manager = row.sales_manager
+                // 	}
+              }
+            });
 
-      			})
-
-      			frm.refresh_field("sales_team");
-      		});
-      	}, 20);
+            frm.refresh_field("sales_team");
+          });
+        }, 20);
       }
     }
   },
@@ -1410,25 +1410,33 @@ frappe.ui.form.on("Sales Order", {
     frm.doc.sales_team = [];
     // frm.trigger('get_taxes')
   },
-  set_bank_account: function(frm){
-  	frappe.db.get_value("Company",frm.doc.company, ['authority','alternate_company'],function(d)
-  	{
-  		if( d.authority == 'Authorized')
-  		{
-  		frappe.db.get_value("Bank Account",{'company':frm.doc.company,'is_default':1},'name' ,function(r){
-  		// frm.set_value('bank_account', r.name);
-  		})
-
-  		}
-  		else if( d.authority == 'Unauthorized')
-  		{
-  		frappe.db.get_value("Bank Account",{'company':d.alternate_company,'is_default':1}, 'name' ,function(s){
-  		frm.set_value('bank_account', s.name);
-  		})
-  		}
-
-  })
-
+  set_bank_account: function (frm) {
+    frappe.db.get_value(
+      "Company",
+      frm.doc.company,
+      ["authority", "alternate_company"],
+      function (d) {
+        if (d.authority == "Authorized") {
+          frappe.db.get_value(
+            "Bank Account",
+            { company: frm.doc.company, is_default: 1 },
+            "name",
+            function (r) {
+              // frm.set_value('bank_account', r.name);
+            }
+          );
+        } else if (d.authority == "Unauthorized") {
+          frappe.db.get_value(
+            "Bank Account",
+            { company: d.alternate_company, is_default: 1 },
+            "name",
+            function (s) {
+              frm.set_value("bank_account", s.name);
+            }
+          );
+        }
+      }
+    );
   },
   // naming_series: function (frm) {
   // 	if (frm.doc.__islocal && frm.doc.company && !frm.doc.amended_from) {
@@ -1447,7 +1455,7 @@ frappe.ui.form.on("Sales Order", {
   // },
   company: function (frm) {
     frm.trigger("naming_series");
-    frm.trigger('set_bank_account');
+    frm.trigger("set_bank_account");
     frm.trigger("order_priority");
   },
   delivery_date: function (frm) {
@@ -1810,6 +1818,34 @@ frappe.ui.form.on("Sales Order", {
     }
   },
 
+  manufacturing_plans: function (frm) {
+    if (!frm.doc.items || !frm.doc.items.length) {
+      frappe.msgprint("No items found.");
+      return;
+    }
+
+    let reference_list = frm.doc.items
+      .filter((row) => row.item_code)
+      .map((row) => row.item_code);
+
+    frappe.call({
+      method:
+        "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.fetch_manufacturing_plans",
+      args: {
+        references: reference_list,
+      },
+      callback: function (r) {
+        console.log(r); // Debug log
+        if (!r.message || !r.message.data || !r.message.data.length) {
+          frappe.msgprint("No Manufacturing Plans found.");
+          return;
+        }
+
+        open_manufacturing_plan_dialog(r.message.data, frm);
+      },
+    });
+  },
+
   onerror_workflow_action: function (frm) {
     frappe.dom.unfreeze(); // Ensure UI is unfrozen
     if (frm.selected_workflow_action === "Approve") {
@@ -1820,6 +1856,192 @@ frappe.ui.form.on("Sales Order", {
     }
   },
 });
+
+function open_manufacturing_plan_dialog(data, frm) {
+  const d = new frappe.ui.Dialog({
+    title: "Manufacturing Plans & Items",
+    size: "extra-large",
+    primary_action_label: "Close",
+    primary_action() {
+      d.hide();
+    },
+  });
+
+  // ===============================
+  // Small Font + Input CSS (Scoped)
+  // ===============================
+  const small_font_css = `
+    <style>
+      .mp-small-font table {
+        font-size: 12px;
+      }
+      .mp-small-font th,
+      .mp-small-font td {
+        padding: 6px 8px;
+        vertical-align: middle;
+      }
+      .mp-small-font h5 {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .mp-small-font input.qty-input {
+        width: 80px;
+        text-align: right;
+        font-size: 12px;
+        padding: 3px 6px;
+      }
+    </style>
+  `;
+
+  // ===============================
+  // Manufacturing Plan Table (LEFT)
+  // ===============================
+  let mp_table_html = `
+    <table class="table table-bordered table-hover">
+      <thead>
+        <tr>
+          <th>Plan</th>
+          <th>Item Code</th>
+          <th>Workstation</th>
+          <th>Planned Date</th>
+          <th>Sequence</th>
+          <th class="text-right">Total Qty</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${
+          data.length
+            ? data
+                .map(
+                  (row) => `
+            <tr data-plan="${row.name}">
+              <td>
+                <a href="/app/manufacturing-plan/${row.name}" target="_blank">
+                  ${row.name}
+                </a>
+              </td>
+              <td>${row.item_code || "-"}</td>
+              <td>${row.workstation || "-"}</td>
+              <td>${
+                row.planned_date
+                  ? frappe.datetime.str_to_user(row.planned_date)
+                  : "-"
+              }</td>
+              <td>${row.sequence || "-"}</td>
+              <td class="text-right">
+                <input
+                  type="number"
+                  class="form-control form-control-sm qty-input mp-total-qty"
+                  value="${row.total_planned_qty || 0}"
+                  min="0"
+                  data-plan="${row.name}"
+                />
+              </td>
+            </tr>
+          `
+                )
+                .join("")
+            : `<tr>
+                <td colspan="6" class="text-center">
+                  No Manufacturing Plans Found
+                </td>
+              </tr>`
+        }
+      </tbody>
+    </table>
+  `;
+
+  // ===============================
+  // Items Table (RIGHT)
+  // ===============================
+  let items_table_html = `
+    <table class="table table-bordered table-hover">
+      <thead>
+        <tr>
+          <th>Item Code</th>
+          <th>Item Name</th>
+          <th class="text-right">Qty</th>
+          <th class="text-right">Picked Qty</th>
+          <th class="text-right">Pending Qty</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${
+          frm.doc.items && frm.doc.items.length
+            ? frm.doc.items
+                .map((row) => {
+                  const pending_qty = (row.qty || 0) - (row.picked_qty || 0);
+                  return `
+                    <tr>
+                      <td>${row.item_code || "-"}</td>
+                      <td>${row.item_name || "-"}</td>
+                      <td class="text-right">${row.qty || 0}</td>
+                      <td class="text-right">${row.picked_qty || 0}</td>
+                      <td class="text-right">${pending_qty}</td>
+                    </tr>
+                  `;
+                })
+                .join("")
+            : `<tr>
+                <td colspan="5" class="text-center">
+                  No Items Found
+                </td>
+              </tr>`
+        }
+      </tbody>
+    </table>
+  `;
+
+  // ===============================
+  // Layout
+  // ===============================
+  let layout_html = `
+    ${small_font_css}
+    <div class="row mp-small-font">
+      <div class="col-md-6" style="max-height:60vh; overflow:auto;">
+        <h5 class="mb-2">Sales Order Items</h5>
+        ${items_table_html}
+      </div>
+
+      <div class="col-md-6" style="max-height:60vh; overflow:auto;">
+        <h5 class="mb-2">Manufacturing Plans</h5>
+        ${mp_table_html}
+      </div>
+    </div>
+  `;
+
+  d.$body.html(layout_html);
+  d.show();
+
+  // ===============================
+  // SAVE TOTAL QTY ON CHANGE
+  // ===============================
+  d.$body.on("change", ".mp-total-qty", function () {
+    const plan = $(this).data("plan");
+    const value = flt($(this).val());
+
+    if (value < 0) {
+      frappe.msgprint("Total Qty cannot be negative");
+      return;
+    }
+
+    frappe.call({
+      method: "frappe.client.set_value",
+      args: {
+        doctype: "Manufacturing Plan",
+        name: plan,
+        fieldname: "total_planned_qty",
+        value: value,
+      },
+      callback: function () {
+        frappe.show_alert({
+          message: `Updated Total Qty for ${plan}`,
+          indicator: "green",
+        });
+      },
+    });
+  });
+}
 
 function show_contract_dialog(frm, data, resolve, reject) {
   let contractStatusHTML = data.dealership_message
