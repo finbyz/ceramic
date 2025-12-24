@@ -324,8 +324,10 @@ def moved_forward_support(card_name, from_date, to_date, from_index, to_index, d
     to_index = max(0, min(to_index, len(existing_cards)))
 
     if to_index == 0:
-        # Move to the top of the day
-        start_time = get_datetime(f"{to_date} 00:00:00")
+        if getdate(to_date) == getdate():
+            start_time = get_datetime(now())
+        else:
+            start_time = get_datetime(f"{to_date} 00:00:00")
     else:
         # Card just above the insertion point
         above_card = frappe.get_doc(
@@ -573,7 +575,7 @@ def remove_gap(workstation):
     # Start from today's date at 00:00:00
     today = nowdate()  # 'YYYY-MM-DD'
     # get_datetime will produce a datetime from string "YYYY-MM-DD HH:MM:SS"
-    current_start = get_datetime(f"{today} 00:00:00")
+    current_start = get_datetime(now())
     count = 0
 
     for plan in all_plans:
@@ -730,3 +732,15 @@ def update_estimated_date_time_full_workstation(workstation):
 
         # Set previous_end for next iteration (use the saved doc's end)
         previous_end = doc.estimated_end_date_time
+
+
+@frappe.whitelist()
+def fix_workstation_time_and_sequence(workstation):
+    try:
+        remove_gap(workstation)
+        update_estimated_date_time_full_workstation(workstation)
+        assign_sequence_by_workstation()
+        return "Success"
+    except Exception as e:
+        frappe.log_error(
+            f"Error in fix_workstation_time_and_sequence: {str(e)}")
