@@ -162,6 +162,26 @@ class ManufacturingPlan(Document):
                 if item.item_group == self.item_group:
                     self.time_per_unit = item.time_per_unit
                     break
+            if self.time_per_unit is None:
+                kinal_cycle_speed = workstation.kinal_cycle_speed or 0
+                default_item_group_capacity = (
+                    workstation.default_item_group_capacity or 1
+                )
+
+                # Capacity margin handling
+                capacity_margin = workstation.capacity_margin or 0
+                margin_factor = (
+                    1 + (capacity_margin / 100)
+                    if capacity_margin > 0
+                    else 1
+                )
+
+                # Final calculation (safe from division by zero)
+                self.time_per_unit = (
+                    1440
+                    * (kinal_cycle_speed / max(default_item_group_capacity, 1))
+                    * margin_factor
+                )
 
     def check_esitmated_datetimes(self):
         # calculate total duration
@@ -645,7 +665,7 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                 "total_qty": g["total_qty"],
                 "parent_sales_orders": g["parent_sales_orders"],
                 "packing_type": g['packing_type'],
-                "customer": g["customer"]
+                "customer": g["customer"],
             })
 
         if not final_list:
@@ -680,7 +700,7 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                             "ordered_qty": sales["ordered_qty"],
                             "to_plan_qty": sales["to_plan_qty"],
                             "packing_type": sales["packing_type"],
-                            "customer": sales["customer"]
+                            "customer": sales["customer"],
                         })
 
                     existing_plan.save()
@@ -720,6 +740,7 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                     'sequence': new_sequence,
                     'planned_date': planned_date,
                     'estimated_start_date_time': push_after.estimated_end_date_time,
+                    'company': frappe.get_value("Workstation", workstation, "company")
                 })
 
                 for sales in parent_sales_orders:
@@ -761,7 +782,8 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                 'doctype': 'Manufacturing Plan',
                 'item_code': item_code,
                 'total_planned_qty': total_qty,
-                'workstation': workstation
+                'workstation': workstation,
+                'company': frappe.get_value("Workstation", workstation, "company")
             })
 
             for sales in parent_sales_orders:

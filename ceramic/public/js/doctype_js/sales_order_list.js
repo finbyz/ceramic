@@ -173,7 +173,25 @@ frappe.listview_settings["Sales Order"] = {
                       high_priority: values.high_priority,
                       item_group: values.item_group || null,
                     },
-                    callback() {
+                    callback(r) {
+                      console.log("response", r);
+                      if (r.message && r.message.created_plans) {
+                        let created_plans = r.message.created_plans;
+                        let plans_links = created_plans
+                          .map(
+                            (plan) =>
+                              `<a href="/app/manufacturing-plan/${plan}" target="_blank">${plan}</a>`
+                          )
+                          .join("<br>");
+
+                        frappe.msgprint(
+                          __(
+                            `Manufacturing Plans created successfully:<br>${plans_links}`
+                          )
+                        );
+                      } else {
+                        frappe.msgprint(r.message);
+                      }
                       dialog.hide();
                     },
                   });
