@@ -680,6 +680,11 @@ def update_estimated_date_time_full_workstation(workstation):
     previous_end = None
 
     for idx, plan in enumerate(all_plans):
+        doc = frappe.get_doc("Manufacturing Plan", plan["name"])
+        if doc.status == "Completed":
+            doc.sequence = 0
+            doc.db_update()
+            continue  # skip completed plans
 
         # Prefer chaining from previous plan's end if available
         if previous_end:
@@ -716,6 +721,8 @@ def update_estimated_date_time_full_workstation(workstation):
                 current_start = datetime.combine(
                     now_datetime().date(), time.min)
 
+            current_start = datetime.now()
+
         # Compute duration in seconds defensively
         try:
             duration_seconds = int(plan.get("total_job_duration") or 0)
@@ -725,7 +732,6 @@ def update_estimated_date_time_full_workstation(workstation):
         end_time = current_start + timedelta(seconds=duration_seconds)
 
         # Update the document (db_update saves without explicit commit)
-        doc = frappe.get_doc("Manufacturing Plan", plan["name"])
         doc.estimated_start_date_time = current_start
         doc.estimated_end_date_time = end_time
         doc.db_update()
