@@ -2018,7 +2018,7 @@ function open_manufacturing_plan_dialog(data, frm) {
   // ===============================
   d.$body.on("change", ".mp-total-qty", function () {
     const plan = $(this).data("plan");
-    const value = parseInt(flt($(this).val()), 10);
+    const value = flt($(this).val());
 
     if (value < 0) {
       frappe.msgprint("Total Qty cannot be negative");
@@ -2043,19 +2043,34 @@ function open_manufacturing_plan_dialog(data, frm) {
   });
 }
 
+function editableRow(label, value, fieldname) {
+  return `
+  <div class="editable-row" data-field="${fieldname}">
+  <b>${label}:</b>
+  <br>
+      <span class="value">${frappe.utils.escape_html(value || "-")}</span>
+      <span class="edit-icon"
+            title="Edit"
+            style="cursor:pointer; color:#6b7280; margin-left:6px;">
+        ✏️
+      </span>
+    </div>
+  `;
+}
+
 function show_contract_dialog(frm, data, resolve, reject) {
   let contractStatusHTML = data.dealership_message
-    ? `<div class="contract-status" style="color: #dc3545; margin-top: -10px; margin-bottom: 10px;">
-               ${data.dealership_message}
-           </div>`
+    ? `<div class="contract-status"
+            style="color:#dc3545; margin-top:-10px; margin-bottom:10px;">
+         ${data.dealership_message}
+       </div>`
     : "";
-  let contractDescription =
-    data.dealership_status || (data.contract_no ? "Status: Checking..." : "");
 
   const dialog = new frappe.ui.Dialog({
     title: __("Approval Contract Check"),
     fields: [
       { fieldtype: "Section Break", label: __("Customer Info") },
+
       {
         fieldtype: "Data",
         label: __("Customer"),
@@ -2078,7 +2093,7 @@ function show_contract_dialog(frm, data, resolve, reject) {
         reqd: 1,
         default: data.customer_group || "",
       },
-      { fieldtype: "Section Break", label: __("Sales Info") },
+
       {
         fieldtype: "Link",
         label: __("Sales Representative"),
@@ -2087,28 +2102,15 @@ function show_contract_dialog(frm, data, resolve, reject) {
         reqd: 1,
         default: data.sales_representative || "",
       },
-      {
-        fieldtype: "Select",
-        label: __("Promotional / Discount Scheme Applicable"),
-        fieldname: "promotional_scheme_applicable",
-        reqd: 1,
-        options: ["Yes", "No"],
-        default: data.promotional_scheme_applicable ? "Yes" : "No",
-      },
-      {
-        fieldtype: "Data",
-        label: __("Dealership Form"),
-        fieldname: "contract_no",
-        reqd: 1,
-        default: data.dealership_status || data.contract_no || "",
-        description: contractDescription,
-      },
+
       {
         fieldtype: "HTML",
         fieldname: "contract_status_html",
         options: contractStatusHTML,
       },
-      { fieldtype: "Section Break", label: __("Payment Info") },
+
+      { fieldtype: "Column Break" },
+
       {
         fieldtype: "Link",
         label: __("Payment Terms"),
@@ -2117,14 +2119,20 @@ function show_contract_dialog(frm, data, resolve, reject) {
         reqd: 1,
         default: data.payment_terms_template || "",
       },
+
+      // ✅ INLINE EDITABLE FIELD
       {
-        fieldtype: "Data",
-        label: __("Credit Limit"),
-        fieldname: "credit_limit",
+        fieldtype: "HTML",
+        fieldname: "reference_reviews_html",
         reqd: 1,
-        default: data && data.credit_limit > 0 ? data.credit_limit : "",
+        options: editableRow(
+          __("Reference, Reviews and Other Information"),
+          data.reference_reviews_and_other_information,
+          "reference_reviews_and_other_information"
+        ),
       },
     ],
+
     primary_action_label: __("Confirm & Approve"),
     primary_action(values) {
       const updated_values = {};
@@ -2132,9 +2140,10 @@ function show_contract_dialog(frm, data, resolve, reject) {
         "sales_representative",
         "customer_group",
         "payment_terms_template",
-        "contract_no",
+        // "contract_no",
+        "reference_reviews_and_other_information",
         "credit_limit",
-        "promotional_scheme_applicable",
+        // "promotional_scheme_applicable",
       ];
 
       // 	 tracked_fields.forEach(key => {
@@ -2178,6 +2187,7 @@ function show_contract_dialog(frm, data, resolve, reject) {
         },
         async: true,
         callback: function (r) {
+          console.log("Update response:", r); // Debug log
           frappe.dom.unfreeze();
           if (r.message && r.message.status === "success") {
             frm.reload_doc().then(() => {
@@ -2186,10 +2196,11 @@ function show_contract_dialog(frm, data, resolve, reject) {
               resolve();
             });
           } else {
+            console.log("Update failed:", r.message); // Debug log
             frappe.msgprint(
               __("Update failed: {0}", [r.message?.message || "Unknown error"])
             );
-            reject(new Error("Update failed"));
+            // reject(new Error("Update failed"));
           }
         },
         error: function (err) {
@@ -2210,33 +2221,54 @@ function show_contract_dialog(frm, data, resolve, reject) {
     },
   });
 
-  function updateSelectColor(val) {
-    let $input = dialog.fields_dict.promotional_scheme_applicable.$input;
-    if (val === "Yes") {
-      $input.css({ "background-color": "green", color: "white" });
-    } else if (val === "No") {
-      $input.css({ "background-color": "red", color: "white" });
-    } else {
-      $input.css({ "background-color": "", color: "" });
-    }
-  }
-
-  dialog.fields_dict.promotional_scheme_applicable.$input.on(
-    "change",
-    function () {
-      updateSelectColor($(this).val());
-    }
-  );
-
-  // Set initial color
-  updateSelectColor(
-    dialog.fields_dict.promotional_scheme_applicable.$input.val()
-  );
-
-  // Wider modal
   dialog.$wrapper.find(".modal-dialog").css("width", "700px");
-
   dialog.show();
+
+  // =========================
+  // ✏️ INLINE EDIT (NO SAVE BUTTON)
+  // =========================
+  dialog.$wrapper.on("click", ".edit-icon", function () {
+    const $row = $(this).closest(".editable-row");
+    const field = $row.data("field");
+    const oldValue = $row.find(".value").text().trim();
+
+    const textarea = $(`
+    <textarea class="form-control"
+      style="margin-top:6px;"
+      rows="4">${oldValue === "-" ? "" : oldValue}</textarea>
+  `);
+
+    $row.find(".value, .edit-icon").hide();
+    $row.append(textarea);
+
+    textarea.focus();
+
+    textarea.on("blur", function () {
+      const newValue = textarea.val().trim();
+
+      // store locally for submit
+      dialog[field] = newValue;
+      console.log(data.customer);
+
+      // 🔹 update Customer immediately
+      frappe.call({
+        method: "frappe.client.set_value",
+        args: {
+          doctype: "Customer",
+          name: frm.doc.customer, // IMPORTANT: customer name (docname)
+          fieldname: field,
+          value: newValue,
+        },
+      });
+
+      textarea.remove();
+      $row
+        .find(".value")
+        .text(newValue || "-")
+        .show();
+      $row.find(".edit-icon").show();
+    });
+  });
 }
 
 function make_delivery_note_based_on_delivery_date(frm) {
@@ -2309,5 +2341,56 @@ function make_delivery_note(frm) {
   frappe.model.open_mapped_doc({
     method: "ceramic.ceramic.doc_events.sales_order.make_delivery_note",
     frm: frm,
+  });
+}
+
+frappe.ui.form.on("Sales Order", {
+  onload(frm) {
+    // Wait until print dialog is opened
+    frappe.ui.form.on("Sales Order", "print", () => {
+      setTimeout(reorder_print_formats, 300);
+    });
+  },
+});
+
+function reorder_print_formats() {
+  console.log("Reordering print formats...");
+  const desired_order = [
+    "Sales Order picked status V2",
+    "Sales Order Status v3",
+    "Sales Order Status v2",
+    "Sales Order Status",
+    "Sales Order Pending to Pick",
+    "Standard",
+  ];
+
+  const select = document.querySelector(".print-format-select");
+
+  if (!select) {
+    console.warn("Print format dropdown not found");
+    return;
+  }
+
+  const options = Array.from(select.options);
+
+  const optionMap = {};
+  options.forEach((opt) => {
+    optionMap[opt.text.trim()] = opt;
+  });
+
+  // Clear existing options
+  select.innerHTML = "";
+
+  // Add in desired order
+  desired_order.forEach((name) => {
+    if (optionMap[name]) {
+      select.appendChild(optionMap[name]);
+      delete optionMap[name];
+    }
+  });
+
+  // Append remaining formats (not listed)
+  Object.values(optionMap).forEach((opt) => {
+    select.appendChild(opt);
   });
 }

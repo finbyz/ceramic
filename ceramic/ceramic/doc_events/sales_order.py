@@ -70,121 +70,6 @@ def set_so_ref(self):
     if not self.so_ref:
         self.so_ref = self.name
 
-# def contract_status_submit(self):
-# 	if self.docstatus == 1:
-# 		previous_doc = self.get_doc_before_save()
-# 		prev_state = previous_doc.workflow_state if previous_doc else None
-# 		curr_state = self.workflow_state
-
-# 		if prev_state == "Applied" and curr_state == "Approved" and self.approve_so_without_valid_contract == 0:
-# 			customer = frappe.get_doc("Customer", self.customer)
-
-# 			credit_limit = 0
-# 			for row in customer.credit_limits or []:
-# 				if row.company == self.company:
-# 					credit_limit = row.credit_limit or 0
-# 					break
-
-# 			# Add data to response
-# 			frappe.local.response["_show_contract_dialog"] = True
-# 			frappe.local.response["_contract_data"] = {
-# 				"customer_name": self.customer_name,
-# 				"primary_customer": customer.primary_customer if hasattr(customer, "primary_customer") else "",
-# 				"customer_group": customer.customer_group,
-# 				"sales_representative": customer.sales_representative if hasattr(customer, "sales_representative") else "",
-# 				"promotional_scheme_applicable": self.promotional_scheme_applicable,
-# 				"contract_no": customer.contract_no,
-# 				"payment_terms_template": self.payment_terms_template,
-# 				"credit_limit": credit_limit
-# 			}
-# 			total_qty = sum([item.qty for item in self.items or []])  # 🧮 Calculate total quantity
-
-# 			# if total_qty > 20:  # ✅ Only run logic if total quantity > 20
-# 			errors = []
-# 			success_msgs = []
-
-# 			customer_doc = frappe.get_doc("Customer", self.customer)
-# 			contract_no = customer_doc.contract_no
-
-# 			if customer_doc.submit_si_without_valid_contract == 0:
-# 				# 1. Validate contract
-# 				if not contract_no:
-# 					errors.append("""
-# 						<b>Customer Dealership Validation</b><br>
-# 						<span style='color:red; font-weight:bold;'>❌ We cannot find a valid dealership form for this customer.</span>
-# 					""")
-# 				else:
-# 					try:
-# 						contract_doc = frappe.get_doc("Contract", contract_no)
-# 						if contract_doc.contract_completion_status != "Completed" or contract_doc.status != "Active":
-# 							errors.append("""
-# 								<b>Customer Dealership Status</b><br>
-# 								<span style='color:red; font-weight:bold;'>❌ Please select a Customer Dealership that is 'Completed' and 'Active'.</span>
-# 							""")
-# 						else:
-# 							success_msgs.append("""
-# 								<b>Customer Dealership Status</b><br>
-# 								<span style='color:green; font-weight:bold;'>✅ Valid Customer Dealership is selected and status is correct.</span>
-# 							""")
-# 					except frappe.DoesNotExistError:
-# 						errors.append(f"""
-# 							<b>Customer Dealership Lookup</b><br>
-# 							<span style='color:red; font-weight:bold;'>❌ Customer Dealership '{contract_no}' not found.</span>
-# 						""")
-
-# 			# 2. Check credit limit and item rate (with bypass flag)
-# 			credit_limit = 0
-# 			bypass_check = False
-
-# 			for row in customer_doc.credit_limits or []:
-# 				if row.company == "Millennium Inframarket TBS Pvt Ltd":
-# 					credit_limit = row.credit_limit or 0
-# 					bypass_check = row.bypass_credit_limit_check == 1
-# 					break
-
-# 			if bypass_check:
-# 				success_msgs.append("""
-# 					<b>Bypass Flag Detected</b><br>
-# 					<span style='color:green; font-weight:bold;'>✅ Credit Limit and Item Rate Check Bypassed.</span>
-# 				""")
-# 			else:
-# 				# Credit Limit Check
-# 				if credit_limit == 0:
-# 					errors.append("""
-# 						<b>Credit Limit Check</b><br>
-# 						<span style='color:red; font-weight:bold;'>❌ Please set a credit limit in Customer.</span>
-# 					""")
-# 				else:
-# 					success_msgs.append(f"""
-# 						<b>Credit Limit Check</b><br>
-# 						<span style='color:green; font-weight:bold;'>✅ Credit Limit Set: {credit_limit}</span>
-# 					""")
-
-# 				# Item Rate Check
-# 				items_missing_rate = [item.item_code for item in (self.items or []) if not item.rate or item.rate == 0]
-# 				if items_missing_rate:
-# 					errors.append("""
-# 						<b>Item Rate Check</b><br>
-# 						<span style='color:red; font-weight:bold;'>❌ Please set rate for all items in the table.</span>
-# 					""")
-# 				else:
-# 					success_msgs.append("""
-# 						<b>Item Rate Check</b><br>
-# 						<span style='color:green; font-weight:bold;'>✅ All items have rates set.</span>
-# 					""")
-
-# 			# Throw all errors if any
-# 			if errors and not self.contract_approval_remarks:
-# 				frappe.local.response["_show_contract_dialog"] = True
-# 				frappe.local.response["_contract_data"]["errors"] = errors
-# 				frappe.local.response["_contract_data"]["success_msgs"] = success_msgs
-# 				frappe.response.docs = [self]
-# 				frappe.local.response["__unsaved"] = True
-# 				raise frappe.ValidationError(_("Contract cannot be approved:<br><br>{0}").format("<br>".join(errors)))
-
-# 			# 4. Final credit limit evaluation
-# 			check_customer_credit_limit(self.customer, "Millennium Inframarket TBS Pvt Ltd", draft_value=self.grand_total)
-
 
 def contract_status_submit(self):
     if self.docstatus == 1:
@@ -274,10 +159,11 @@ def contract_status_submit(self):
                 "primary_customer": customer.primary_customer if hasattr(customer, "primary_customer") else "",
                 "customer_group": customer.customer_group,
                 "sales_representative": customer.sales_representative if hasattr(customer, "sales_representative") else "",
-                "promotional_scheme_applicable": self.promotional_scheme_applicable,
+                # "promotional_scheme_applicable": self.promotional_scheme_applicable,
                 "contract_no": customer.contract_no,
                 "payment_terms_template": self.payment_terms_template,
-                "credit_limit": credit_limit,
+                # "credit_limit": credit_limit,
+                "reference_reviews_and_other_information": customer.reference_reviews_and_other_information if hasattr(customer, "reference_reviews_and_other_information") else "",
                 "errors": errors,
                 "success_msgs": success_msgs
             }
@@ -289,117 +175,6 @@ def contract_status_submit(self):
                     _("Contract cannot be approved:<br><br>{0}").format("<br>".join(errors)))
 
 
-# @frappe.whitelist()
-# def fetch_contract_dialog_data(name):
-# 	doc = frappe.get_doc("Sales Order", name)
-# 	company_name = "Millennium Inframarket TBS Pvt Ltd"
-# 	customer = frappe.get_doc("Customer", doc.customer)
-
-# 	credit_limit = 0
-# 	for row in customer.credit_limits or []:
-# 		if row.company == company_name:
-# 			credit_limit = row.credit_limit or 0
-# 			break
-
-# 	errors = []
-# 	success_msgs = []
-
-# 	contract_no = customer.contract_no
-# 	if customer.submit_si_without_valid_contract == 0:
-# 		if not contract_no:
-# 			errors.append("Dealership Form Missing Reason:")
-# 		else:
-# 			try:
-# 				contract_doc = frappe.get_doc("Contract", contract_no)
-# 				if contract_doc.contract_completion_status != "Completed" or contract_doc.status != "Active":
-# 					errors.append("Please select a Customer Dealership that is 'Completed' and 'Active'.")
-# 				else:
-# 					success_msgs.append("✅ Valid Customer Dealership is selected and status is correct.")
-# 			except frappe.DoesNotExistError:
-# 				errors.append(f"❌ Customer Dealership '{contract_no}' not found.")
-
-# 	if not doc.payment_terms_template:
-# 		errors.append("Payment Terms Missing Reason:")
-# 	else:
-# 		success_msgs.append(f"✅ Payment Term is set: {doc.payment_terms_template}")
-
-# 	if credit_limit == 0:
-# 		errors.append("Credit Limit Missing Reason:")
-# 	else:
-# 		success_msgs.append(f"✅ Credit Limit Set: {fmt_money(credit_limit)}")
-
-# 	return {
-# 		"_show_contract_dialog": True,
-# 		"_contract_data": {
-# 			"customer_name": doc.customer_name,
-# 			"primary_customer": getattr(customer, "primary_customer", ""),
-# 			"customer_group": customer.customer_group,
-# 			"sales_representative": getattr(customer, "sales_representative", ""),
-# 			"promotional_scheme_applicable": doc.promotional_scheme_applicable,
-# 			"contract_no": contract_no,
-# 			"payment_terms_template": doc.payment_terms_template,
-# 			"credit_limit": credit_limit,
-# 			"errors": errors,
-# 			"success_msgs": success_msgs
-# 		}
-# 	}
-
-
-# @frappe.whitelist()
-# def fetch_contract_dialog_data(name):
-# 	doc = frappe.get_doc("Sales Order", name)
-# 	company_name = "Millennium Inframarket TBS Pvt Ltd"
-# 	customer = frappe.get_doc("Customer", doc.customer)
-
-# 	credit_limit = 0
-# 	for row in customer.credit_limits or []:
-# 		if row.company == company_name:
-# 			credit_limit = row.credit_limit or 0
-# 			break
-
-# 	errors = []
-# 	success_msgs = []
-
-# 	contract_no = customer.contract_no
-# 	if customer.submit_si_without_valid_contract == 0:
-# 		if not contract_no:
-# 			errors.append("Dealership Form Missing Reason:")
-# 		else:
-# 			try:
-# 				contract_doc = frappe.get_doc("Contract", contract_no)
-# 				if contract_doc.contract_completion_status != "Completed" or contract_doc.status != "Active":
-# 					errors.append("Please select a Customer Dealership that is 'Completed' and 'Active'.")
-# 				else:
-# 					success_msgs.append("✅ Valid Customer Dealership is selected and status is correct.")
-# 			except frappe.DoesNotExistError:
-# 				errors.append(f"❌ Customer Dealership '{contract_no}' not found.")
-
-# 	if not doc.payment_terms_template:
-# 		errors.append("Payment Terms Missing Reason:")
-# 	else:
-# 		success_msgs.append(f"✅ Payment Term is set: {doc.payment_terms_template}")
-
-# 	if credit_limit == 0:
-# 		errors.append("Credit Limit Missing Reason:")
-# 	else:
-# 		success_msgs.append(f"✅ Credit Limit Set: {fmt_money(credit_limit)}")
-
-# 	return {
-# 		"_show_contract_dialog": True,
-# 		"_contract_data": {
-# 			"customer_name": doc.customer_name,
-# 			"primary_customer": getattr(customer, "primary_customer", ""),
-# 			"customer_group": customer.customer_group,
-# 			"sales_representative": getattr(customer, "sales_representative", ""),
-# 			"promotional_scheme_applicable": doc.promotional_scheme_applicable,
-# 			"contract_no": contract_no,
-# 			"payment_terms_template": doc.payment_terms_template,
-# 			"credit_limit": credit_limit,
-# 			"errors": errors,
-# 			"success_msgs": success_msgs
-# 		}
-# 	}
-
 @frappe.whitelist()
 def fetch_contract_dialog_data(name):
     doc = frappe.get_doc("Sales Order", name)
@@ -407,10 +182,10 @@ def fetch_contract_dialog_data(name):
     customer = frappe.get_doc("Customer", doc.customer)
 
     credit_limit = 0
-    for row in customer.credit_limits or []:
-        if row.company == company_name:
-            credit_limit = row.credit_limit or 0
-            break
+    # for row in customer.credit_limits or []:
+    #     if row.company == company_name:
+    #         credit_limit = row.credit_limit or 0
+    #         break
 
     errors = []
     success_msgs = []
@@ -460,10 +235,10 @@ def fetch_contract_dialog_data(name):
             f"✅ Payment Term is set: {doc.payment_terms_template}")
 
     # Credit Limit Validation
-    if credit_limit == 0:
-        errors.append("Credit Limit Missing Reason:")
-    else:
-        success_msgs.append(f"✅ Credit Limit Set: {fmt_money(credit_limit)}")
+    # if credit_limit == 0:
+    #     errors.append("Credit Limit Missing Reason:")
+    # else:
+    #     success_msgs.append(f"✅ Credit Limit Set: {fmt_money(credit_limit)}")
 
     return {
         "_show_contract_dialog": True,
@@ -472,10 +247,11 @@ def fetch_contract_dialog_data(name):
             "primary_customer": getattr(customer, "primary_customer", ""),
             "customer_group": customer.customer_group,
             "sales_representative": doc.regional_sales_manager,
-            "promotional_scheme_applicable": doc.promotional_scheme_applicable,
-            "contract_no": contract_no,  # Will be empty for Options 2, 3, and 4
+            # "promotional_scheme_applicable": doc.promotional_scheme_applicable,
+            # "contract_no": contract_no,  # Will be empty for Options 2, 3, and 4
             "payment_terms_template": doc.payment_terms_template,
-            "credit_limit": credit_limit,
+            # "credit_limit": credit_limit,
+            "reference_reviews_and_other_information": customer.reference_reviews_and_other_information if hasattr(customer, "reference_reviews_and_other_information") else "",
             "errors": errors,
             "success_msgs": success_msgs,
             "dealership_status": dealership_status,  # For Options 1 & 3
@@ -536,7 +312,20 @@ def update_user_contract_inputs(sales_order, values: dict):
                 customer_doc.db_set("sales_representative",
                                     values["sales_representative"])
                 updated_fields.append("sales_representative")
+        if values.get("reference_reviews_and_other_information"):
+            # Validate Sales Representative exists
+            if values.get("reference_reviews_and_other_information"):
+                so.db_set("reference_reviews_and_other_information",
+                          values["reference_reviews_and_other_information"])
 
+            # Fetch current customer doc
+            customer_doc = frappe.get_doc("Customer", customer)
+
+            if not safe_str_compare(customer_doc.reference_reviews_and_other_information, values["reference_reviews_and_other_information"]):
+                customer_doc.db_set("reference_reviews_and_other_information",
+                                    values["reference_reviews_and_other_information"])
+                updated_fields.append(
+                    "reference_reviews_and_other_information")
         # 1. Update Payment Terms - Handle this first to prevent validation issues
         if values.get("payment_terms_template"):
             if not frappe.db.exists("Payment Terms Template", values["payment_terms_template"]):
@@ -551,48 +340,48 @@ def update_user_contract_inputs(sales_order, values: dict):
                 customer_doc = frappe.get_doc("Customer", customer)
                 if not customer_doc.payment_terms:
                     # Temporarily disable credit limit validation
-                    customer_doc.flags.ignore_validate_credit_limit = True
+                    # customer_doc.flags.ignore_validate_credit_limit = True
                     customer_doc.payment_terms = values["payment_terms_template"]
                     frappe.db.set_value(
                         "Customer", customer, "payment_terms", values["payment_terms_template"])
                     updated_fields.append("customer_payment_terms")
 
         # 2. Promotional Scheme Applicable
-        if "promotional_scheme_applicable" in values:
-            val = values["promotional_scheme_applicable"]
+        # if "promotional_scheme_applicable" in values:
+        #     val = values["promotional_scheme_applicable"]
 
-            # Convert to standardized 1/0 value
-            if isinstance(val, str):
-                val = val.strip().lower()
-                if val in ("yes", "true", "1"):
-                    val = 1
-                elif val in ("no", "false", "0"):
-                    val = 0
-                else:
-                    frappe.throw(
-                        _("Promotional Scheme Applicable must be 'Yes'/'No' or boolean"))
-            elif isinstance(val, bool):
-                val = 1 if val else 0
-            else:
-                try:
-                    val = int(val)
-                except (ValueError, TypeError):
-                    frappe.throw(
-                        _("Promotional Scheme Applicable must be boolean or 'Yes'/'No'"))
+        #     # Convert to standardized 1/0 value
+        #     if isinstance(val, str):
+        #         val = val.strip().lower()
+        #         if val in ("yes", "true", "1"):
+        #             val = 1
+        #         elif val in ("no", "false", "0"):
+        #             val = 0
+        #         else:
+        #             frappe.throw(
+        #                 _("Promotional Scheme Applicable must be 'Yes'/'No' or boolean"))
+        #     elif isinstance(val, bool):
+        #         val = 1 if val else 0
+        #     else:
+        #         try:
+        #             val = int(val)
+        #         except (ValueError, TypeError):
+        #             frappe.throw(
+        #                 _("Promotional Scheme Applicable must be boolean or 'Yes'/'No'"))
 
-            current_val = flt(so.promotional_scheme_applicable or 0)
-            if current_val != val:
-                so.db_set("promotional_scheme_applicable", val)
-                updated_fields.append("promotional_scheme_applicable")
+        #     current_val = flt(so.promotional_scheme_applicable or 0)
+        #     if current_val != val:
+        #         so.db_set("promotional_scheme_applicable", val)
+        #         updated_fields.append("promotional_scheme_applicable")
 
-                if val == 1 and so.customer:
-                    customer_doc = frappe.get_doc("Customer", so.customer)
-                    cust_current_val = flt(
-                        customer_doc.promotional_scheme_applicable or 0)
-                    if cust_current_val != val:
-                        customer_doc.flags.ignore_validate_credit_limit = True
-                        customer_doc.db_set(
-                            "promotional_scheme_applicable", val)
+        #         if val == 1 and so.customer:
+        #             customer_doc = frappe.get_doc("Customer", so.customer)
+        #             cust_current_val = flt(
+        #                 customer_doc.promotional_scheme_applicable or 0)
+        #             if cust_current_val != val:
+        #                 customer_doc.flags.ignore_validate_credit_limit = True
+        #                 customer_doc.db_set(
+        #                     "promotional_scheme_applicable", val)
 
         # 3. Update Customer Group
         if values.get("customer_group"):
@@ -602,7 +391,7 @@ def update_user_contract_inputs(sales_order, values: dict):
 
             customer_doc = frappe.get_doc("Customer", customer)
             if not safe_str_compare(customer_doc.customer_group, values["customer_group"]):
-                customer_doc.flags.ignore_validate_credit_limit = True
+                # customer_doc.flags.ignore_validate_credit_limit = True
                 customer_doc.db_set("customer_group", values["customer_group"])
                 updated_fields.append("customer_customer_group")
 
@@ -613,42 +402,42 @@ def update_user_contract_inputs(sales_order, values: dict):
                 updated_fields.append("contract_approval_remarks")
 
         # 5. Update Credit Limit - Handle this last to prevent validation issues
-        if "credit_limit" in values:
-            try:
-                credit_limit = flt(values["credit_limit"] or 0)
-                if credit_limit < 0:
-                    frappe.throw(_("Credit Limit cannot be negative"))
+        # if "credit_limit" in values:
+        #     try:
+        #         credit_limit = flt(values["credit_limit"] or 0)
+        #         if credit_limit < 0:
+        #             frappe.throw(_("Credit Limit cannot be negative"))
 
-                # Get or create credit limit record
-                credit_limit_exists = frappe.db.exists("Customer Credit Limit", {
-                    "parent": customer,
-                    "company": "Millennium Inframarket TBS Pvt Ltd"
-                })
+        #         # Get or create credit limit record
+        #         credit_limit_exists = frappe.db.exists("Customer Credit Limit", {
+        #             "parent": customer,
+        #             "company": "Millennium Inframarket TBS Pvt Ltd"
+        #         })
 
-                if credit_limit_exists:
-                    limit_doc = frappe.get_doc("Customer Credit Limit", {
-                        "parent": customer,
-                        "company": "Millennium Inframarket TBS Pvt Ltd"
-                    })
+        #         if credit_limit_exists:
+        #             limit_doc = frappe.get_doc("Customer Credit Limit", {
+        #                 "parent": customer,
+        #                 "company": "Millennium Inframarket TBS Pvt Ltd"
+        #             })
 
-                    existing_limit = flt(limit_doc.credit_limit or 0)
-                    if existing_limit != credit_limit:
-                        limit_doc.credit_limit = credit_limit
-                        limit_doc.save(ignore_permissions=True)
-                        updated_fields.append("credit_limit")
-                else:
-                    limit_doc = frappe.new_doc("Customer Credit Limit")
-                    limit_doc.parent = customer
-                    limit_doc.parenttype = "Customer"
-                    limit_doc.parentfield = "credit_limits"
-                    limit_doc.company = "Millennium Inframarket TBS Pvt Ltd"
-                    limit_doc.credit_limit = credit_limit
-                    limit_doc.insert(ignore_permissions=True)
-                    updated_fields.append("credit_limit")
+        #             existing_limit = flt(limit_doc.credit_limit or 0)
+        #             if existing_limit != credit_limit:
+        #                 limit_doc.credit_limit = credit_limit
+        #                 limit_doc.save(ignore_permissions=True)
+        #                 updated_fields.append("credit_limit")
+        #         else:
+        #             limit_doc = frappe.new_doc("Customer Credit Limit")
+        #             limit_doc.parent = customer
+        #             limit_doc.parenttype = "Customer"
+        #             limit_doc.parentfield = "credit_limits"
+        #             limit_doc.company = "Millennium Inframarket TBS Pvt Ltd"
+        #             limit_doc.credit_limit = credit_limit
+        #             limit_doc.insert(ignore_permissions=True)
+        #             updated_fields.append("credit_limit")
 
-            except ValueError as e:
-                frappe.throw(
-                    _("Invalid Credit Limit value: {0}").format(str(e)))
+        #     except ValueError as e:
+        #         frappe.throw(
+        #             _("Invalid Credit Limit value: {0}").format(str(e)))
 
         # Return detailed success message
         message = _("No fields were updated") if not updated_fields else _(
@@ -671,340 +460,6 @@ def update_user_contract_inputs(sales_order, values: dict):
             "status": "error",
             "message": error_msg
         }
-
-
-# import json
-# import frappe
-# from frappe import _
-# from frappe.utils import flt, cstr
-
-# @frappe.whitelist()
-# def update_user_contract_inputs(sales_order, values: dict):
-#     """Update contract-related inputs before approval with enhanced validation and logging"""
-
-#     try:
-#         # Input validation
-#         frappe.log_error("update_user_contract_inputs", values)
-
-#         if not sales_order:
-#             frappe.throw(_("Sales Order is required"))
-
-#         if isinstance(values, str):
-#             try:
-#                 values = json.loads(values)
-#             except json.JSONDecodeError as e:
-#                 frappe.throw(_("Invalid JSON format for values: {0}").format(str(e)))
-
-#         # Get Sales Order with lock to prevent concurrent updates
-#         so = frappe.get_doc("Sales Order", sales_order, for_update=True)
-
-#         if not so:
-#             frappe.throw(_("Sales Order {0} not found").format(sales_order))
-#         if so.docstatus != 1:
-#             frappe.throw(_("Sales Order must be submitted before approval"))
-
-#         customer = so.customer
-#         company = so.company
-
-#         # Track which fields were actually updated
-#         updated_fields = []
-
-#         # Helper function for safe string comparison
-#         def safe_str_compare(current, new):
-#             return cstr(current or "") == cstr(new or "")
-
-# 		# if values.get("sales_representative"):
-# 		# 		if not frappe.db.exists("")
-
-#         # 1. Update Payment Terms - Handle this first to prevent validation issues
-#         if values.get("payment_terms_template"):
-#             if not frappe.db.exists("Payment Terms Template", values["payment_terms_template"]):
-#                 frappe.throw(_("Invalid Payment Terms Template"))
-
-#             if not safe_str_compare(so.payment_terms_template, values["payment_terms_template"]):
-#                 so.db_set("payment_terms_template", values["payment_terms_template"])
-#                 updated_fields.append("payment_terms_template")
-
-#                 # Update customer if different - with special handling for credit limits
-#                 customer_doc = frappe.get_doc("Customer", customer)
-#                 if not customer_doc.payment_terms:
-#                     # Temporarily disable credit limit validation
-#                     customer_doc.flags.ignore_validate_credit_limit = True
-#                     customer_doc.payment_terms = values["payment_terms_template"]
-#                     frappe.db.set_value("Customer", customer, "payment_terms", values["payment_terms_template"])
-#                     updated_fields.append("customer_payment_terms")
-
-#         # 2. Promotional Scheme Applicable
-#         if "promotional_scheme_applicable" in values:
-#             val = values["promotional_scheme_applicable"]
-
-#             # Convert to standardized 1/0 value
-#             if isinstance(val, str):
-#                 val = val.strip().lower()
-#                 if val in ("yes", "true", "1"):
-#                     val = 1
-#                 elif val in ("no", "false", "0"):
-#                     val = 0
-#                 else:
-#                     frappe.throw(_("Promotional Scheme Applicable must be 'Yes'/'No' or boolean"))
-#             elif isinstance(val, bool):
-#                 val = 1 if val else 0
-#             else:
-#                 try:
-#                     val = int(val)
-#                 except (ValueError, TypeError):
-#                     frappe.throw(_("Promotional Scheme Applicable must be boolean or 'Yes'/'No'"))
-
-#             current_val = flt(so.promotional_scheme_applicable or 0)
-#             if current_val != val:
-#                 so.db_set("promotional_scheme_applicable", val)
-#                 updated_fields.append("promotional_scheme_applicable")
-
-#                 if val == 1 and so.customer:
-#                     customer_doc = frappe.get_doc("Customer", so.customer)
-#                     cust_current_val = flt(customer_doc.promotional_scheme_applicable or 0)
-#                     if cust_current_val != val:
-#                         customer_doc.flags.ignore_validate_credit_limit = True
-#                         customer_doc.db_set("promotional_scheme_applicable", val)
-
-#         # 3. Update Customer Group
-#         if values.get("customer_group"):
-#             if not safe_str_compare(so.customer_group, values["customer_group"]):
-#                 so.db_set("customer_group", values["customer_group"])
-#                 updated_fields.append("customer_group")
-
-#             customer_doc = frappe.get_doc("Customer", customer)
-#             if not safe_str_compare(customer_doc.customer_group, values["customer_group"]):
-#                 customer_doc.flags.ignore_validate_credit_limit = True
-#                 customer_doc.db_set("customer_group", values["customer_group"])
-#                 updated_fields.append("customer_customer_group")
-
-#         # 4. Update Contract No (stored in remarks)
-#         if values.get("contract_no"):
-#             if not safe_str_compare(so.contract_approval_remarks, values['contract_no']):
-#                 so.db_set("contract_approval_remarks", values['contract_no'])
-#                 updated_fields.append("contract_approval_remarks")
-
-#         # 5. Update Credit Limit - Handle this last to prevent validation issues
-#         if "credit_limit" in values:
-#             try:
-#                 credit_limit = flt(values["credit_limit"] or 0)
-#                 if credit_limit < 0:
-#                     frappe.throw(_("Credit Limit cannot be negative"))
-
-
-#                 # Get or create credit limit record
-#                 credit_limit_exists = frappe.db.exists("Customer Credit Limit", {
-#                     "parent": customer,
-#                     "company":  "Millennium Inframarket TBS Pvt Ltd"
-#                 })
-
-#                 if credit_limit_exists:
-#                     limit_doc = frappe.get_doc("Customer Credit Limit", {
-#                         "parent": customer,
-#                         "company":  "Millennium Inframarket TBS Pvt Ltd"
-#                     })
-
-#                     existing_limit = flt(limit_doc.credit_limit or 0)
-#                     if existing_limit != credit_limit:
-#                         limit_doc.credit_limit = credit_limit
-#                         limit_doc.save(ignore_permissions=True)
-#                         updated_fields.append("credit_limit")
-#                 else:
-#                     limit_doc = frappe.new_doc("Customer Credit Limit")
-#                     limit_doc.parent = customer
-#                     limit_doc.parenttype = "Customer"
-#                     limit_doc.parentfield = "credit_limits"
-#                     limit_doc.company =  "Millennium Inframarket TBS Pvt Ltd"
-#                     limit_doc.credit_limit = credit_limit
-#                     limit_doc.insert(ignore_permissions=True)
-#                     updated_fields.append("credit_limit")
-
-#             except ValueError as e:
-#                 frappe.throw(_("Invalid Credit Limit value: {0}").format(str(e)))
-
-#         # Return detailed success message
-#         message = _("No fields were updated") if not updated_fields else _("Updated fields: {0}").format(", ".join(updated_fields))
-
-#         return {
-#             "status": "success",
-#             "message": message,
-#             "updated_fields": updated_fields
-#         }
-
-#     except Exception as e:
-#         frappe.db.rollback()
-#         error_msg = _("Failed to update contract inputs: {0}").format(str(e))
-#         frappe.log_error(
-#             title="Contract Update Error",
-#             message=f"{error_msg}\n\nSales Order: {sales_order}\nValues: {json.dumps(values, indent=2)}\n\nTraceback:\n{frappe.get_traceback()}"
-#         )
-#         return {
-#             "status": "error",
-#             "message": error_msg
-#         }
-
-# @frappe.whitelist()
-# def update_user_contract_inputs(sales_order, values: dict):
-#     """Update contract-related inputs before approval with enhanced validation and logging"""
-
-#     try:
-#         # Input validation
-# 		frappe.log_error("update_user_contract_inputs", values)
-
-#         if not sales_order:
-#             frappe.throw(_("Sales Order is required"))
-
-#         if isinstance(values, str):
-#             try:
-#                 values = json.loads(values)
-#             except json.JSONDecodeError as e:
-#                 frappe.throw(_("Invalid JSON format for values: {0}").format(str(e)))
-
-#         # Get Sales Order with lock to prevent concurrent updates
-#         so = frappe.get_doc("Sales Order", sales_order, for_update=True)
-
-#         if not so:
-#             frappe.throw(_("Sales Order {0} not found").format(sales_order))
-#         if so.docstatus != 1:
-#             frappe.throw(_("Sales Order must be submitted before approval"))
-
-#         customer = so.customer
-#         company = so.company
-
-#         # Track which fields were actually updated
-#         updated_fields = []
-
-#         # Helper function for safe string comparison
-#         def safe_str_compare(current, new):
-#             return cstr(current or "") == cstr(new or "")
-
-#         # 1. Update Payment Terms - Handle this first to prevent validation issues
-#         if values.get("payment_terms_template"):
-#             if not frappe.db.exists("Payment Terms Template", values["payment_terms_template"]):
-#                 frappe.throw(_("Invalid Payment Terms Template"))
-
-#             if not safe_str_compare(so.payment_terms_template, values["payment_terms_template"]):
-#                 so.db_set("payment_terms_template", values["payment_terms_template"])
-#                 updated_fields.append("payment_terms_template")
-
-#                 # Update customer if different - with special handling for credit limits
-#                 customer_doc = frappe.get_doc("Customer", customer)
-#                 if not safe_str_compare(customer_doc.payment_terms, values["payment_terms_template"]):
-#                     # Temporarily disable credit limit validation
-#                     customer_doc.flags.ignore_validate_credit_limit = True
-#                     customer_doc.payment_terms = values["payment_terms_template"]
-#                     frappe.db.set_value("Customer", customer, "payment_terms", values["payment_terms_template"])
-#                     updated_fields.append("customer_payment_terms")
-
-#         # 2. Promotional Scheme Applicable
-#         if "promotional_scheme_applicable" in values:
-#             val = values["promotional_scheme_applicable"]
-
-#             # Convert to standardized 1/0 value
-#             if isinstance(val, str):
-#                 val = val.strip().lower()
-#                 if val in ("yes", "true", "1"):
-#                     val = 1
-#                 elif val in ("no", "false", "0"):
-#                     val = 0
-#                 else:
-#                     frappe.throw(_("Promotional Scheme Applicable must be 'Yes'/'No' or boolean"))
-#             elif isinstance(val, bool):
-#                 val = 1 if val else 0
-#             else:
-#                 try:
-#                     val = int(val)
-#                 except (ValueError, TypeError):
-#                     frappe.throw(_("Promotional Scheme Applicable must be boolean or 'Yes'/'No'"))
-
-#             current_val = flt(so.promotional_scheme_applicable or 0)
-#             if current_val != val:
-#                 so.db_set("promotional_scheme_applicable", val)
-#                 updated_fields.append("promotional_scheme_applicable")
-
-#                 if val == 1 and so.customer:
-#                     customer_doc = frappe.get_doc("Customer", so.customer)
-#                     cust_current_val = flt(customer_doc.promotional_scheme_applicable or 0)
-#                     if cust_current_val != val:
-#                         customer_doc.flags.ignore_validate_credit_limit = True
-#                         customer_doc.db_set("promotional_scheme_applicable", val)
-
-#         # 3. Update Customer Group
-#         if values.get("customer_group"):
-#             if not safe_str_compare(so.customer_group, values["customer_group"]):
-#                 so.db_set("customer_group", values["customer_group"])
-#                 updated_fields.append("customer_group")
-
-#             customer_doc = frappe.get_doc("Customer", customer)
-#             if not safe_str_compare(customer_doc.customer_group, values["customer_group"]):
-#                 customer_doc.flags.ignore_validate_credit_limit = True
-#                 customer_doc.db_set("customer_group", values["customer_group"])
-#                 updated_fields.append("customer_customer_group")
-
-#         # 4. Update Contract No (stored in remarks)
-#         if values.get("contract_no"):
-#             if not safe_str_compare(so.contract_approval_remarks, values['contract_no']):
-#                 so.db_set("contract_approval_remarks", )
-#                 updated_fields.append("contract_approval_remarks")
-
-#         # 5. Update Credit Limit - Handle this last to prevent validation issues
-#         if "credit_limit" in values:
-#             try:
-#                 credit_limit = flt(values["credit_limit"] or 0)
-#                 if credit_limit < 0:
-#                     frappe.throw(_("Credit Limit cannot be negative"))
-
-#                 # Get or create credit limit record
-#                 credit_limit_exists = frappe.db.exists("Customer Credit Limit", {
-#                     "parent": customer,
-#                     "company": company
-#                 })
-
-#                 if credit_limit_exists:
-#                     limit_doc = frappe.get_doc("Customer Credit Limit", {
-#                         "parent": customer,
-#                         "company": company
-#                     })
-
-#                     existing_limit = flt(limit_doc.credit_limit or 0)
-#                     if existing_limit != credit_limit:
-#                         limit_doc.credit_limit = credit_limit
-#                         limit_doc.save(ignore_permissions=True)
-#                         updated_fields.append("credit_limit")
-#                 else:
-#                     limit_doc = frappe.new_doc("Customer Credit Limit")
-#                     limit_doc.parent = customer
-#                     limit_doc.parenttype = "Customer"
-#                     limit_doc.parentfield = "credit_limits"
-#                     limit_doc.company = company
-#                     limit_doc.credit_limit = credit_limit
-#                     limit_doc.insert(ignore_permissions=True)
-#                     updated_fields.append("credit_limit")
-
-#             except ValueError as e:
-#                 frappe.throw(_("Invalid Credit Limit value: {0}").format(str(e)))
-
-#         # Return detailed success message
-#         message = _("No fields were updated") if not updated_fields else _("Updated fields: {0}").format(", ".join(updated_fields))
-
-#         return {
-#             "status": "success",
-#             "message": message,
-#             "updated_fields": updated_fields
-#         }
-
-#     except Exception as e:
-#         frappe.db.rollback()
-#         error_msg = _("Failed to update contract inputs: {0}").format(str(e))
-#         frappe.log_error(
-#             title="Contract Update Error",
-#             message=f"{error_msg}\n\nSales Order: {sales_order}\nValues: {json.dumps(values, indent=2)}\n\nTraceback:\n{frappe.get_traceback()}"
-#         )
-#         return {
-#             "status": "error",
-#             "message": error_msg
-#         }
 
 
 def check_customer_credit_limit(customer, company, draft_value=0):
@@ -1766,9 +1221,11 @@ def update_sales_order_total_values(self):
     self.db_set('total_picked_qty', flt(total_picked_qty))
     self.db_set('total_picked_weight', total_picked_weight)
     self.db_set('total_delivered_qty', total_delivered_qty)
-    self.db_set('picked_to_be_delivered_qty', self.total_picked_qty - flt(total_delivered_qty - flt(total_wastage_qty)))
-    self.db_set('picked_to_be_delivered_weight', flt(total_picked_weight) - total_deliverd_weight)
-    self.db_set('pending_order_qty',qty - total_delivered_qty)
+    self.db_set('picked_to_be_delivered_qty', self.total_picked_qty -
+                flt(total_delivered_qty - flt(total_wastage_qty)))
+    self.db_set('picked_to_be_delivered_weight', flt(
+        total_picked_weight) - total_deliverd_weight)
+    self.db_set('pending_order_qty', qty - total_delivered_qty)
 
 # All whitelisted method bellow
 
