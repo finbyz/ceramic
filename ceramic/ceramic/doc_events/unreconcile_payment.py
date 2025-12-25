@@ -9,10 +9,10 @@
 #         except Exception as e:
 #             frappe.log_error(f"Error in unreconcile CCP for {doc.voucher_no}: {str(e)}")
 
-import frappe
+# import frappe
 
-def on_submit(doc, method=None):
-    pass
+# def on_submit(doc, method=None):
+#     pass
     # if doc.voucher_type == "Payment Entry" and doc.voucher_no:
     #     try:
     #         # Fetch related CCPs
@@ -39,3 +39,26 @@ def on_submit(doc, method=None):
     #         frappe.msgprint("✅ Customer Credit Points removed successfully.")
     #     except Exception as e:
     #         frappe.throw(f"Error during unreconciliation: {str(e)}")
+
+
+import frappe
+from ceramic.ceramic.doc_events.payment_period import update_payment_period
+
+
+def on_submit(doc, method=None):
+    """
+    Trigger payment_period recalculation when payments are unreconciled
+    """
+
+    sales_invoices = set()
+
+    # allocations = child table
+    for row in doc.allocations:
+        if (
+            row.reference_doctype == "Sales Invoice"
+            and row.reference_name
+        ):
+            sales_invoices.add(row.reference_name)
+
+    for si in sales_invoices:
+        update_payment_period(si)
