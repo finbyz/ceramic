@@ -4,26 +4,6 @@
 frappe.ui.form.on("Manufacturing Plan", {
   refresh: function (frm) {
     // Check if the document is submitted
-    if (
-      frm.doc.docstatus === 1 &&
-      !frm.doc.is_started &&
-      frm.doc.status !== "Completed"
-    ) {
-      frm.add_custom_button(__("Start Manufacturing"), function () {
-        frappe.db
-          .set_value(frm.doctype, frm.doc.name, "is_started", 1)
-          .then(() => {
-            frappe.db.set_value(
-              frm.doctype,
-              frm.doc.name,
-              "actual_start_date_time",
-              frappe.datetime.now_datetime()
-            );
-            frappe.msgprint(__("Manufacturing process started."));
-            frm.reload_doc(); // Refresh form to show the updated checkbox
-          });
-      });
-    }
     if (frm.doc.is_started) {
       frm.add_custom_button(__("Finish Manufacturing"), function () {
         frappe.db.set_value(

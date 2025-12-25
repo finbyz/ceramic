@@ -2018,7 +2018,7 @@ function open_manufacturing_plan_dialog(data, frm) {
   // ===============================
   d.$body.on("change", ".mp-total-qty", function () {
     const plan = $(this).data("plan");
-    const value = flt($(this).val());
+    const value = parseInt(flt($(this).val()), 10);
 
     if (value < 0) {
       frappe.msgprint("Total Qty cannot be negative");

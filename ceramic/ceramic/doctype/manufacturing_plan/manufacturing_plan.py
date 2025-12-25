@@ -9,16 +9,16 @@ from frappe import _
 from datetime import datetime, timedelta
 from frappe.utils import now_datetime
 import json
-from ceramic.ceramic.page.manufacturing_plan_d.manufacturing_plan_d import update_estimated_date_time_full_workstation
+from ceramic.ceramic.page.manufacturing_plan_d.manufacturing_plan_d import update_estimated_date_time_full_workstation, fix_workstation_time_and_sequence
 
 
 class ManufacturingPlan(Document):
     def validate(self):
+        self.check_actual_date_time()
         self.set_plan_sequence()
         self.check_time_per_unit()
         self.check_esitmated_datetimes()
         self.update_manufacturing_plan()
-        self.check_actual_date_time()
 
     def before_save(self):
         # Check if the 'sequence' field has changed
@@ -155,6 +155,8 @@ class ManufacturingPlan(Document):
 
                     return 1
 
+            fix_workstation_time_and_sequence(self.workstation)
+
     def check_time_per_unit(self):
         if not self.time_per_unit and self.workstation:
             workstation = frappe.get_doc("Workstation", self.workstation)
@@ -186,7 +188,8 @@ class ManufacturingPlan(Document):
     def check_esitmated_datetimes(self):
         # calculate total duration
         if self.total_planned_qty and self.time_per_unit:
-            self.total_job_duration = self.total_planned_qty * self.time_per_unit
+            self.total_job_duration = flt(
+                self.total_planned_qty) * flt(self.time_per_unit)
 
         if self.estimated_start_date_time and self.total_job_duration:
 
@@ -255,24 +258,25 @@ class ManufacturingPlan(Document):
     def check_actual_date_time(self):
         now = now_datetime()
 
-        # 1️⃣ If status is Planned → reset everything
-        if self.status == "Planned":
-            self.actual_start_date_time = None
-            self.actual_end_date_time = None
-            return
-
+        frappe.msgprint(f"Status is {self.status}")
         # 2️⃣ Set actual start time once when moving out of Planned
-        if not self.actual_start_date_time:
+        if self.status == "Running (digital)":
             self.actual_start_date_time = now
 
         # 3️⃣ Set actual end time only once when Completed
-        if self.status == "Completed":
+        elif self.status == "⁠Kiln Out":
             if not self.actual_end_date_time:
                 self.actual_end_date_time = now
             rearrange_after_completer(self)
-        else:
-            # 4️⃣ If moved back from Completed → clear end time
+
+        # 1️⃣ If status is Planned → reset everything
+        elif self.status == "Planned":
+            frappe.msgprint(f"Status is {now}")
+            self.actual_start_date_time = None
             self.actual_end_date_time = None
+
+        else:
+            pass
 
 
 def rearrange_manufacturing_plan(sequence, workstation):
@@ -809,6 +813,8 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
 
             update_estimated_date_time(workstation)
 
+        fix_workstation_time_and_sequence(workstation)
+
         return {
             'success': True,
             'created_plans': created_plans,
@@ -959,7 +965,7 @@ def bulk_sequence_update(selected_list, new_sequence):
     # Execute (no commit)
     frappe.db.sql(update_sql, final_params)
 
-    update_estimated_date_time(workstation)
+    fix_workstation_time_and_sequence(workstation)
 
     return {
         "status": "ok",

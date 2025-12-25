@@ -15,16 +15,14 @@ import frappe
 def moved_forward(card_name, from_date, to_date, from_index, to_index, direction, workstation, update_list=None):
     moved_forward_support(card_name, from_date, to_date,
                           from_index, to_index, direction, workstation)
-    remove_gap(workstation)
-    update_estimated_date_time_full_workstation(workstation)
+    fix_workstation_time_and_sequence(workstation)
 
 
 @frappe.whitelist()
 def moved_backward(card_name, from_date, to_date, from_index, to_index, direction, workstation, update_list=None):
     moved_forward_support(card_name, from_date, to_date,
                           from_index, to_index, direction, workstation)
-    remove_gap(workstation)
-    update_estimated_date_time_full_workstation(workstation)
+    fix_workstation_time_and_sequence(workstation)
 
 
 @frappe.whitelist()
@@ -36,7 +34,7 @@ def moved_upward(card_name, from_date, to_date, from_index, to_index, direction,
         to_date,
         update_list
     )
-    update_estimated_date_time_full_workstation(workstation)
+    fix_workstation_time_and_sequence(workstation)
 
 
 @frappe.whitelist()
@@ -48,7 +46,7 @@ def moved_downward(card_name, from_date, to_date, from_index, to_index, directio
         to_date,
         update_list
     )
-    update_estimated_date_time_full_workstation(workstation)
+    fix_workstation_time_and_sequence(workstation)
 
 
 @frappe.whitelist()
@@ -162,6 +160,8 @@ def push_pending_plans_forward():
 
             # Move start for next task on this workstation
             current_start = new_end
+
+        fix_workstation_time_and_sequence(workstation)
 
     frappe.db.commit()
     frappe.logger().info(
@@ -721,7 +721,7 @@ def update_estimated_date_time_full_workstation(workstation):
                 current_start = datetime.combine(
                     now_datetime().date(), time.min)
 
-            current_start = datetime.now()
+            current_start = datetime.now() + timedelta(hours=5, minutes=30)
 
         # Compute duration in seconds defensively
         try:

@@ -585,10 +585,11 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
 
             ${editableRow("Status", doc.status || "-", "status", "select", [
               "Planned",
-              "Sampling",
-              "Matching Completed",
-              "Running on Line",
-              "Completed",
+              "⁠Sampling",
+              "⁠Matching Completed",
+              "⁠Running (digital)",
+              "⁠Kiln Out",
+              "⁠Packing Completed",
             ])}
 
             ${editableRow(
