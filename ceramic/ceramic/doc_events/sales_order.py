@@ -94,32 +94,33 @@ def contract_status_submit(self):
             # 🔍 Contract Check
             contract_no = customer.contract_no
             if customer.submit_si_without_valid_contract == 0:
-                if not contract_no:
-                    errors.append("""
-						
-						<span style='color:red; font-weight:bold;'>Dealership Form Missing Reason: </span>
-					""")
-                else:
-                    try:
-                        contract_doc = frappe.get_doc("Contract", contract_no)
-                        if contract_doc.contract_completion_status != "Completed" or contract_doc.status != "Active":
-                            errors.append("""
-								
-								<span style='color:red; font-weight:bold;'>Please select a Customer Dealership that is 'Completed' and 'Active'.</span>
-							""")
-                        else:
-                            success_msgs.append("""
-								
-								<span style='color:green; font-weight:bold;'>✅ Valid Customer Dealership is selected and status is correct.</span>
-							""")
-                    except frappe.DoesNotExistError:
-                        errors.append(f"""
-							
-							<span style='color:red; font-weight:bold;'>❌ Customer Dealership '{contract_no}' not found.</span>
-						""")
+                pass
+                # if not contract_no:
+                #     errors.append("""
 
-            # Credit Limit Check
-            # items_missing_rate = [item.item_code for item in (self.items or []) if not item.rate or item.rate == 0]
+                # 		<span style='color:red; font-weight:bold;'>Dealership Form Missing Reason: </span>
+                # 	""")
+                # else:
+                #     try:
+                #         contract_doc = frappe.get_doc("Contract", contract_no)
+                #         if contract_doc.contract_completion_status != "Completed" or contract_doc.status != "Active":
+                #             errors.append("""
+
+                # 				<span style='color:red; font-weight:bold;'>Please select a Customer Dealership that is 'Completed' and 'Active'.</span>
+                # 			""")
+                #         else:
+                #             success_msgs.append("""
+
+                # 				<span style='color:green; font-weight:bold;'>✅ Valid Customer Dealership is selected and status is correct.</span>
+                # 			""")
+                #     except frappe.DoesNotExistError:
+                #         errors.append(f"""
+
+                # 			<span style='color:red; font-weight:bold;'>❌ Customer Dealership '{contract_no}' not found.</span>
+                # 		""")
+
+                # Credit Limit Check
+                # items_missing_rate = [item.item_code for item in (self.items or []) if not item.rate or item.rate == 0]
             if not self.payment_terms_template:
                 errors.append("""
 				
@@ -130,16 +131,16 @@ def contract_status_submit(self):
 					
 					<span style='color:green; font-weight:bold;'>Payment Term is set: {self.payment_terms_template}</span>
 				""")
-            if credit_limit == 0:
-                errors.append("""
-				
-					<span style='color:red; font-weight:bold;'>Credit Limit Missing Reason: </span>
-				""")
-            else:
-                success_msgs.append(f"""
-					
-					<span style='color:green; font-weight:bold;'>Credit Limit Set: {fmt_money(credit_limit, currency=frappe.defaults.get_global_default("currency") or "INR")}</span>
-				""")
+            # if credit_limit == 0:
+            #     errors.append("""
+
+                # 		<span style='color:red; font-weight:bold;'>Credit Limit Missing Reason: </span>
+                # 	""")
+            # else:
+            #     success_msgs.append(f"""
+
+                # 		<span style='color:green; font-weight:bold;'>Credit Limit Set: {fmt_money(credit_limit, currency=frappe.defaults.get_global_default("currency") or "INR")}</span>
+                # 	""")
 
             # if items_missing_rate:
             # 	errors.append("""
@@ -198,34 +199,34 @@ def fetch_contract_dialog_data(name):
         # Option 3: Exception case
         dealership_status = "No Dealership Form required, added as exception"
         contract_no = ""  # Clear contract_no to keep text field empty
-    elif not contract_no:
-        # Option 4: No contract found
-        dealership_message = "[Status: Not Found, Kindly provide the reason above.]"
-        errors.append("Dealership Form Missing Reason:")
-    else:
-        try:
-            contract_doc = frappe.get_doc("Contract", contract_no)
-            if contract_doc.contract_completion_status == "Completed" and contract_doc.status == "Active":
-                # Option 1: Valid contract
-                dealership_status = "Status: Active and Completed"
-                success_msgs.append(
-                    "✅ Valid Customer Dealership is selected and status is correct.")
-            else:
-                # Option 2: Invalid contract
-                status_parts = []
-                if contract_doc.contract_completion_status != "Completed":
-                    status_parts.append("Incomplete")
-                if contract_doc.status != "Active":
-                    status_parts.append("Not Active")
-                dealership_message = f"[Status: {', '.join(status_parts)}, Kindly provide the reason above.]"
-                contract_no = ""  # Clear contract_no to keep text field empty
-                errors.append(
-                    "Please select a Customer Dealership that is 'Completed' and 'Active'.")
-        except frappe.DoesNotExistError:
-            # Option 4: Contract not found
-            dealership_message = "[Status: Not Found, Kindly provide the reason above.]"
-            contract_no = ""  # Clear contract_no to keep text field empty
-            errors.append(f"❌ Customer Dealership '{contract_no}' not found.")
+    # elif not contract_no:
+    #     # Option 4: No contract found
+    #     dealership_message = "[Status: Not Found, Kindly provide the reason above.]"
+    #     errors.append("Dealership Form Missing Reason:")
+    # else:
+    #     try:
+    #         contract_doc = frappe.get_doc("Contract", contract_no)
+    #         if contract_doc.contract_completion_status == "Completed" and contract_doc.status == "Active":
+    #             # Option 1: Valid contract
+    #             dealership_status = "Status: Active and Completed"
+    #             success_msgs.append(
+    #                 "✅ Valid Customer Dealership is selected and status is correct.")
+    #         else:
+    #             # Option 2: Invalid contract
+    #             status_parts = []
+    #             if contract_doc.contract_completion_status != "Completed":
+    #                 status_parts.append("Incomplete")
+    #             if contract_doc.status != "Active":
+    #                 status_parts.append("Not Active")
+    #             dealership_message = f"[Status: {', '.join(status_parts)}, Kindly provide the reason above.]"
+    #             contract_no = ""  # Clear contract_no to keep text field empty
+    #             errors.append(
+    #                 "Please select a Customer Dealership that is 'Completed' and 'Active'.")
+    #     except frappe.DoesNotExistError:
+    #         # Option 4: Contract not found
+    #         dealership_message = "[Status: Not Found, Kindly provide the reason above.]"
+    #         contract_no = ""  # Clear contract_no to keep text field empty
+    #         errors.append(f"❌ Customer Dealership '{contract_no}' not found.")
 
     # Payment Terms Validation
     if not doc.payment_terms_template:

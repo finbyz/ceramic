@@ -2043,11 +2043,15 @@ function open_manufacturing_plan_dialog(data, frm) {
   });
 }
 
-function editableRow(label, value, fieldname) {
+function editableRow(label, value, fieldname, mandatory = false) {
   return `
-  <div class="editable-row" data-field="${fieldname}">
-  <b>${label}:</b>
-  <br>
+    <div class="editable-row ${mandatory ? "mandatory-field" : ""}"
+         data-field="${fieldname}"
+         data-mandatory="${mandatory}">
+      <b>
+        ${label}
+        ${mandatory ? '<span style="color:red">*</span>' : ""}
+      </b><br>
       <span class="value">${frappe.utils.escape_html(value || "-")}</span>
       <span class="edit-icon"
             title="Edit"
@@ -2059,216 +2063,222 @@ function editableRow(label, value, fieldname) {
 }
 
 function show_contract_dialog(frm, data, resolve, reject) {
-  let contractStatusHTML = data.dealership_message
-    ? `<div class="contract-status"
-            style="color:#dc3545; margin-top:-10px; margin-bottom:10px;">
-         ${data.dealership_message}
-       </div>`
-    : "";
+  // 🔹 STEP 1: Check company checkbox BEFORE dialog creation
+  frappe.db
+    .get_value(
+      "Company",
+      frm.doc.company,
+      "customer_reference_required_on_so_approval"
+    )
+    .then((r) => {
+      const reference_required =
+        r.message?.customer_reference_required_on_so_approval === 1;
 
-  const dialog = new frappe.ui.Dialog({
-    title: __("Approval Contract Check"),
-    fields: [
-      { fieldtype: "Section Break", label: __("Customer Info") },
+      // =========================
+      // Dynamic fields array
+      // =========================
+      let fields = [
+        { fieldtype: "Section Break", label: __("Customer Info") },
 
-      {
-        fieldtype: "Data",
-        label: __("Customer"),
-        fieldname: "customer_name",
-        default: data.customer_name || "",
-        read_only: 1,
-      },
-      {
-        fieldtype: "Data",
-        label: __("Primary Customer"),
-        fieldname: "primary_customer",
-        default: data.primary_customer || "",
-        read_only: 1,
-      },
-      {
-        fieldtype: "Link",
-        label: __("Customer Group"),
-        fieldname: "customer_group",
-        options: "Customer Group",
-        reqd: 1,
-        default: data.customer_group || "",
-      },
+        {
+          fieldtype: "Data",
+          label: __("Customer"),
+          fieldname: "customer_name",
+          default: data.customer_name || "",
+          read_only: 1,
+        },
+        {
+          fieldtype: "Data",
+          label: __("Primary Customer"),
+          fieldname: "primary_customer",
+          default: data.primary_customer || "",
+          read_only: 1,
+        },
+        {
+          fieldtype: "Link",
+          label: __("Customer Group"),
+          fieldname: "customer_group",
+          options: "Customer Group",
+          reqd: 1,
+          default: data.customer_group || "",
+        },
+        {
+          fieldtype: "Link",
+          label: __("Sales Representative"),
+          fieldname: "sales_representative",
+          options: "Sales Person",
+          reqd: 1,
+          default: data.sales_representative || "",
+        },
+        {
+          fieldtype: "HTML",
+          fieldname: "contract_status_html",
+          options: data.dealership_message
+            ? `<div class="contract-status"
+              style="color:#dc3545; margin-top:-10px; margin-bottom:10px;">
+              ${data.dealership_message}
+            </div>`
+            : "",
+        },
 
-      {
-        fieldtype: "Link",
-        label: __("Sales Representative"),
-        fieldname: "sales_representative",
-        options: "Sales Person",
-        reqd: 1,
-        default: data.sales_representative || "",
-      },
+        { fieldtype: "Column Break" },
 
-      {
-        fieldtype: "HTML",
-        fieldname: "contract_status_html",
-        options: contractStatusHTML,
-      },
-
-      { fieldtype: "Column Break" },
-
-      {
-        fieldtype: "Link",
-        label: __("Payment Terms"),
-        fieldname: "payment_terms_template",
-        options: "Payment Terms Template",
-        reqd: 1,
-        default: data.payment_terms_template || "",
-      },
-
-      // ✅ INLINE EDITABLE FIELD
-      {
-        fieldtype: "HTML",
-        fieldname: "reference_reviews_html",
-        reqd: 1,
-        options: editableRow(
-          __("Reference, Reviews and Other Information"),
-          data.reference_reviews_and_other_information,
-          "reference_reviews_and_other_information"
-        ),
-      },
-    ],
-
-    primary_action_label: __("Confirm & Approve"),
-    primary_action(values) {
-      const updated_values = {};
-      const tracked_fields = [
-        "sales_representative",
-        "customer_group",
-        "payment_terms_template",
-        // "contract_no",
-        "reference_reviews_and_other_information",
-        "credit_limit",
-        // "promotional_scheme_applicable",
+        {
+          fieldtype: "Link",
+          label: __("Payment Terms"),
+          fieldname: "payment_terms_template",
+          options: "Payment Terms Template",
+          reqd: 1,
+          default: data.payment_terms_template || "",
+        },
       ];
 
-      // 	 tracked_fields.forEach(key => {
-      //     if (values[key] !== data[key]) {
-      //         updated_values[key] = values[key];
-      //     }
-      // });
+      // 🔹 STEP 2: Conditionally add reference field
+      if (reference_required) {
+        fields.push({
+          fieldtype: "HTML",
+          fieldname: "reference_reviews_html",
+          options: editableRow(
+            __("Reference, Reviews and Other Information"),
+            data.reference_reviews_and_other_information,
+            "reference_reviews_and_other_information",
+            true
+          ),
+        });
+      }
 
-      tracked_fields.forEach((key) => {
-        let old_val = data[key];
-        let new_val = values[key];
+      // =========================
+      // Create Dialog
+      // =========================
+      const dialog = new frappe.ui.Dialog({
+        title: __("Approval Contract Check"),
+        fields,
+        primary_action_label: __("Confirm & Approve"),
+        primary_action(values) {
+          if (!validateMandatoryEditableFields(dialog.$wrapper)) {
+            return; // ❌ STOP approval
+          }
 
-        if (key === "credit_limit") {
-          if (new_val !== "" && new_val !== null && new_val !== undefined) {
-            if (isNaN(new_val)) {
-              frappe.throw(__("Credit Limit must be a valid number."));
-            } else {
-              new_val = parseFloat(new_val);
+          const updated_values = {};
+          const tracked_fields = [
+            "sales_representative",
+            "customer_group",
+            "payment_terms_template",
+            "reference_reviews_and_other_information",
+          ];
+
+          tracked_fields.forEach((key) => {
+            if (values[key] !== data[key]) {
+              updated_values[key] = values[key];
             }
-          }
+          });
 
-          if (old_val !== "" && old_val !== null && old_val !== undefined) {
-            old_val = parseFloat(old_val);
-          }
-        }
+          frappe.dom.freeze(__("Processing approval..."));
+          dialog.hide();
 
-        if (new_val !== old_val) {
-          updated_values[key] = values[key];
-        }
-      });
-
-      frappe.dom.freeze(__("Processing approval..."));
-      dialog.hide();
-
-      frappe.call({
-        method:
-          "ceramic.ceramic.doc_events.sales_order.update_user_contract_inputs",
-        args: {
-          sales_order: frm.doc.name,
-          values: updated_values,
+          frappe.call({
+            method:
+              "ceramic.ceramic.doc_events.sales_order.update_user_contract_inputs",
+            args: {
+              sales_order: frm.doc.name,
+              values: updated_values,
+            },
+            callback(r) {
+              frappe.dom.unfreeze();
+              if (r.message?.status === "success") {
+                frm.reload_doc().then(() => {
+                  frappe.show_alert(__("Sales Order approved."));
+                  resolve();
+                });
+              } else {
+                frappe.msgprint(__("Update failed."));
+              }
+            },
+            error(err) {
+              frappe.dom.unfreeze();
+              frappe.msgprint(err.message || __("Unknown error"));
+              reject(err);
+            },
+          });
         },
-        async: true,
-        callback: function (r) {
-          console.log("Update response:", r); // Debug log
-          frappe.dom.unfreeze();
-          if (r.message && r.message.status === "success") {
-            frm.reload_doc().then(() => {
-              frappe.show_alert(__("Sales Order approved."));
-              frm.page.clear_actions_menu();
-              resolve();
-            });
-          } else {
-            console.log("Update failed:", r.message); // Debug log
-            frappe.msgprint(
-              __("Update failed: {0}", [r.message?.message || "Unknown error"])
-            );
-            // reject(new Error("Update failed"));
-          }
-        },
-        error: function (err) {
-          frappe.dom.unfreeze();
-          frappe.msgprint(
-            __("Update failed: {0}", [err.message || "Unknown error"])
-          );
-          reject(err);
-        },
-      });
-    },
-    secondary_action_label: __("Cancel"),
-    secondary_action() {
-      dialog.hide();
-      frappe.show_alert(__("Approval Cancelled."));
-      frappe.dom.unfreeze();
-      reject(new Error("Approval Cancelled"));
-    },
-  });
-
-  dialog.$wrapper.find(".modal-dialog").css("width", "700px");
-  dialog.show();
-
-  // =========================
-  // ✏️ INLINE EDIT (NO SAVE BUTTON)
-  // =========================
-  dialog.$wrapper.on("click", ".edit-icon", function () {
-    const $row = $(this).closest(".editable-row");
-    const field = $row.data("field");
-    const oldValue = $row.find(".value").text().trim();
-
-    const textarea = $(`
-    <textarea class="form-control"
-      style="margin-top:6px;"
-      rows="4">${oldValue === "-" ? "" : oldValue}</textarea>
-  `);
-
-    $row.find(".value, .edit-icon").hide();
-    $row.append(textarea);
-
-    textarea.focus();
-
-    textarea.on("blur", function () {
-      const newValue = textarea.val().trim();
-
-      // store locally for submit
-      dialog[field] = newValue;
-      console.log(data.customer);
-
-      // 🔹 update Customer immediately
-      frappe.call({
-        method: "frappe.client.set_value",
-        args: {
-          doctype: "Customer",
-          name: frm.doc.customer, // IMPORTANT: customer name (docname)
-          fieldname: field,
-          value: newValue,
+        secondary_action_label: __("Cancel"),
+        secondary_action() {
+          dialog.hide();
+          reject(new Error("Approval Cancelled"));
         },
       });
 
-      textarea.remove();
-      $row
-        .find(".value")
-        .text(newValue || "-")
-        .show();
-      $row.find(".edit-icon").show();
+      dialog.$wrapper.find(".modal-dialog").css("width", "700px");
+      dialog.show();
+
+      // =========================
+      // ✏️ INLINE EDIT (NO SAVE)
+      // =========================
+      dialog.$wrapper.on("click", ".edit-icon", function () {
+        const $row = $(this).closest(".editable-row");
+        const field = $row.data("field");
+        const oldValue = $row.find(".value").text().trim();
+
+        const textarea = $(`
+        <textarea class="form-control" rows="4" style="margin-top:6px;">
+          ${oldValue === "-" ? "" : oldValue}
+        </textarea>
+      `);
+
+        $row.find(".value, .edit-icon").hide();
+        $row.append(textarea);
+        textarea.focus();
+
+        textarea.on("blur", function () {
+          const newValue = textarea.val().trim();
+
+          // 🔹 Update Customer immediately
+          frappe.call({
+            method: "frappe.client.set_value",
+            args: {
+              doctype: "Customer",
+              name: frm.doc.customer,
+              fieldname: field,
+              value: newValue,
+            },
+          });
+
+          textarea.remove();
+          $row
+            .find(".value")
+            .text(newValue || "-")
+            .show();
+          $row.find(".edit-icon").show();
+        });
+      });
     });
-  });
+}
+
+function validateMandatoryEditableFields(wrapper) {
+  let isValid = true;
+
+  $(wrapper)
+    .find(".editable-row[data-mandatory='true']")
+    .each(function () {
+      const value = $(this).find(".value").text().trim();
+
+      if (!value || value === "-") {
+        isValid = false;
+        $(this).css("border", "1px solid red");
+      } else {
+        $(this).css("border", "");
+      }
+    });
+
+  if (!isValid) {
+    frappe.msgprint({
+      title: __("Missing Mandatory Field"),
+      message: __("Please fill all mandatory fields marked with *"),
+      indicator: "red",
+    });
+  }
+
+  return isValid;
 }
 
 function make_delivery_note_based_on_delivery_date(frm) {
