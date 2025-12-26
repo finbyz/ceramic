@@ -233,10 +233,15 @@ frappe.ui.form.on("Manufacturing Plan", {
       return;
     }
 
+    if (!frm.doc.workstation) {
+      frappe.msgprint("Please select a Workstation first.");
+      return;
+    }
+
     frappe.call({
       method:
         "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.get_sales_orders_pending_to_plan",
-      args: { item_code: frm.doc.item_code },
+      args: { item_code: frm.doc.item_code, company: frm.doc.company },
       callback: function (r) {
         if (!(r.message && r.message.length)) {
           frappe.msgprint("No Sales Orders found with pending plan qty.");

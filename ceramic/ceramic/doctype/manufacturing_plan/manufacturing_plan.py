@@ -258,7 +258,7 @@ class ManufacturingPlan(Document):
     def check_actual_date_time(self):
         now = now_datetime()
 
-        frappe.msgprint(f"Status is {self.status}")
+        # frappe.msgprint(f"Status is {self.status}")
         # 2️⃣ Set actual start time once when moving out of Planned
         if self.status == "Running (digital)":
             self.actual_start_date_time = now
@@ -295,7 +295,7 @@ def rearrange_manufacturing_plan(sequence, workstation):
 
 
 @frappe.whitelist()
-def get_sales_orders_pending_to_plan(item_code):
+def get_sales_orders_pending_to_plan(item_code, company):
     data = frappe.db.sql("""
         SELECT
             soi.parent AS sales_order,
@@ -303,14 +303,18 @@ def get_sales_orders_pending_to_plan(item_code):
             soi.item_code,
             soi.qty AS ordered_qty,
             soi.manufacturing_planned_qty,
-            (soi.qty - IFNULL(soi.manufacturing_planned_qty, 0)) AS pending_to_plan_qty
+            ((soi.qty - soi.picked_qty) - IFNULL(soi.manufacturing_planned_qty, 0)) AS pending_to_plan_qty
         FROM `tabSales Order Item` soi
+        INNER JOIN `tabSales Order` so
+            ON so.name = soi.parent
         WHERE
             soi.item_code = %s
-            AND IFNULL(soi.manufacturing_planned_qty, 0) < (soi.qty - soi.picked_qty) 
+            AND so.company = %s
             AND soi.docstatus = 1
+            AND so.status != 'Closed'
+            AND IFNULL(soi.manufacturing_planned_qty, 0) < (soi.qty - soi.picked_qty)
         ORDER BY soi.creation DESC
-    """, (item_code,), as_dict=True)
+    """, (item_code, company), as_dict=True)
 
     return data
 
