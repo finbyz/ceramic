@@ -299,6 +299,11 @@ def get_sales_orders_pending_to_plan(item_code, company):
     data = frappe.db.sql("""
         SELECT
             soi.parent AS sales_order,
+            so.title AS sales_order_title,
+            so.transaction_date,
+            so.delivery_date,
+            soi.packing_type,
+            (soi.qty - soi.delivered_qty) AS pending_to_deliver_qty,
             soi.name AS sales_order_item,
             soi.item_code,
             soi.qty AS ordered_qty,

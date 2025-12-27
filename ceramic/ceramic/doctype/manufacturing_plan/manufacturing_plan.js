@@ -258,8 +258,13 @@ frappe.ui.form.on("Manufacturing Plan", {
           <tr>
             <th style="width:40px"><input type="checkbox" id="__select_all_so" /></th>
             <th>Sales Order</th>
-            <th style="width:250px; text-align:center;">Sales Order Item Ref</th>
-            <th style="width:150px; text-align:center;">Ordered Qty</th>
+            <th>Sales Order Title</th>
+            <th>Date</th>
+            <th>⁠Delivery Date</th>
+            <th>⁠Packing Type</th>
+            <th>To Deliver Qty</th>
+            <th style="width:250px; text-align:center; display:none;">Sales Order Item Ref</th>
+            <th style="width:150px; text-align:center; display:none;">Ordered Qty</th>
             <th style="width:150px; text-align:center;">Pending To Plan</th>
           </tr>
         </thead>
@@ -279,9 +284,24 @@ frappe.ui.form.on("Manufacturing Plan", {
             d.sales_order || ""
           )}</td>
           <td style="vertical-align:middle">${frappe.utils.escape_html(
-            d.sales_order_item || ""
+            d.sales_order_title || ""
           )}</td>
           <td style="vertical-align:middle">${frappe.utils.escape_html(
+            d.transaction_date || ""
+          )}</td>
+          <td style="vertical-align:middle">${frappe.utils.escape_html(
+            d.delivery_date || ""
+          )}</td>
+          <td style="vertical-align:middle">${frappe.utils.escape_html(
+            d.packing_type || ""
+          )}</td>
+          <td style="vertical-align:middle">${frappe.utils.escape_html(
+            d.pending_to_deliver_qty || ""
+          )}</td>
+          <td style="vertical-align:middle; display:none">${frappe.utils.escape_html(
+            d.sales_order_item || ""
+          )}</td>
+          <td style="vertical-align:middle; display:none">${frappe.utils.escape_html(
             d.ordered_qty == null ? "" : d.ordered_qty
           )}</td>
           <td style="vertical-align:middle">${frappe.utils.escape_html(
@@ -356,10 +376,14 @@ frappe.ui.form.on("Manufacturing Plan", {
               const child = frm.add_child("sales_order");
               // populate fields - adjust names to match your child table fieldnames
               child.sales_order = drow.sales_order;
-              child.sales_order_item_ref = drow.sales_order_item;
+              child.sales_order_title = drow.sales_order_title;
+              child.date = drow.transaction_date;
+              child.delivery_date = drow.delivery_date;
+              child.to_deliver_qty = drow.pending_to_deliver_qty;
+              child.packing_type = drow.packing_type;
+              child.to_plan_qty = drow.pending_to_plan_qty;
               child.sales_order_item = drow.sales_order_item;
               child.ordered_qty = drow.ordered_qty;
-              child.to_plan_qty = drow.pending_to_plan_qty;
 
               if (drow.sales_order_item)
                 existing_refs.add(drow.sales_order_item);
