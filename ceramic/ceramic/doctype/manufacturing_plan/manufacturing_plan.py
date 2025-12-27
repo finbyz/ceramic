@@ -19,6 +19,15 @@ class ManufacturingPlan(Document):
         self.check_time_per_unit()
         self.check_esitmated_datetimes()
         self.update_manufacturing_plan()
+        self.check_plan_status()
+        frappe.enqueue(
+            method="ceramic.ceramic.page.manufacturing_plan_d.manufacturing_plan_d.fix_workstation_time_and_sequence",
+            queue="short",
+            timeout=300,
+            is_async=True,
+            enqueue_after_commit=True,
+            workstation=self.workstation
+        )
 
     def before_save(self):
         # Check if the 'sequence' field has changed
@@ -141,7 +150,7 @@ class ManufacturingPlan(Document):
                     else:
                         self.planned_date = None
 
-                    return highest_plan
+                    return
 
                 else:
                     # No previous plan found
@@ -153,7 +162,7 @@ class ManufacturingPlan(Document):
                     else:
                         self.estimated_end_date_time = None
 
-                    return 1
+                    return
 
             fix_workstation_time_and_sequence(self.workstation)
 
@@ -184,6 +193,10 @@ class ManufacturingPlan(Document):
                     * (kinal_cycle_speed / max(default_item_group_capacity, 1))
                     * margin_factor
                 )
+
+    def check_plan_status(self):
+        if self.status not in ["⁠Kiln Out", "Packing Completed"]:
+            self.sequence = 0
 
     def check_esitmated_datetimes(self):
         # calculate total duration
@@ -258,7 +271,6 @@ class ManufacturingPlan(Document):
     def check_actual_date_time(self):
         now = now_datetime()
 
-        # frappe.msgprint(f"Status is {self.status}")
         # 2️⃣ Set actual start time once when moving out of Planned
         if self.status == "Running (digital)":
             self.actual_start_date_time = now
@@ -267,6 +279,9 @@ class ManufacturingPlan(Document):
         elif self.status == "⁠Kiln Out":
             if not self.actual_end_date_time:
                 self.actual_end_date_time = now
+            if not self.actual_start_date_time:
+                self.actual_start_date_time = now - \
+                    timedelta(seconds=self.total_job_duration or 0)
             rearrange_after_completer(self)
 
         # 1️⃣ If status is Planned → reset everything
@@ -1011,7 +1026,8 @@ def update_estimated_date_time(workstation):
             "planned_date",
             "sequence",
         ],
-        filters={"workstation": workstation, "status": ["!=", "Completed"]},
+        filters={"workstation": workstation, "status": [
+            "IN", ["Packing Completed", "Kiln Out"]], },
         order_by="sequence asc"
     )
 
