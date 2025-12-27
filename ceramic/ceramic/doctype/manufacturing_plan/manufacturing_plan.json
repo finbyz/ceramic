@@ -15,10 +15,12 @@
   "column_break_dx0ib",
   "time_per_unit",
   "status",
+  "production_type",
   "section_break_a3y0y",
   "digital_box_status",
-  "column_break_a616x",
   "digital_box_count",
+  "column_break_a616x",
+  "excess_qty_allowed",
   "packing_box_status",
   "packing_box_count",
   "section_break_jdggr",
@@ -37,8 +39,13 @@
   "estimated_end_date_time",
   "actual_end_date_time",
   "is_started",
-  "remark",
-  "company"
+  "company",
+  "section_break_ofbqb",
+  "glaze_and_body_remark",
+  "packing_and_sorting_remark",
+  "column_break_bfcdx",
+  "design_remark",
+  "remark"
  ],
  "fields": [
   {
@@ -94,7 +101,8 @@
   },
   {
    "fieldname": "section_break_jdggr",
-   "fieldtype": "Section Break"
+   "fieldtype": "Section Break",
+   "label": "Sales Order"
   },
   {
    "fieldname": "get_sales_order",
@@ -222,7 +230,7 @@
   {
    "fieldname": "remark",
    "fieldtype": "Small Text",
-   "label": "Remark"
+   "label": "Other Remark"
   },
   {
    "fieldname": "remove_sales_order",
@@ -235,12 +243,47 @@
    "hidden": 1,
    "label": "Company",
    "options": "Company"
+  },
+  {
+   "fieldname": "production_type",
+   "fieldtype": "Select",
+   "label": "Production Type",
+   "options": "Regular\nExport"
+  },
+  {
+   "fieldname": "excess_qty_allowed",
+   "fieldtype": "Int",
+   "label": "Excess Qty Allowed"
+  },
+  {
+   "fieldname": "design_remark",
+   "fieldtype": "Long Text",
+   "label": "Design Remark"
+  },
+  {
+   "fieldname": "glaze_and_body_remark",
+   "fieldtype": "Long Text",
+   "label": "Glaze and Body Remark"
+  },
+  {
+   "fieldname": "section_break_ofbqb",
+   "fieldtype": "Section Break",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "column_break_bfcdx",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "packing_and_sorting_remark",
+   "fieldtype": "Small Text",
+   "label": "Packing and Sorting Remark"
   }
  ],
  "index_web_pages_for_search": 1,
  "is_calendar_and_gantt": 1,
  "links": [],
- "modified": "2025-12-25 16:57:45.100071",
+ "modified": "2025-12-27 11:36:56.145812",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Manufacturing Plan",
