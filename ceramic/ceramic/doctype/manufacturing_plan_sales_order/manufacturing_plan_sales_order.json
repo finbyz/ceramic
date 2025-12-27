@@ -14,6 +14,8 @@
   "to_deliver_qty",
   "packing_type",
   "to_plan_qty",
+  "pcs_per_box",
+  "side_printing",
   "customer",
   "ordered_qty",
   "sales_order_item_ref"
@@ -92,12 +94,24 @@
    "fieldtype": "Float",
    "in_list_view": 1,
    "label": "To Deliver Qty"
+  },
+  {
+   "fieldname": "pcs_per_box",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Pcs Per Box"
+  },
+  {
+   "fieldname": "side_printing",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Side Printing"
   }
  ],
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-12-27 11:16:55.385115",
+ "modified": "2025-12-27 13:06:16.288161",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Manufacturing Plan Sales Order",

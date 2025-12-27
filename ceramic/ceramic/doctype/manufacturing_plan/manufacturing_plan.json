@@ -12,40 +12,42 @@
   "item_code",
   "item_group",
   "workstation",
+  "company",
   "column_break_dx0ib",
-  "time_per_unit",
+  "sequence",
   "status",
   "production_type",
-  "section_break_a3y0y",
-  "digital_box_status",
-  "digital_box_count",
-  "column_break_a616x",
-  "excess_qty_allowed",
-  "packing_box_status",
-  "packing_box_count",
+  "planned_date",
+  "section_break_p7h5z",
+  "time_per_unit",
+  "estimated_start_date_time",
+  "estimated_end_date_time",
+  "column_break_63zue",
+  "total_job_duration",
+  "actual_start_date_time",
+  "actual_end_date_time",
   "section_break_jdggr",
   "get_sales_order",
   "remove_sales_order",
   "sales_order",
   "section_break_foqfk",
   "additional_qty",
-  "sequence",
-  "estimated_start_date_time",
-  "actual_start_date_time",
+  "excess_qty_allowed",
   "column_break_lhtqn",
   "total_planned_qty",
-  "total_job_duration",
-  "planned_date",
-  "estimated_end_date_time",
-  "actual_end_date_time",
   "is_started",
-  "company",
+  "section_break_a3y0y",
+  "design_remark",
+  "packing_box_status",
+  "packing_box_count",
+  "column_break_a616x",
+  "digital_box_status",
+  "digital_box_count",
   "section_break_ofbqb",
   "glaze_and_body_remark",
-  "packing_and_sorting_remark",
+  "remark",
   "column_break_bfcdx",
-  "design_remark",
-  "remark"
+  "packing_and_sorting_remark"
  ],
  "fields": [
   {
@@ -240,9 +242,9 @@
   {
    "fieldname": "company",
    "fieldtype": "Link",
-   "hidden": 1,
    "label": "Company",
-   "options": "Company"
+   "options": "Company",
+   "read_only": 1
   },
   {
    "fieldname": "production_type",
@@ -256,13 +258,15 @@
    "label": "Excess Qty Allowed"
   },
   {
+   "default": "File & Master:\nRandom Face:",
    "fieldname": "design_remark",
-   "fieldtype": "Long Text",
+   "fieldtype": "Small Text",
    "label": "Design Remark"
   },
   {
+   "default": "Body Weight:\nThikness:\nGlaze:\nBack Side Logo:",
    "fieldname": "glaze_and_body_remark",
-   "fieldtype": "Long Text",
+   "fieldtype": "Small Text",
    "label": "Glaze and Body Remark"
   },
   {
@@ -278,12 +282,20 @@
    "fieldname": "packing_and_sorting_remark",
    "fieldtype": "Small Text",
    "label": "Packing and Sorting Remark"
+  },
+  {
+   "fieldname": "section_break_p7h5z",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_63zue",
+   "fieldtype": "Column Break"
   }
  ],
  "index_web_pages_for_search": 1,
  "is_calendar_and_gantt": 1,
  "links": [],
- "modified": "2025-12-27 11:36:56.145812",
+ "modified": "2025-12-27 13:03:15.181661",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Manufacturing Plan",

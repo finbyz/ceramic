@@ -271,7 +271,6 @@ class ManufacturingPlan(Document):
 
         # 1️⃣ If status is Planned → reset everything
         elif self.status == "Planned":
-            frappe.msgprint(f"Status is {now}")
             self.actual_start_date_time = None
             self.actual_end_date_time = None
 
