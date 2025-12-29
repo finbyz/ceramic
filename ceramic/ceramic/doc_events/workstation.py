@@ -43,17 +43,31 @@ def update_manufacturing_plans(workstation, item_group_capacity):
 
         new_time_per_unit = item_capacity_map.get(plan.item_group)
         if not new_time_per_unit:
-            default_item_group_capacity = frappe.db.get_value(
-                "Workstation", workstation, "default_item_group_capacity")
-            if plan.time_per_unit != default_item_group_capacity:
-                plan.time_per_unit = default_item_group_capacity
+            workstation_doc = frappe.get_doc(
+                "Workstation", workstation)
 
-                # # Optional: recalculate estimated times if method exists
-                # if hasattr(plan, "check_esitmated_datetimes"):
-                #     plan.check_esitmated_datetimes()
+            kinal_cycle_speed = workstation_doc.kinal_cycle_speed or 0
+            default_item_group_capacity = (
+                workstation_doc.default_item_group_capacity or 1
+            )
 
-                plan.save(ignore_permissions=True)
-                updated_count += 1
+            # Capacity margin handling
+            capacity_margin = workstation_doc.capacity_margin or 0
+            margin_factor = (
+                1 + (capacity_margin / 100)
+                if capacity_margin > 0
+                else 1
+            )
+
+            # Final calculation (safe from division by zero)
+            plan.time_per_unit = (
+                1440
+                * (kinal_cycle_speed / max(default_item_group_capacity, 1))
+                * margin_factor
+            )
+
+            plan.save(ignore_permissions=True)
+            updated_count += 1
 
         else:
             if plan.time_per_unit != new_time_per_unit:

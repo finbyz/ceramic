@@ -65,7 +65,13 @@ frappe.ui.form.on("Manufacturing Plan", {
           frappe.msgprint(
             `No matching item group found in Workstation ${frm.doc.workstation}.\nUsing Default Capacity.`
           );
-          frm.set_value("time_per_unit", doc.default_item_group_capacity);
+          (async () => {
+            const capacity = await calculate_default_capacity(
+              frm.doc.workstation
+            );
+            console.log("Per unit capacity:", capacity);
+            frm.set_value("time_per_unit", capacity);
+          })();
           frm.set_value("company", doc.company);
         }
       });
@@ -476,4 +482,23 @@ function open_remove_dialog(frm) {
 
   // now frm.doc.sales_order WILL have rows
   console.log("Inside dialog:", frm.doc.sales_order);
+}
+
+async function calculate_default_capacity(workstation) {
+  if (!workstation) return 0;
+
+  // Fetch Workstation document (async)
+  const doc = await frappe.db.get_doc("Workstation", workstation);
+
+  const kinal_cycle_speed = flt(doc.kinal_cycle_speed) || 0;
+  const capacity_margin = flt(doc.capacity_margin) || 0;
+  const default_capacity = flt(doc.default_item_group_capacity) || 1; // prevent divide by 0
+
+  const margin_factor = capacity_margin > 0 ? 1 + capacity_margin / 100 : 1;
+
+  // Per-unit capacity (per day, based on your formula)
+  const per_unit_capacity =
+    1440 * (kinal_cycle_speed / default_capacity) * margin_factor;
+
+  return per_unit_capacity;
 }
