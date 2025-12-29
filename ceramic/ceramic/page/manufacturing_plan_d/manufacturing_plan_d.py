@@ -60,10 +60,11 @@ def assign_sequence_by_workstation():
     # Step 1: Fetch Manufacturing Plan docs that are not completed
     docs = frappe.get_all(
         "Manufacturing Plan",
-        filters={"status": ["!=", "Completed"]},
+        filters={
+            "status": ["not in", ["Packing Completed", "Kiln Out"]]
+        },
         fields=["name", "workstation", "estimated_start_date_time"]
     )
-
     if not docs:
         frappe.logger().info("No Manufacturing Plan records found (not completed).")
         return
@@ -638,8 +639,8 @@ def remove_gap(workstation):
         current_start = current_end
 
     # persist changes
-    frappe.db.commit()
-    return "Completed: estimated datetimes updated"
+    # frappe.db.commit()
+    # return "Completed: estimated datetimes updated"
 
 
 def update_estimated_date_time_full_workstation(workstation):
@@ -740,9 +741,19 @@ def update_estimated_date_time_full_workstation(workstation):
         previous_end = doc.estimated_end_date_time
 
 
+def remove_completed_from_sequence(workstation):
+    frappe.db.sql("""
+        UPDATE `tabManufacturing Plan`
+        SET sequence = 0
+        WHERE workstation = %s
+          AND status IN ('Packing Completed', 'Kiln Out')
+    """, (workstation,))
+
+
 @frappe.whitelist()
 def fix_workstation_time_and_sequence(workstation):
     try:
+        remove_completed_from_sequence(workstation)
         remove_gap(workstation)
         update_estimated_date_time_full_workstation(workstation)
         assign_sequence_by_workstation()
