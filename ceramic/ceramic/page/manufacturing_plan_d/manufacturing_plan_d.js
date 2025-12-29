@@ -367,6 +367,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           "estimated_end_date_time",
           "estimated_start_date_time",
           "sequence",
+          "production_type",
         ],
         limit_page_length: 500,
       },
@@ -521,15 +522,26 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           style="background-color:${cardColor};">
         <div class="card-title">${doc.item_code || "(No Item Code)"}</div>
         <div class="card-detail">
-          <b>Status:</b> 
           <span class="status-pill ${statusClass}">${doc.status || "-"}</span>
         </div>
         <div class="card-detail hidden"><b>Item Group:</b> ${
           doc.item_group || "-"
         }</div>
-        <div class="card-detail"><b>Total Qty:</b> ${
-          doc.total_planned_qty || "-"
-        }</div>
+        <div class="card-detail"
+            style="display:flex !important;
+                    justify-content:space-between;
+                    align-items:center;
+                    width:100%;">
+
+          <span style="text-align:left;">
+            <b>Total Qty:</b> ${doc.total_planned_qty || "-"}
+          </span>
+
+          <span style="text-align:right; font-weight:500;">
+            ${doc.production_type || "-"}
+          </span>
+
+        </div>
         <div class="card-detail hidden"><b>Estimated Start:</b> ${formatDateTime(
           doc.estimated_start_date_time
         )}</div>
@@ -565,76 +577,127 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
 
           const doc = r.message;
 
-          // 🔹 Dialog WITHOUT title & primary action
+          // 🔹 Dialog WITHOUT title
           const d = new frappe.ui.Dialog({
-            title: `${doc.item_code} - ${doc.item_group}`,
+            title: "",
             size: "extra-large",
           });
 
           // =======================
-          // DETAILS (WITH ✏️ EDIT)
+          // HTML CONTENT
           // =======================
           let html = `
-        <div style="padding:16px; font-size:13px;">
+    <!-- 🔹 CUSTOM HEADER -->
+    <div style="
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      padding:12px 16px;
+      border-bottom:1px solid #e5e7eb;
+      margin:-15px -15px 16px -15px;
+      background:#f9fafb;
+    ">
+      <div style="font-size:14px; font-weight:600;">
+        ${doc.item_group || "-"} - ${doc.item_code || "-"}
+      </div>
 
-          <div style="
-            display:grid;
-            grid-template-columns:1fr 1fr;
-            gap:12px 48px;
-          ">
+      <div style="
+        font-size:12px;
+        font-weight:600;
+        padding:4px 12px;
+        border-radius:12px;
+        background:#e5e7eb;
+      ">
+        ${doc.status || "-"}
+      </div>
+    </div>
 
-            ${editableRow("Status", doc.status || "-", "status", "select", [
-              "Planned",
-              "⁠Sampling",
-              "⁠Matching Completed",
-              "⁠Running (digital)",
-              "⁠Kiln Out",
-              "⁠Packing Completed",
-            ])}
-
-            ${editableRow(
-              "Digital Box Status",
-              doc.digital_box_status || "-",
-              "digital_box_status",
-              "select",
-              ["Running", "Completed"]
-            )}
-
-            ${editableRow(
-              "Digital Box Count",
-              doc.digital_box_count ?? "-",
-              "digital_box_count",
-              "int"
-            )}
-
-            <div><b>Total Planned Qty:</b> ${doc.total_planned_qty ?? "-"}</div>
-
-            <div><b>Planned Date:</b> ${
-              doc.planned_date
-                ? frappe.format(doc.planned_date, { fieldtype: "Date" })
-                : "-"
-            }</div>
-
-            <div><b>Actual Start Date Time:</b> ${
-              doc.actual_start_date_time
-                ? frappe.format(doc.actual_start_date_time, {
-                    fieldtype: "Datetime",
-                  })
-                : "-"
-            }</div>
-
-            <div><b>Actual End Date Time:</b> ${
-              doc.actual_end_date_time
-                ? frappe.format(doc.actual_end_date_time, {
-                    fieldtype: "Datetime",
-                  })
-                : "-"
-            }</div>
-
-            <div><b>Remark:</b> ${doc.remark || "-"}</div>
-
+      <div style="padding:16px; font-size:13px;">
+        <div style="
+              display:flex;
+              justify-content:space-between;
+              align-items:center;
+              width:100%;
+            ">
+          <div>
+            <b>Production Type:: </b> ${doc.production_type ?? "-"}
           </div>
-      `;
+
+          <div>
+            <b>${
+              doc.estimated_start_date_time
+                ? frappe.format(doc.estimated_start_date_time, {
+                    fieldtype: "Datetime",
+                  })
+                : "-"
+            }</b>
+          </div>
+        </div>
+      </div>
+
+
+          <hr>
+
+      <div style="
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:12px 48px;
+      ">
+
+          
+
+        ${editableRow("Status", doc.status || "-", "status", "select", [
+          "Planned",
+          "⁠Sampling",
+          "⁠Matching Completed",
+          "⁠Running (digital)",
+          "⁠Kiln Out",
+          "⁠Packing Completed",
+        ])}
+
+        ${editableRow(
+          "Digital Box Status",
+          doc.digital_box_status || "-",
+          "digital_box_status",
+          "select",
+          ["Running", "Completed"]
+        )}
+
+        ${editableRow(
+          "Digital Box Count",
+          doc.digital_box_count ?? "-",
+          "digital_box_count",
+          "int"
+        )}
+
+        <div><b>Total Planned Qty:</b> ${doc.total_planned_qty ?? "-"}</div>
+
+        <div><b>Planned Date:</b> ${
+          doc.planned_date
+            ? frappe.format(doc.planned_date, { fieldtype: "Date" })
+            : "-"
+        }</div>
+
+        <div><b>Actual Start Date Time:</b> ${
+          doc.actual_start_date_time
+            ? frappe.format(doc.actual_start_date_time, {
+                fieldtype: "Datetime",
+              })
+            : "-"
+        }</div>
+
+        <div><b>Actual End Date Time:</b> ${
+          doc.actual_end_date_time
+            ? frappe.format(doc.actual_end_date_time, {
+                fieldtype: "Datetime",
+              })
+            : "-"
+        }</div>
+
+        <div><b>Remark:</b> ${doc.remark || "-"}</div>
+
+      </div>
+  `;
 
           // =======================
           // PACKING SUMMARY
@@ -649,81 +712,72 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             });
 
             html += `
-          <div style="margin-top:22px;">
-            <h4 style="margin-bottom:10px;">Packing Summary</h4>
+      <div style="margin-top:22px;">
+        <h4 style="margin-bottom:10px;">Packing Summary</h4>
 
-            <table style="width:100%; border-collapse:collapse;">
-              <thead>
-                <tr style="background:#f7f7f7;">
-                  <th style="padding:8px; border:1px solid #e8e8e8;">
-                    Packing Type
-                  </th>
-                  <th style="
-                    padding:8px;
-                    border:1px solid #e8e8e8;
-                    text-align:right;
-                  ">
-                    To Plan Qty
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                ${Object.entries(packingTypeMap)
-                  .map(
-                    ([type, qty], i) => `
-                      <tr style="background:${i % 2 ? "#fafafa" : "#fff"};">
-                        <td style="padding:8px; border:1px solid #e8e8e8;">
-                          ${type}
-                        </td>
-                        <td style="
-                          padding:8px;
-                          border:1px solid #e8e8e8;
-                          text-align:right;
-                        ">
-                          ${qty}
-                        </td>
-                      </tr>
-                    `
-                  )
-                  .join("")}
-              </tbody>
-            </table>
-          </div>
-        `;
+        <table style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="background:#f7f7f7;">
+              <th style="padding:8px; border:1px solid #e8e8e8;">
+                Packing Type
+              </th>
+              <th style="
+                padding:8px;
+                border:1px solid #e8e8e8;
+                text-align:right;
+              ">
+                To Plan Qty
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            ${Object.entries(packingTypeMap)
+              .map(
+                ([type, qty], i) => `
+                  <tr style="background:${i % 2 ? "#fafafa" : "#fff"};">
+                    <td style="padding:8px; border:1px solid #e8e8e8;">
+                      ${type}
+                    </td>
+                    <td style="
+                      padding:8px;
+                      border:1px solid #e8e8e8;
+                      text-align:right;
+                    ">
+                      ${qty}
+                    </td>
+                  </tr>
+                `
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
           }
 
           // =======================
-          // CUSTOM FOOTER (TITLE + BUTTON)
+          // FOOTER
           // =======================
           html += `
-          <div style="
-            margin-top:28px;
-            padding-top:12px;
-            border-top:1px solid #e5e7eb;
-            display:flex;
-            align-items:center;
-            justify-content:space-between;
-          ">
-
-            <div style="
-              font-size:12px;
-              font-weight:200;
-              color:#374151;
-            ">
-              Manufacturing Plan: ${doc.name}
-            </div>
-
-            <button
-              class="btn btn-primary btn-sm"
-              id="open-full-form"
-            >
-              Open Full Form
-            </button>
-
-          </div>
-
+      <div style="
+        margin-top:28px;
+        padding-top:12px;
+        border-top:1px solid #e5e7eb;
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+      ">
+        <div style="font-size:12px; color:#374151;">
+          Manufacturing Plan: ${doc.name}
         </div>
-      `;
+
+        <button class="btn btn-primary btn-sm" id="open-full-form">
+          Open Full Form
+        </button>
+      </div>
+
+    </div>
+  `;
 
           d.show();
           d.$wrapper.find(".modal-body").html(html);
@@ -761,12 +815,12 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
               });
             } else {
               input = $(`
-            <input
-              type="${type === "int" ? "number" : "text"}"
-              class="form-control form-control-sm"
-              value="${current}"
-            >
-          `);
+        <input
+          type="${type === "int" ? "number" : "text"}"
+          class="form-control form-control-sm"
+          value="${current}"
+        >
+      `);
             }
 
             wrapper.find(".value").replaceWith(input);
