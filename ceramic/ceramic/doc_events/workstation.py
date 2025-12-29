@@ -43,17 +43,28 @@ def update_manufacturing_plans(workstation, item_group_capacity):
 
         new_time_per_unit = item_capacity_map.get(plan.item_group)
         if not new_time_per_unit:
-            continue  # Skip if no capacity defined for this item group
+            default_item_group_capacity = frappe.db.get_value(
+                "Workstation", workstation, "default_item_group_capacity")
+            if plan.time_per_unit != default_item_group_capacity:
+                plan.time_per_unit = default_item_group_capacity
 
-        if plan.time_per_unit != new_time_per_unit:
-            plan.time_per_unit = new_time_per_unit
+                # # Optional: recalculate estimated times if method exists
+                # if hasattr(plan, "check_esitmated_datetimes"):
+                #     plan.check_esitmated_datetimes()
 
-            # # Optional: recalculate estimated times if method exists
-            # if hasattr(plan, "check_esitmated_datetimes"):
-            #     plan.check_esitmated_datetimes()
+                plan.save(ignore_permissions=True)
+                updated_count += 1
 
-            plan.save(ignore_permissions=True)
-            updated_count += 1
+        else:
+            if plan.time_per_unit != new_time_per_unit:
+                plan.time_per_unit = new_time_per_unit
+
+                # # Optional: recalculate estimated times if method exists
+                # if hasattr(plan, "check_esitmated_datetimes"):
+                #     plan.check_esitmated_datetimes()
+
+                plan.save(ignore_permissions=True)
+                updated_count += 1
 
     update_estimated_date_time_full_workstation(workstation)
 
