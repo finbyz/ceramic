@@ -198,6 +198,13 @@ class ManufacturingPlan(Document):
         if self.status not in ["⁠Kiln Out", "Packing Completed"]:
             self.sequence = 0
 
+        if self.digital_box_status == "Running":
+            self.status = "⁠Running (digital)"
+        elif self.digital_box_status == "Completed":
+            self.status = "Kiln Out"
+        else:
+            pass
+
     def check_esitmated_datetimes(self):
         # calculate total duration
         if self.total_planned_qty and self.time_per_unit:

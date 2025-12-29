@@ -19,15 +19,13 @@ frappe.ui.form.on("Manufacturing Plan", {
     }
   },
   digital_box_status: function (frm) {
-    if (frm.doc.digital_box_status == "Completed") {
-      frm.doc.status = "⁠Kiln Out";
-
-      frm.refresh_field("status");
-    } else if (frm.doc.digital_box_status == "Running") {
-      frm.doc.status = "⁠Running (digital)";
-
-      frm.refresh_field("status");
-    }
+    // if (frm.doc.digital_box_status == "Completed") {
+    //   frm.doc.status = "⁠Kiln Out";
+    //   frm.refresh_field("status");
+    // } else if (frm.doc.digital_box_status == "Running") {
+    //   frm.doc.status = "⁠Running (digital)";
+    //   frm.refresh_field("status");
+    // }
   },
   status: function (frm) {
     if (frm.doc.status == "Running on Line") {
