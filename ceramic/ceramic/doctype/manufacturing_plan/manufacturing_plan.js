@@ -3,6 +3,14 @@
 
 frappe.ui.form.on("Manufacturing Plan", {
   refresh: function (frm) {
+
+    frm.set_df_property("sales_order", "cannot_add_rows", true);
+    frm.set_df_property("sales_order", "cannot_delete_rows", true);
+    frm.set_df_property("sales_order", "cannot_delete_all_rows", true);
+
+    // 2. Force hide using CSS selectors (as a fallback for persistent buttons)
+    frm.fields_dict['sales_order'].grid.wrapper.find('.grid-add-row').hide();
+    frm.fields_dict['sales_order'].grid.wrapper.find('.grid-remove-rows').hide();
     // Check if the document is submitted
     if (frm.doc.is_started) {
       frm.add_custom_button(__("Finish Manufacturing"), function () {
@@ -28,14 +36,19 @@ frappe.ui.form.on("Manufacturing Plan", {
     // }
   },
   status: function (frm) {
-    if (frm.doc.status == "Running on Line") {
+    if (frm.doc.status == "⁠Running (digital)") {
       frm.doc.digital_box_status = "Running";
 
       frm.refresh_field("digital_box_status");
-    } else if (frm.doc.status == "Completed") {
+    } else if (frm.doc.status == "⁠Kiln Out") {
       frm.doc.digital_box_status = "Completed";
 
       frm.refresh_field("digital_box_status");
+    }
+    else if (frm.doc.status == "⁠Packing Completed") {
+      frm.doc.packing_box_status = "Completed";
+
+      frm.refresh_field("packing_box_status");
     }
   },
   // packing_box_status: function (frm) {
@@ -117,17 +130,16 @@ frappe.ui.form.on("Manufacturing Plan", {
       rows.forEach((r) => {
         html += `
                 <tr data-name="${r.name}">
-                    <td><input type="checkbox" class="so_row_chk" data-name="${
-                      r.name
-                    }" /></td>
+                    <td><input type="checkbox" class="so_row_chk" data-name="${r.name
+          }" /></td>
                     <td>${frappe.utils.escape_html(r.sales_order || "")}</td>
                     <td>${frappe.utils.escape_html(
-                      r.sales_order_item_ref || ""
-                    )}</td>
+            r.sales_order_item_ref || ""
+          )}</td>
                     <td>${frappe.utils.escape_html(r.ordered_qty || "0")}</td>
                     <td>${frappe.utils.escape_html(
-                      r.to_plan_qty || r.pending_qty || "0"
-                    )}</td>
+            r.to_plan_qty || r.pending_qty || "0"
+          )}</td>
                 </tr>`;
       });
       html += `</tbody></table></div>`;
@@ -161,11 +173,11 @@ frappe.ui.form.on("Manufacturing Plan", {
             const row = frm.doc.sales_order.find((r) => r.name === name);
             return row
               ? {
-                  name: row.name,
-                  idx: row.idx,
-                  sales_order_item_ref: row.sales_order_item_ref,
-                  to_plan_qty: row.to_plan_qty,
-                }
+                name: row.name,
+                idx: row.idx,
+                sales_order_item_ref: row.sales_order_item_ref,
+                to_plan_qty: row.to_plan_qty,
+              }
               : null;
           })
           .filter(Boolean);

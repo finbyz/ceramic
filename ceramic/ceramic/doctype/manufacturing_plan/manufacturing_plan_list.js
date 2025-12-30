@@ -1,21 +1,52 @@
 frappe.listview_settings["Manufacturing Plan"] = {
+  // formatters: {
+  //   status(val) {
+  //     const colors = {
+  //       "Planned": "grey",
+  //       "Sampling": "orange",
+  //       "Matching Completed": "green",
+  //       "Running (digital)": "blue",
+  //       "Kiln Out": "purple",
+  //       "Packing Completed": "darkgreen",
+  //     };
+
+  //     return `
+  //       <span class="indicator-pill ${colors[val] || "grey"}">
+  //         ${__(val)}
+  //       </span>
+  //     `;
+  //   },
+  // },
+
+  get_indicator: function (doc) {
+    if (doc.status === "Planned") {
+      return [__(doc.status), "grey", "status,=," + doc.status];
+    } else if (doc.status === "⁠Sampling") {
+      return [__(doc.status), "yellow", "status,=," + doc.status];
+    } else if (doc.status === "⁠Matching Completed") {
+      return [__(doc.status), "orange", "status,=," + doc.status];
+    } else if (doc.status === "⁠Running (digital)") {
+      return [__(doc.status), "blue", "status,=," + doc.status];
+    } else if (doc.status === "⁠Kiln Out") {
+      return [__(doc.status), "green", "status,=," + doc.status];
+    } else if (doc.status === "⁠Packing Completed") {
+      return [__(doc.status), "green", "status,=," + doc.status];
+    }
+  },
   onload(listview) {
-    console.log("listview onload for", listview.doctype);
 
     // Wait a bit to ensure the actions menu is ready
     setTimeout(() => {
-      console.log("Registering Update Sequence action");
+
       try {
         listview.page.add_actions_menu_item(__("Update Sequence"), () => {
-          console.log("Update Sequence clicked");
           open_update_sequence_dialog(listview);
         });
         listview.page.add_actions_menu_item(__("Auto Correct Sequence"), () => {
-          console.log("Update Sequence clicked");
           open_refresh_sequence_dialog(listview);
         });
       } catch (e) {
-        console.error("Failed to add actions menu item:", e);
+
       }
     }, 250);
   },
@@ -33,7 +64,7 @@ function htmlEscape(str) {
 
 function open_refresh_sequence_dialog(listview) {
   const selected = listview.get_checked_items();
-  console.log("selected rows:", selected);
+
 
   if (!selected || !selected.length) {
     frappe.msgprint(__("Please select at least one document."));
@@ -41,7 +72,7 @@ function open_refresh_sequence_dialog(listview) {
   }
 
   const names = selected.map((s) => s.name || s._name);
-  console.log("names:", names);
+
 
   // Create dialog
   const d = new frappe.ui.Dialog({
@@ -60,7 +91,7 @@ function open_refresh_sequence_dialog(listview) {
       const data = d.get_values();
       if (!data) return;
 
-      console.log("Processing with value:", data.sequence);
+
 
       frappe.call({
         method:
@@ -69,12 +100,12 @@ function open_refresh_sequence_dialog(listview) {
           workstation: data.workstation,
         },
         callback: (r) => {
-          console.log("Server response:", r);
+
           frappe.msgprint(r.message || __("Done"));
           listview.refresh();
         },
         error: (err) => {
-          console.error("Backend error", err);
+
           frappe.msgprint({
             title: __("Error"),
             message: __("Server error occurred"),

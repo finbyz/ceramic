@@ -20,6 +20,7 @@ class ManufacturingPlan(Document):
         self.check_esitmated_datetimes()
         self.update_manufacturing_plan()
         self.check_plan_status()
+        self.set_pcs_per_box()
         frappe.enqueue(
             method="ceramic.ceramic.page.manufacturing_plan_d.manufacturing_plan_d.fix_workstation_time_and_sequence",
             queue="short",
@@ -166,6 +167,38 @@ class ManufacturingPlan(Document):
 
             fix_workstation_time_and_sequence(self.workstation)
 
+    def set_pcs_per_box(self):
+        try:
+            # 1. Fetch the value
+            pcs_per_box = frappe.db.get_value(
+                "Item Group", self.item_group, "tile_per_box")
+
+            # Log if the Item Group or value is missing
+            if not self.item_group:
+                frappe.log_error(
+                    f"Item Group is missing for {self.name}", "set_pcs_per_box Error")
+                return
+
+            if pcs_per_box:
+                rows = self.get("sales_order")
+
+                if not rows:
+                    frappe.log_error(
+                        f"No rows found in sales_order child table for {self.name}", "set_pcs_per_box Warning")
+
+                for order in rows:
+                    # Checks for None, 0, or False
+                    if not order.pcs_per_box:
+                        order.pcs_per_box = pcs_per_box
+            else:
+                frappe.log_error(
+                    f"No tile_per_box found for Item Group: {self.item_group}", "set_pcs_per_box Missing Value")
+
+        except Exception as e:
+            # This captures the full traceback and saves it to the Error Log DocType
+            frappe.log_error(
+                title="set_pcs_per_box Execution Failed", message=frappe.get_traceback())
+
     def check_time_per_unit(self):
         if not self.time_per_unit and self.workstation:
             workstation = frappe.get_doc("Workstation", self.workstation)
@@ -195,15 +228,18 @@ class ManufacturingPlan(Document):
                 )
 
     def check_plan_status(self):
-        if self.status not in ["⁠Kiln Out", "Packing Completed"]:
-            self.sequence = 0
-
         if self.digital_box_status == "Running":
             self.status = "⁠Running (digital)"
         elif self.digital_box_status == "Completed":
-            self.status = "Kiln Out"
+            self.status = "⁠Kiln Out"
+
+        if self.packing_box_status == "Completed":
+            self.status = "⁠Packing Completed"
         else:
             pass
+
+        if self.status in ["⁠Kiln Out", "Packing Completed"]:
+            self.sequence = 0
 
     def check_esitmated_datetimes(self):
         # calculate total duration

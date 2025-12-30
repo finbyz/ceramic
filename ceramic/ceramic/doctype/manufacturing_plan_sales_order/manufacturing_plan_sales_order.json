@@ -27,14 +27,16 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Sales Order",
-   "options": "Sales Order"
+   "options": "Sales Order",
+   "read_only": 1
   },
   {
    "fieldname": "sales_order_item_ref",
    "fieldtype": "Data",
    "hidden": 1,
    "in_list_view": 1,
-   "label": "Sales Order Item Ref"
+   "label": "Sales Order Item Ref",
+   "read_only": 1
   },
   {
    "columns": 1,
@@ -42,14 +44,16 @@
    "fieldtype": "Float",
    "hidden": 1,
    "in_list_view": 1,
-   "label": "Ordered Qty"
+   "label": "Ordered Qty",
+   "read_only": 1
   },
   {
    "columns": 1,
    "fieldname": "to_plan_qty",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "To Plan Qty"
+   "label": "To Plan Qty",
+   "read_only": 1
   },
   {
    "columns": 1,
@@ -57,7 +61,8 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Packing Type",
-   "options": "Packing Type"
+   "options": "Packing Type",
+   "read_only": 1
   },
   {
    "fieldname": "customer",
@@ -65,35 +70,40 @@
    "hidden": 1,
    "in_list_view": 1,
    "label": "Customer",
-   "options": "Customer"
+   "options": "Customer",
+   "read_only": 1
   },
   {
    "columns": 3,
    "fieldname": "sales_order_title",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Sales Order Title"
+   "label": "Sales Order Title",
+   "read_only": 1
   },
   {
    "columns": 1,
    "fieldname": "date",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "Date"
+   "label": "Date",
+   "read_only": 1
   },
   {
    "columns": 1,
    "fieldname": "delivery_date",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "Delivery Date"
+   "label": "Delivery Date",
+   "read_only": 1
   },
   {
    "columns": 1,
    "fieldname": "to_deliver_qty",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "To Deliver Qty"
+   "label": "To Deliver Qty",
+   "read_only": 1
   },
   {
    "fieldname": "pcs_per_box",
@@ -111,7 +121,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2025-12-27 13:06:16.288161",
+ "modified": "2025-12-30 14:04:12.997519",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Manufacturing Plan Sales Order",
