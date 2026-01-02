@@ -14,7 +14,7 @@ from ceramic.ceramic.page.manufacturing_plan_d.manufacturing_plan_d import updat
 
 class ManufacturingPlan(Document):
     def validate(self):
-        self.check_actual_date_time()
+        # self.check_actual_date_time()
         self.set_plan_sequence()
         self.check_time_per_unit()
         self.check_esitmated_datetimes()
@@ -320,7 +320,7 @@ class ManufacturingPlan(Document):
         now = now_datetime()
 
         # 2️⃣ Set actual start time once when moving out of Planned
-        if self.status == "Running (digital)":
+        if self.status == "⁠Running (digital)":
             self.actual_start_date_time = now
 
         # 3️⃣ Set actual end time only once when Completed
@@ -1131,6 +1131,7 @@ def update_estimated_date_time(workstation):
 
         # Update the document (db_update saves without explicit commit)
         doc = frappe.get_doc("Manufacturing Plan", plan["name"])
+        frappe.msgprint(str(current_start))
         doc.estimated_start_date_time = current_start
         doc.estimated_end_date_time = end_time
         doc.db_update()
@@ -1271,32 +1272,42 @@ def fetch_manufacturing_plans(references):
 
 
 @frappe.whitelist()
-def get_workstations_by_company(doctype=None, txt=None, searchfield=None, start=None, page_len=None, filters=None):
-    # 1. Get the list of allowed companies for the current user
-    user_companies = frappe.get_all("User Permission",
-                                    filters={
-                                        "user": frappe.session.user, "allow": "Company"},
-                                    fields=["for_value"]
-                                    )
-    allowed_companies = [d.for_value for d in user_companies]
+def get_workstations_by_company(
+    doctype=None,
+    txt=None,
+    searchfield=None,
+    start=None,
+    page_len=None,
+    filters=None,
+):
+    # 1️⃣ Fetch user company permissions
+    user_companies = frappe.get_all(
+        "User Permission",
+        filters={
+            "user": frappe.session.user,
+            "allow": "Company",
+        },
+        pluck="for_value",
+    )
 
-    # 2. Logic for Administrator vs Regular User
     query_filters = {}
-    if frappe.session.user != "Administrator":
-        if not allowed_companies:
-            return []  # No permissions, return nothing
-        query_filters["company"] = ["in", allowed_companies]
 
-    # 3. Handle the search text (typing in the link field)
+    # 2️⃣ Apply company filter ONLY when:
+    # - user is NOT Administrator
+    # - AND user HAS company permissions
+    if frappe.session.user != "Administrator" and user_companies:
+        query_filters["company"] = ["in", user_companies]
+
+    # 3️⃣ Handle search text
     if txt:
         query_filters["name"] = ["like", f"%{txt}%"]
 
-    # 4. Fetch Workstations
-    # Link fields expect a list of lists: [['Name1'], ['Name2']]
-    workstations = frappe.get_all("Workstation",
-                                  filters=query_filters,
-                                  fields=["name"],
-                                  as_list=True
-                                  )
-
-    return workstations
+    # 4️⃣ Fetch Workstations (Link field format)
+    return frappe.get_all(
+        "Workstation",
+        filters=query_filters,
+        fields=["name"],
+        as_list=True,
+        start=start,
+        page_length=page_len,
+    )
