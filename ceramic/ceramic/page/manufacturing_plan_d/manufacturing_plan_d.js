@@ -87,11 +87,17 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
 
   const field_area = $("#field-area").addClass("flex flex-wrap gap-4");
 
-  // Workstation field
+  // frappe.db.get_value("Item", doc.item_code, "item_design", function (res) {
+  //   const item_design = res?.item_design || "-";
+  //   const item_group = doc.item_group || "-";
+
+  //   d.$wrapper
+  //     .find("#item-design-header")
+  //     .text(`${item_design} [${item_group}]`);
+  // });
+
   const workstation_field = frappe.ui.form.make_control({
-    parent: $('<div class="w-1/3 min-w-[250px] p-2"></div>').appendTo(
-      "#field-area"
-    ),
+    parent: $('<div class="w-1/3 min-w-[250px] p-2"></div>').appendTo("#field-area"),
     df: {
       fieldtype: "Link",
       fieldname: "workstation",
@@ -100,7 +106,34 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
       reqd: 1,
     },
   });
+
   workstation_field.make_input();
+
+  // Part A: Link Query Filter
+  workstation_field.get_query = () => {
+    return {
+      query: "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.get_workstations_by_company",
+    };
+  };
+
+  // Part B: Fetch and Set Default
+  frappe.call({
+    method: "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.get_workstations_by_company",
+    args: {
+      txt: "" // Pass empty string to get all allowed workstations
+    },
+    callback: function (r) {
+      if (r.message && r.message.length === 1) {
+        // result is usually [['Workstation Name']]
+        let value = Array.isArray(r.message[0]) ? r.message[0][0] : r.message[0];
+        workstation_field.set_value(value);
+        workstation_field.refresh();
+        let start_date = start_date_field.get_value();
+        load_dashboard_data(page, value, start_date);
+      }
+    }
+  });
+
   workstation_field.refresh();
 
   // ✅ Refresh button → reload dashboard data
@@ -252,6 +285,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
   if (workstation_field.get_value()) {
     refresh_dashboard();
   }
+
 
   function load_dashboard_data(
     page,
@@ -602,11 +636,13 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
       margin:-15px -15px 16px -15px;
       background:#f9fafb;
     ">
-      <div style="font-size:14px; font-weight:600;">
-        ${doc.item_code || "-"} - ${doc.item_group || "-"}
+
+    <div id="item-design-header"
+           style="font-size:14px; font-weight:600;">
+        Loading...
       </div>
 
-      <div style="
+    <div style="
         font-size:12px;
         font-weight:600;
         padding:4px 12px;
@@ -832,6 +868,15 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
 
           d.show();
           d.$wrapper.find(".modal-body").html(html);
+
+          frappe.db.get_value("Item", doc.item_code, "item_design", function (res) {
+            const item_design = res?.item_design || "-";
+            const item_group = doc.item_group || "-";
+
+            d.$wrapper
+              .find("#item-design-header")
+              .text(`${item_design} [${item_group}]`);
+          });
 
           // =======================
           // OPEN FULL FORM

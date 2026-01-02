@@ -131,7 +131,8 @@ app_include_js = ["ceramic.bundle.js"]
 doctype_list_js = {
     "Pick List": "public/js/doctype_js/pick_list_list.js",
     "Sales Order": "public/js/doctype_js/sales_order_list.js",
-    "Workstation": "public/js/doctype_js/workstation.js"
+    "Workstation": "public/js/doctype_js/workstation.js",
+    "Workstation": "public/js/doctype_js/workstation_list.js"
 }
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}

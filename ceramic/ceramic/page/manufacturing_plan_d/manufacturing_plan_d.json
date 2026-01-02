@@ -4,7 +4,7 @@
  "docstatus": 0,
  "doctype": "Page",
  "idx": 0,
- "modified": "2025-12-31 09:44:42.733451",
+ "modified": "2025-12-31 12:29:51.324656",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "manufacturing-plan-d",
@@ -13,6 +13,12 @@
  "roles": [
   {
    "role": "Manufacturing Dashboard User"
+  },
+  {
+   "role": "Manufacturing Manager"
+  },
+  {
+   "role": "Manufacturing User"
   }
  ],
  "script": null,

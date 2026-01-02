@@ -240,6 +240,11 @@ class ManufacturingPlan(Document):
 
         if self.status in ["⁠Kiln Out", "Packing Completed"]:
             self.sequence = 0
+            self.estimated_end_date_time = now_datetime()
+            fix_workstation_time_and_sequence(self.workstation)
+        if self.status == "⁠Running (digital)":
+            self.estimated_start_date_time = now_datetime()
+            fix_workstation_time_and_sequence(self.workstation)
 
     def check_esitmated_datetimes(self):
         # calculate total duration
@@ -1263,3 +1268,35 @@ def fetch_manufacturing_plans(references):
         "total_plans": len(data),
         "data": data
     }
+
+
+@frappe.whitelist()
+def get_workstations_by_company(doctype=None, txt=None, searchfield=None, start=None, page_len=None, filters=None):
+    # 1. Get the list of allowed companies for the current user
+    user_companies = frappe.get_all("User Permission",
+                                    filters={
+                                        "user": frappe.session.user, "allow": "Company"},
+                                    fields=["for_value"]
+                                    )
+    allowed_companies = [d.for_value for d in user_companies]
+
+    # 2. Logic for Administrator vs Regular User
+    query_filters = {}
+    if frappe.session.user != "Administrator":
+        if not allowed_companies:
+            return []  # No permissions, return nothing
+        query_filters["company"] = ["in", allowed_companies]
+
+    # 3. Handle the search text (typing in the link field)
+    if txt:
+        query_filters["name"] = ["like", f"%{txt}%"]
+
+    # 4. Fetch Workstations
+    # Link fields expect a list of lists: [['Name1'], ['Name2']]
+    workstations = frappe.get_all("Workstation",
+                                  filters=query_filters,
+                                  fields=["name"],
+                                  as_list=True
+                                  )
+
+    return workstations

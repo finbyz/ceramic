@@ -1,23 +1,4 @@
 frappe.listview_settings["Manufacturing Plan"] = {
-  // formatters: {
-  //   status(val) {
-  //     const colors = {
-  //       "Planned": "grey",
-  //       "Sampling": "orange",
-  //       "Matching Completed": "green",
-  //       "Running (digital)": "blue",
-  //       "Kiln Out": "purple",
-  //       "Packing Completed": "darkgreen",
-  //     };
-
-  //     return `
-  //       <span class="indicator-pill ${colors[val] || "grey"}">
-  //         ${__(val)}
-  //       </span>
-  //     `;
-  //   },
-  // },
-
   get_indicator: function (doc) {
     if (doc.status === "Planned") {
       return [__(doc.status), "grey", "status,=," + doc.status];
@@ -50,6 +31,31 @@ frappe.listview_settings["Manufacturing Plan"] = {
       }
     }, 250);
   },
+
+  refresh: function (listview) {
+    if (frappe.session.user !== "Administrator") {
+
+      if (frappe.user_roles.includes("Manufacturing Dashboard User")) {
+        // 1. Hide the entire list of documents
+        listview.$page.find('.layout-main-section').hide();
+
+        // 2. Show a custom message so the screen isn't just broken
+        if (!$('.no-permission-msg').length) {
+          listview.$page.find('.page-content').append(`
+                    <div class="no-permission-msg" style="text-align: center; margin-top: 100px;">
+                        <h3>Access Restricted</h3>
+                        <p>You are authorized to view the Dashboard only.</p>
+                    </div>
+                `);
+        }
+
+        // 3. Hide the 'New' button and filter area
+        listview.$page.find('.primary-action').hide();
+        listview.$page.find('.filter-area').hide();
+      }
+      return;
+    }
+  }
 };
 
 function htmlEscape(str) {
