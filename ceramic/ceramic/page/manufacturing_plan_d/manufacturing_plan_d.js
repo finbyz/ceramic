@@ -358,6 +358,12 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           .status-completed {
             background-color: #28a745; /* green */
           }
+          .production-type-Regular{
+            background-color: #6c757d; /* grey */
+          }
+          .production-type-Export{
+            background-color: #B87C4C; /* grey */
+          }
           .empty-column { color:#adb5bd; font-size:12px; text-align:center; padding:20px; font-style:italic; }
           /* calendar specific */
           .calendar-header { display:grid; background:#f8f9fb; text-align:center; font-weight:600; border-bottom:1px solid #e0e0e0; color:#555; }
@@ -573,10 +579,10 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
                     width:100%;">
 
           <span style="text-align:left;">
-            <b>Total Qty:</b> ${doc.total_planned_qty || "-"}
+            <b>Qty:</b> ${doc.total_planned_qty || "-"}
           </span>
 
-          <span style="text-align:right; font-weight:500;">
+          <span class="status-pill  production-type-${doc.production_type}" style="text-align:right; font-weight:500;">
             ${doc.production_type || "-"}
           </span>
 

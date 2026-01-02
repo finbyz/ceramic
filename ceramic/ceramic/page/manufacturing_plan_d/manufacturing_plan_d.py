@@ -731,10 +731,12 @@ def update_estimated_date_time_full_workstation(workstation):
             duration_seconds = 0
 
         end_time = current_start + timedelta(seconds=duration_seconds)
+        planned_date = current_start.date()
 
         # Update the document (db_update saves without explicit commit)
         doc.estimated_start_date_time = current_start
         doc.estimated_end_date_time = end_time
+        doc.planned_date = planned_date
         doc.db_update()
 
         # Set previous_end for next iteration (use the saved doc's end)
