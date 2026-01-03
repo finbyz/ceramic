@@ -671,7 +671,8 @@ def update_estimated_date_time_full_workstation(workstation):
             "planned_date",
             "sequence",
         ],
-        filters={"workstation": workstation, },
+        filters={"workstation": workstation, "status": [
+            "NOT IN", ["Packing Completed", "Kiln Out"]], },
         order_by="sequence asc"
     )
 

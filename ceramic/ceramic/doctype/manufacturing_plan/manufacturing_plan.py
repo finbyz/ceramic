@@ -327,9 +327,16 @@ class ManufacturingPlan(Document):
         elif self.status == "⁠Kiln Out":
             if not self.actual_end_date_time:
                 self.actual_end_date_time = now
+
+            # Change starts here
             if not self.actual_start_date_time:
-                self.actual_start_date_time = now - \
-                    timedelta(seconds=self.total_job_duration or 0)
+                # Option A: Set start time to Now as well (Start/End same time)
+                self.actual_start_date_time = now
+
+                # Option B: Or simply do nothing, leaving start time empty
+                # pass
+            # Change ends here
+
             rearrange_after_completer(self)
 
         # 1️⃣ If status is Planned → reset everything
