@@ -1,3 +1,4 @@
+from frappe.utils import get_datetime, flt
 from decimal import Decimal
 from frappe.utils import nowdate, get_datetime
 from datetime import datetime, date, timedelta
@@ -110,7 +111,8 @@ def push_pending_plans_forward():
     # Fetch all active plans with planned_date < today
     plans = frappe.get_all(
         "Manufacturing Plan",
-        filters={"status": ["!=", "Completed"], "planned_date": ["<", today]},
+        filters={"status": ["!=", "⁠Packing Completed"],
+                 "planned_date": ["<", today]},
         fields=[
             "name",
             "workstation",
@@ -215,7 +217,7 @@ def pull_future_plans_to_today():
     plans = frappe.get_all(
         "Manufacturing Plan",
         filters={
-            "status": ["!=", "Completed"],
+            "status": ["not in", ["⁠Packing Completed", "⁠Kiln Out"]],
             "planned_date": [">", today]
         },
         fields=[
@@ -293,7 +295,7 @@ def moved_forward_support(card_name, from_date, to_date, from_index, to_index, d
     if workstation:
         filters["workstation"] = workstation
     filters["planned_date"] = to_date
-    filters['status'] = ['!=', 'Completed']
+    filters['status'] = ["not in", ["⁠Packing Completed", "⁠Kiln Out"]]
 
     # --- Fetch all cards for that date, ordered by start time
     existing_cards = frappe.get_all(
@@ -385,12 +387,8 @@ def recalculate_sequence(workstation):
             estimated_start_date_time
     """, (workstation,), as_dict=True)
 
-    frappe.msgprint(str(all_plans))
-
     seq = 1
     for plan in all_plans:
-        frappe.msgprint(
-            f"{plan.get('name')} - Old Sequence {plan.get('name')} - New Sequence {seq}")
         frappe.db.set_value("Manufacturing Plan",
                             plan.get('name'), "sequence", seq)
         seq += 1
@@ -458,8 +456,6 @@ def update_estimated_date_time(planned_date, workstation):
     )
 
     for idx, plan in enumerate(all_plans):
-        # frappe.msgprint(
-        #     f"Name {plan['name']} - sequence {plan.get('sequence')}")
 
         # Determine current_start
         if idx == 0:
@@ -531,8 +527,6 @@ def Update_estimated_date_time_per_day(planned_date):
 
         current_start = end_time
 
-    frappe.msgprint(", ".join(timeline_output))
-
 
 def normalize_date(date_str):
     """Ensure date is always parsed as YYYY-MM-DD."""
@@ -564,7 +558,7 @@ def remove_gap(workstation):
         FROM
             `tabManufacturing Plan`
         WHERE
-            status != 'Completed'
+            status NOT IN ( "⁠Packing Completed", "⁠Kiln Out")
             AND workstation = %s
         ORDER BY
             sequence ASC
@@ -618,8 +612,8 @@ def remove_gap(workstation):
                 write_end = True
 
         if plan.get('name') == 'MFP-00018':
-            frappe.msgprint(f"{write_start} - {write_end}")
-        # Update db (use set_value so we don't load full doc)
+            pass
+            # Update db (use set_value so we don't load full doc)
         if write_start:
             frappe.db.set_value("Manufacturing Plan", name,
                                 "estimated_start_date_time", current_start, update_modified=False)
@@ -733,7 +727,6 @@ def update_estimated_date_time_full_workstation(workstation):
 
         end_time = current_start + timedelta(seconds=duration_seconds)
         planned_date = current_start.date()
-        frappe.msgprint(str(current_start))
 
         # Update the document (db_update saves without explicit commit)
         doc.estimated_start_date_time = current_start
@@ -764,3 +757,76 @@ def fix_workstation_time_and_sequence(workstation):
     except Exception as e:
         frappe.log_error(
             f"Error in fix_workstation_time_and_sequence: {str(e)}")
+
+
+@frappe.whitelist()
+def update_estimated_datetime_inverted(workstation=None):
+    """
+    Update estimated_start_date_time and estimated_end_date_time
+    in inverted order for Manufacturing Plans having status
+    Kiln Out or Packing Completed.
+    """
+
+    if not workstation:
+        frappe.throw("Workstation is required")
+
+    # 1️⃣ Fetch plans in inverted order (last first)
+    plans = frappe.get_all(
+        "Manufacturing Plan",
+        filters={
+            "workstation": workstation,
+            "status": ["in", ["Kiln Out", "Packing Completed"]],
+        },
+        fields=[
+            "name",
+            "estimated_start_date_time",
+            "estimated_end_date_time",
+            "total_job_duration",  # in minutes
+        ],
+        order_by="estimated_end_date_time desc",
+    )
+
+    if not plans:
+        return "No records found"
+
+    previous_start_time = get_datetime("2025-12-12 00:00:00")
+
+    for i, row in enumerate(plans):
+        doc = frappe.get_doc("Manufacturing Plan", row.name)
+
+        duration_minutes = flt(doc.total_job_duration or 0)
+        if duration_minutes <= 0:
+            continue
+
+        duration = timedelta(minutes=duration_minutes)
+
+        # 2️⃣ First record → keep end time as-is
+        if i == 0:
+            if not doc.estimated_end_date_time:
+                continue
+
+            end_time = get_datetime(doc.estimated_end_date_time)
+            start_time = end_time - duration
+
+        # 3️⃣ Subsequent records → chain backwards
+        else:
+            end_time = previous_start_time
+            start_time = end_time - duration
+
+        # 4️⃣ Safety check (avoid inverted datetime)
+        if start_time >= end_time:
+            frappe.log_error(
+                f"Inverted datetime prevented for {doc.name}",
+                "Manufacturing Plan Time Fix",
+            )
+            continue
+
+        # 5️⃣ Update document
+        doc.db_set("estimated_start_date_time", start_time)
+        doc.db_set("estimated_end_date_time", end_time)
+        doc.db_set("planned_date", start_time.date())
+
+        previous_start_time = start_time
+
+    frappe.db.commit()
+    return "Estimated datetime updated successfully"

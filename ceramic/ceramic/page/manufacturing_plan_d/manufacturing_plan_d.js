@@ -359,7 +359,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             background-color: #28a745; /* green */
           }
           .production-type-Regular{
-            background-color: #6c757d; /* grey */
+            color: #212529;
           }
           .production-type-Export{
             background-color: #B87C4C; /* grey */

@@ -24,6 +24,7 @@
   "sales_order",
   "section_break_foqfk",
   "additional_qty",
+  "sub_total",
   "excess_qty_allowed",
   "column_break_lhtqn",
   "total_planned_qty",
@@ -125,8 +126,7 @@
    "fieldname": "total_planned_qty",
    "fieldtype": "Float",
    "in_list_view": 1,
-   "label": "Total Planned Qty",
-   "read_only": 1
+   "label": "Total Planned Qty"
   },
   {
    "fieldname": "sequence",
@@ -194,7 +194,8 @@
   {
    "fieldname": "additional_qty",
    "fieldtype": "Int",
-   "label": "Additional Qty"
+   "label": "Additional Qty",
+   "read_only": 1
   },
   {
    "fieldname": "section_break_a3y0y",
@@ -290,12 +291,18 @@
   {
    "fieldname": "column_break_63zue",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sub_total",
+   "fieldtype": "Float",
+   "label": "Sub Total",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "is_calendar_and_gantt": 1,
  "links": [],
- "modified": "2025-12-30 14:04:37.126018",
+ "modified": "2026-01-03 15:03:12.886810",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Manufacturing Plan",

@@ -415,12 +415,16 @@ frappe.ui.form.on("Manufacturing Plan", {
             // Recalculate total_planned_qty (sum of ordered_qty)
             let total = 0;
             (frm.doc.sales_order || []).forEach((d) => {
-              total += d.ordered_qty || 0;
+              total += d.pending_to_plan_qty || 0;
             });
-            frm.set_value("total_planned_qty", total);
+            frm.set_value("sub_total", total);
 
             frm.refresh_field("sales_order");
-            frm.refresh_field("total_planned_qty");
+            frm.refresh_field("sub_total");
+
+            if (frm.doc.sub_total > frm.doc.total_planned_qty) {
+              frm.set_value("total_planned_qty", total);
+            }
 
             d.hide();
             frappe.msgprint(__(`${actuallyAdded} Sales Order(s) added.`));
@@ -473,6 +477,17 @@ frappe.ui.form.on("Manufacturing Plan", {
     total_duration =
       flt(frm.doc.total_planned_qty) * flt(frm.doc.time_per_unit);
     frm.set_value("total_job_duration", total_duration);
+
+    console.log("total_planned_qty");
+    let total = 0;
+
+    (frm.doc.sales_order || []).forEach((row) => {
+      total += flt(row.to_plan_qty);
+    });
+
+    let additional_qty = frm.doc.total_planned_qty - total
+    frm.set_value("sub_total", total);
+    frm.set_value("additional_qty", additional_qty);
   },
 });
 
