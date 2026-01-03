@@ -671,7 +671,7 @@ def update_estimated_date_time_full_workstation(workstation):
             "planned_date",
             "sequence",
         ],
-        filters={"workstation": workstation},
+        filters={"workstation": workstation, },
         order_by="sequence asc"
     )
 
@@ -682,7 +682,7 @@ def update_estimated_date_time_full_workstation(workstation):
 
     for idx, plan in enumerate(all_plans):
         doc = frappe.get_doc("Manufacturing Plan", plan["name"])
-        if doc.status == "Completed":
+        if doc.status in ["Packing Completed", "Kiln Out"]:
             doc.sequence = 0
             doc.db_update()
             continue  # skip completed plans

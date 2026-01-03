@@ -1075,7 +1075,7 @@ def update_estimated_date_time(workstation):
             "sequence",
         ],
         filters={"workstation": workstation, "status": [
-            "IN", ["Packing Completed", "Kiln Out"]], },
+            "NOT IN", ["Packing Completed", "Kiln Out"]], },
         order_by="sequence asc"
     )
 
