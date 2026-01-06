@@ -75,7 +75,6 @@ frappe.ui.form.on("Manufacturing Plan", {
 
           // Example: set it in a field
           frm.set_value("time_per_unit", time_per_unit);
-          frm.set_value("company", doc.company);
         } else {
           frappe.msgprint(
             `No matching item group found in Workstation ${frm.doc.workstation}.\nUsing Default Capacity.`
@@ -87,7 +86,6 @@ frappe.ui.form.on("Manufacturing Plan", {
             console.log("Per unit capacity:", capacity);
             frm.set_value("time_per_unit", capacity);
           })();
-          frm.set_value("company", doc.company);
         }
       });
     }
