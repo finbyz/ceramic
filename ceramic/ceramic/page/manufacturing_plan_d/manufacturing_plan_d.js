@@ -992,10 +992,17 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
                   value: newValue,
                 },
                 callback() {
-                  input.replaceWith(
-                    `<span class="value">${newValue || "-"}</span>`
-                  );
-                },
+                  d.hide(); // close dialog
+
+                  // reopen dialog with fresh data
+                  setTimeout(() => {
+                    $wrapper.find(`.kanban-card[data-name="${doc.name}"]`).trigger("click");
+                  }, 150);
+
+                  // refresh kanban in background
+                  refresh_dashboard();
+                }
+
               });
             });
           });
