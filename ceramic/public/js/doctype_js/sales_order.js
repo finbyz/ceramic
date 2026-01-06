@@ -1890,6 +1890,9 @@ function open_manufacturing_plan_dialog(data, frm) {
                 padding: 6px 8px;
                 vertical-align: middle;
               }
+              .d-none {
+                display: none !important;
+              }
               .mp-small-font h5 {
                 font-size: 14px;
                 font-weight: 600;
@@ -1903,7 +1906,7 @@ function open_manufacturing_plan_dialog(data, frm) {
             </style>
           `;
           console.log("Data:", data.length);
-          console.log("R Data:", r.message.length);
+          console.log("R Data:", r.message);
           // ===============================
           // Manufacturing Plan Table (LEFT)
           // ===============================
@@ -1911,6 +1914,9 @@ function open_manufacturing_plan_dialog(data, frm) {
             <table class="table table-bordered table-hover">
               <thead>
                 <tr>
+                  <th style="width:30px;" class="mp-checkbox-col">
+                    <input type="checkbox" class="mp-select-all">
+                  </th>
                   <th>Plan</th>
                   <th>Item Code</th>
                   <th>Workstation</th>
@@ -1924,7 +1930,16 @@ function open_manufacturing_plan_dialog(data, frm) {
               ? data
                 .map(
                   (row) => `
-                    <tr data-plan="${row.name}">
+                    <tr data-plan="${row.name}" data-item-code="${row.item_code}">
+                      <td class="text-center mp-checkbox-col">
+                        <input
+                          type="checkbox"
+                          class="mp-row-checkbox"
+                          data-plan="${row.name}"
+                          disabled
+                        />
+                      </td>
+
                       <td>
                         <a href="/app/manufacturing-plan/${row.name}" target="_blank">
                           ${row.name}
@@ -1967,8 +1982,10 @@ function open_manufacturing_plan_dialog(data, frm) {
             <table class="table table-bordered table-hover">
               <thead>
                 <tr>
+                  <th style="width:30px;">
+                    <input type="checkbox" class="item-select-all">
+                  </th>
                   <th>Item Code</th>
-                  <th>Item Name</th>
                   <th class="text-right">Qty</th>
                   <th class="text-right">Picked Qty</th>
                   <th class="text-right">Pending Qty</th>
@@ -1981,8 +1998,14 @@ function open_manufacturing_plan_dialog(data, frm) {
                   const pending_qty = (row.qty || 0) - (row.picked_qty || 0);
                   return `
                             <tr>
+                              <td class="text-center">
+                                <input
+                                  type="checkbox"
+                                  class="item-row-checkbox"
+                                  data-item-code="${row.item_code}"
+                                />
+                              </td>
                               <td>${row.item_code || "-"}</td>
-                              <td>${row.item_name || "-"}</td>
                               <td class="text-right">${row.qty || 0}</td>
                               <td class="text-right">${row.picked_qty || 0}</td>
                               <td class="text-right">${pending_qty}</td>
@@ -2008,7 +2031,6 @@ function open_manufacturing_plan_dialog(data, frm) {
             <thead>
               <tr>
                 <th>Item Code</th>
-                <th>Item Name</th>
                 <th class="text-right">Qty</th>
                 <th class="text-right">Picked Qty</th>
                 <th class="text-right">To Plan Qty</th>
@@ -2021,7 +2043,7 @@ function open_manufacturing_plan_dialog(data, frm) {
             </thead>
             <tbody>
               ${r.message && r.message.length
-              ? r.message.data
+              ? r.message
                 .map((combined_plan) => {
                   // find matching SO item
                   const item = (frm.doc.items || []).find(
@@ -2037,13 +2059,12 @@ function open_manufacturing_plan_dialog(data, frm) {
                   return `
                           <tr>
                             <td>${item.item_code}</td>
-                            <td>${item.item_name || "-"}</td>
                             <td class="text-right">${qty}</td>
                             <td class="text-right">${picked}</td>
                             <td class="text-right">${to_plan_qty}</td>
                             <td>
-                              <a href="/app/manufacturing-plan/${combined_plan.name}" target="_blank">
-                                ${combined_plan.name}
+                              <a href="/app/manufacturing-plan/${combined_plan.manufacturing_plan}" target="_blank">
+                                ${combined_plan.manufacturing_plan}
                               </a>
                             </td>
                             <td>${combined_plan.workstation || "-"}</td>
@@ -2076,23 +2097,21 @@ function open_manufacturing_plan_dialog(data, frm) {
           let layout_html = `
           ${small_font_css}
 
-          Planned Item
 
           <div class="mp-small-font mb-4" style="max-height:35vh; overflow:auto;">
-            <h5 class="mb-2">Item ↔ Manufacturing Plan Summary</h5>
+            <h5 class="mb-2">Planned Item</h5>
             ${combined_table_html}
           </div>
 
-          Pending Plan
+          
 
+          <h5 class="mb-2"><b>Pending Item</b></h5>
           <div class="row mp-small-font">
             <div class="col-md-6" style="max-height:60vh; overflow:auto;">
-              <h5 class="mb-2">Sales Order Items</h5>
               ${items_table_html}
             </div>
 
             <div class="col-md-6" style="max-height:60vh; overflow:auto;">
-              <h5 class="mb-2">Manufacturing Plans</h5>
               ${mp_table_html}
             </div>
           </div>
@@ -2101,6 +2120,32 @@ function open_manufacturing_plan_dialog(data, frm) {
 
           d.$body.html(layout_html);
           d.show();
+
+          // 🔹 Toggle MP checkboxes based on item selection
+          d.$body.on("change", ".item-row-checkbox", function () {
+
+            // 1️⃣ Collect selected item codes
+            const selected_items = new Set();
+            d.$body.find(".item-row-checkbox:checked").each(function () {
+              selected_items.add($(this).data("item-code"));
+            });
+
+            // 2️⃣ Enable / Disable MP rows
+            d.$body.find("tr[data-plan]").each(function () {
+              const mp_item = $(this).data("item-code");
+              const checkbox = $(this).find(".mp-row-checkbox");
+              const qty_input = $(this).find(".mp-total-qty");
+
+              if (selected_items.has(mp_item)) {
+                checkbox.prop("disabled", false);   // ✅ clickable
+              } else {
+                checkbox.prop("checked", false);
+                checkbox.prop("disabled", true);    // 🔒 locked
+                qty_input.prop("disabled", true);
+              }
+            });
+          });
+
 
           // ===============================
           // SAVE TOTAL QTY ON CHANGE
