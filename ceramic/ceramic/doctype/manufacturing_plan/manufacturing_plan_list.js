@@ -2,15 +2,15 @@ frappe.listview_settings["Manufacturing Plan"] = {
   get_indicator: function (doc) {
     if (doc.status === "Planned") {
       return [__(doc.status), "grey", "status,=," + doc.status];
-    } else if (doc.status === "⁠Sampling") {
+    } else if (doc.status === "Sampling") {
       return [__(doc.status), "yellow", "status,=," + doc.status];
-    } else if (doc.status === "⁠Matching Completed") {
+    } else if (doc.status === "Matching Completed") {
       return [__(doc.status), "orange", "status,=," + doc.status];
-    } else if (doc.status === "⁠Running (digital)") {
+    } else if (doc.status === "Running (digital)") {
       return [__(doc.status), "blue", "status,=," + doc.status];
-    } else if (doc.status === "⁠Kiln Out") {
+    } else if (doc.status === "Kiln Out") {
       return [__(doc.status), "green", "status,=," + doc.status];
-    } else if (doc.status === "⁠Packing Completed") {
+    } else if (doc.status === "Packing Completed") {
       return [__(doc.status), "green", "status,=," + doc.status];
     }
   },

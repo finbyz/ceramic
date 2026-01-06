@@ -111,7 +111,7 @@ def push_pending_plans_forward():
     # Fetch all active plans with planned_date < today
     plans = frappe.get_all(
         "Manufacturing Plan",
-        filters={"status": ["!=", "⁠Packing Completed"],
+        filters={"status": ["!=", "Packing Completed", "Kiln Out"],
                  "planned_date": ["<", today]},
         fields=[
             "name",
@@ -217,7 +217,7 @@ def pull_future_plans_to_today():
     plans = frappe.get_all(
         "Manufacturing Plan",
         filters={
-            "status": ["not in", ["⁠Packing Completed", "⁠Kiln Out"]],
+            "status": ["not in", ["Packing Completed", "Kiln Out"]],
             "planned_date": [">", today]
         },
         fields=[
@@ -295,7 +295,7 @@ def moved_forward_support(card_name, from_date, to_date, from_index, to_index, d
     if workstation:
         filters["workstation"] = workstation
     filters["planned_date"] = to_date
-    filters['status'] = ["not in", ["⁠Packing Completed", "⁠Kiln Out"]]
+    filters['status'] = ["not in", ["Packing Completed", "Kiln Out"]]
 
     # --- Fetch all cards for that date, ordered by start time
     existing_cards = frappe.get_all(
@@ -451,7 +451,8 @@ def update_estimated_date_time(planned_date, workstation):
             "total_job_duration",
             "sequence",
         ],
-        filters={"planned_date": planned_date, "workstation": workstation},
+        filters={"planned_date": planned_date, "workstation": workstation, "status": [
+            "NOT IN", ["Packing Completed", "Kiln Out"]], },
         order_by="sequence asc"
     )
 
@@ -558,7 +559,7 @@ def remove_gap(workstation):
         FROM
             `tabManufacturing Plan`
         WHERE
-            status NOT IN ( "⁠Packing Completed", "⁠Kiln Out")
+            status NOT IN ( "Packing Completed", "Kiln Out")
             AND workstation = %s
         ORDER BY
             sequence ASC

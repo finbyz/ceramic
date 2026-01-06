@@ -85,6 +85,31 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
     </div>
   `);
 
+  page.main.append(`
+  <style>
+    /* Scroll container */
+    #kanban-wrapper {
+      height: calc(100vh - 140px);
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    /* Allow sticky header to work */
+    #kanban-container {
+      overflow: visible !important;
+    }
+
+    /* Sticky date row */
+    .calendar-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #f8f9fb;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+  </style>
+`);
+
   const field_area = $("#field-area").addClass("flex flex-wrap gap-4");
 
   // frappe.db.get_value("Item", doc.item_code, "item_design", function (res) {
@@ -309,6 +334,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             border-radius: 12px;
             overflow: hidden;
           }
+          .p {font-size: 14px;}
           .kanban-header { display: grid; background: #fff; padding: 16px 0; font-weight: 600; border-bottom: 2px solid #e9ecef; text-align: center; font-size: 14px; }
           .header-cell { padding: 8px; border-right: 1px solid #e9ecef; }
           .kanban-row { display: grid; background: #fff; border-bottom: 1px solid #e9ecef; min-height: 120px; }
@@ -339,7 +365,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           .status-pill { display:inline-block; padding:2px 6px; border-radius:12px; font-size:11px; font-weight:600; color:white; margin-top:4px; }
           /* ===== Status Pills (Frappe-style) ===== */
           .status-planned {
-            background-color: #6c757d; /* grey */
+            color: #212529;
           }
           .status-sampling {
             background-color: #ffe082; /* cyan */
@@ -358,11 +384,8 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           .status-completed {
             background-color: #28a745; /* green */
           }
-          .production-type-Regular{
-            color: #212529;
-          }
-          .production-type-Export{
-            background-color: #B87C4C; /* grey */
+          .production-type{
+            background-color: #85409D; /* purple */
           }
           .empty-column { color:#adb5bd; font-size:12px; text-align:center; padding:20px; font-style:italic; }
           /* calendar specific */
@@ -529,11 +552,11 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
   function getStatusClass(status) {
     const map = {
       "Planned": "status-planned",
-      "⁠Sampling": "status-sampling",
-      "⁠Matching Completed": "status-matching-completed",
-      "⁠Running (digital)": "status-running-on-line",
-      "⁠Kiln Out": "status-packing-started",
-      "⁠Packing Completed": "status-completed",
+      "Sampling": "status-sampling",
+      "Matching Completed": "status-matching-completed",
+      "Running (digital)": "status-running-on-line",
+      "Kiln Out": "status-packing-started",
+      "Packing Completed": "status-completed",
     };
 
     return map[status] || "status-planned";
@@ -582,9 +605,12 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             <b>Qty:</b> ${doc.total_planned_qty || "-"}
           </span>
 
-          <span class="status-pill  production-type-${doc.production_type}" style="text-align:right; font-weight:500;">
-            ${doc.production_type || "-"}
+         ${doc.production_type ? `
+          <span class="status-pill production-type"
+                style="text-align:right; font-weight:500;">
+            ${doc.production_type}
           </span>
+        ` : ""}
 
         </div>
         <div class="card-detail hidden"><b>Estimated Start:</b> ${formatDateTime(
@@ -628,6 +654,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             size: "extra-large",
           });
 
+
           // =======================
           // HTML CONTENT
           // =======================
@@ -657,33 +684,33 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
       ">
         ${editableRow("Status", doc.status || "-", "status", "select", [
             "Planned",
-            "⁠Sampling",
-            "⁠Matching Completed",
-            "⁠Running (digital)",
-            "⁠Kiln Out",
-            "⁠Packing Completed",
+            "Sampling",
+            "Matching Completed",
+            "Running (digital)",
+            "Kiln Out",
+            "Packing Completed",
           ])} 
       </div>
     </div>
 
-      <div style="padding:16px; font-size:13px;">
+      <div style="padding:1px; font-size:13px;">
         <div style="
               display:flex;
               justify-content:space-between;
               align-items:center;
               width:100%;
             ">
-          <div>
+          <div style="font-size: 15px;">
             <b>Production Type: </b> ${doc.production_type ?? "-"}
           </div>
 
-          <div>
-            <b>${doc.estimated_start_date_time
+          <div style="font-size: 15px;">
+            <b>Start Time : </b>${doc.estimated_start_date_time
               ? frappe.format(doc.estimated_start_date_time, {
                 fieldtype: "Datetime",
               })
               : "-"
-            }</b>
+            }
           </div>
         </div>
       </div>
@@ -706,7 +733,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             <label style="font-weight: bold; display: block; margin-bottom: 5px;">Design Remark:</label>
             <textarea readonly style="width: 100%; height: 100px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; resize: vertical;">${doc.design_remark || ''}</textarea>
 
-            <div style="margin-bottom: 10px;">${editableRow("Digital Box Status", doc.digital_box_status || "-", "digital_box_status", "select", ["Running", "Completed"])}</div>
+            <div style="margin-bottom: 10px;">${editableRow("Digital Box Status", doc.digital_box_status || "-", "digital_box_status", "select", ["", "Running", "Completed"])}</div>
             <div style="margin-bottom: 10px;">${editableRow("Digital Box Count", doc.digital_box_count ?? "-", "digital_box_count", "int")}</div>
             <div style="margin-bottom: 10px;"class = hidden><b>Planned Date:</b> ${doc.planned_date ? frappe.format(doc.planned_date, { fieldtype: "Date" }) : "-"}</div>
             <div class = hidden><b>Actual Start:</b> ${doc.actual_start_date_time ? frappe.format(doc.actual_start_date_time, { fieldtype: "Datetime" }) : "-"}</div>
@@ -714,7 +741,23 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
 
         <div>
           <label style="font-weight: bold; display: block; margin-bottom: 5px;">Glaze and Body Remark:</label>
-            <textarea readonly style="width: 100%; height: 100px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; resize: vertical;">${doc.glaze_and_body_remark || ''}</textarea>
+            <textarea
+              readonly
+              style="
+                width:100%;
+                min-height:90px;
+                padding:10px 12px;
+                border:1px solid #d1d5db;
+                border-radius:8px;
+                background:#ffffff;
+                font-size:13px;
+                line-height:1.5;
+                color:#111827;
+                box-sizing:border-box;
+                resize:vertical;
+                outline:none;
+              "
+            >${doc.glaze_and_body_remark || "—"}</textarea>
         
             <label style="font-weight: bold; display: block; margin-bottom: 5px;">Other Remark:</label>
             <textarea readonly style="width: 100%; height: 100px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; resize: vertical;">${doc.other_remark || ''}</textarea>
@@ -765,7 +808,8 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
       <h4 style="margin: 0;">Packing Summary</h4>
       
       <div style="font-size: 13px; font-weight: 600;">
-        ${editableRow("Packing Status", doc.status || "-", "status", "select", [
+        ${editableRow("Packing Status", doc.packing_box_status || "-", "packing_box_status", "select", [
+              "",
               "Running",
               "Completed",
             ])}
@@ -862,6 +906,9 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             style="color:#6b7280; font-weight:600; text-decoration:underline;">
             ${doc.name}
           </a>
+          <span style="margin-left:16px;"></span>        
+          Sequence:
+          <span>${doc.sequence}</span>
         </div>
 
         <button class="btn btn-primary btn-sm" id="close-dialog-box">

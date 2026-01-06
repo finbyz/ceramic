@@ -672,8 +672,8 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends (
 						</div>
 					</div>
 					${delivery_dates
-            .map(
-              (date) => `
+          .map(
+            (date) => `
 						<div class="list-item">
 							<div class="list-item__content list-item__content--flex-2">
 								<label>
@@ -683,8 +683,8 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends (
 							</div>
 						</div>
 					`
-            )
-            .join("")}
+          )
+          .join("")}
 				</div>
 			`);
 
@@ -1833,6 +1833,7 @@ frappe.ui.form.on("Sales Order", {
         "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.fetch_manufacturing_plans",
       args: {
         references: reference_list,
+        sales_order: frm.doc.name,
       },
       callback: function (r) {
         console.log(r); // Debug log
@@ -1840,7 +1841,7 @@ frappe.ui.form.on("Sales Order", {
           frappe.msgprint("No Manufacturing Plans found.");
           return;
         }
-
+        console.log(r);
         open_manufacturing_plan_dialog(r.message.data, frm);
       },
     });
@@ -1866,181 +1867,274 @@ function open_manufacturing_plan_dialog(data, frm) {
       d.hide();
     },
   });
+  frappe.call({
+    method:
+      "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.fetch_combined_plan_so_data",
+    args: {
+      sales_order: frm.doc.name,
+    },
+    callback: function (r) {
+      if (r.message || r.message.length) {
 
-  // ===============================
-  // Small Font + Input CSS (Scoped)
-  // ===============================
-  const small_font_css = `
-    <style>
-      .mp-small-font table {
-        font-size: 12px;
-      }
-      .mp-small-font th,
-      .mp-small-font td {
-        padding: 6px 8px;
-        vertical-align: middle;
-      }
-      .mp-small-font h5 {
-        font-size: 14px;
-        font-weight: 600;
-      }
-      .mp-small-font input.qty-input {
-        width: 80px;
-        text-align: right;
-        font-size: 12px;
-        padding: 3px 6px;
-      }
-    </style>
-  `;
 
-  // ===============================
-  // Manufacturing Plan Table (LEFT)
-  // ===============================
-  let mp_table_html = `
-    <table class="table table-bordered table-hover">
-      <thead>
-        <tr>
-          <th>Plan</th>
-          <th>Item Code</th>
-          <th>Workstation</th>
-          <th>Planned Date</th>
-          <th>Sequence</th>
-          <th class="text-right">Total Qty</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${
-          data.length
-            ? data
+        {  // ===============================
+          // Small Font + Input CSS (Scoped)
+          // ===============================
+          const small_font_css = `
+            <style>
+              .mp-small-font table {
+                font-size: 12px;
+              }
+              .mp-small-font th,
+              .mp-small-font td {
+                padding: 6px 8px;
+                vertical-align: middle;
+              }
+              .mp-small-font h5 {
+                font-size: 14px;
+                font-weight: 600;
+              }
+              .mp-small-font input.qty-input {
+                width: 80px;
+                text-align: right;
+                font-size: 12px;
+                padding: 3px 6px;
+              }
+            </style>
+          `;
+          console.log("Data:", data.length);
+          console.log("R Data:", r.message.length);
+          // ===============================
+          // Manufacturing Plan Table (LEFT)
+          // ===============================
+          let mp_table_html = `
+            <table class="table table-bordered table-hover">
+              <thead>
+                <tr>
+                  <th>Plan</th>
+                  <th>Item Code</th>
+                  <th>Workstation</th>
+                  <th>Planned Date</th>
+                  <th>Sequence</th>
+                  <th class="text-right">Total Qty</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.length
+              ? data
                 .map(
                   (row) => `
-            <tr data-plan="${row.name}">
-              <td>
-                <a href="/app/manufacturing-plan/${row.name}" target="_blank">
-                  ${row.name}
-                </a>
-              </td>
-              <td>${row.item_code || "-"}</td>
-              <td>${row.workstation || "-"}</td>
-              <td>${
-                row.planned_date
-                  ? frappe.datetime.str_to_user(row.planned_date)
-                  : "-"
-              }</td>
-              <td>${row.sequence || "-"}</td>
-              <td class="text-right">
-                <input
-                  type="number"
-                  class="form-control form-control-sm qty-input mp-total-qty"
-                  value="${row.total_planned_qty || 0}"
-                  min="0"
-                  data-plan="${row.name}"
-                />
-              </td>
-            </tr>
-          `
+                    <tr data-plan="${row.name}">
+                      <td>
+                        <a href="/app/manufacturing-plan/${row.name}" target="_blank">
+                          ${row.name}
+                        </a>
+                      </td>
+                      <td>${row.item_code || "-"}</td>
+                      <td>${row.workstation || "-"}</td>
+                      <td>${row.planned_date
+                      ? frappe.datetime.str_to_user(row.planned_date)
+                      : "-"
+                    }</td>
+                      <td>${row.sequence || "-"}</td>
+                      <td class="text-right">
+                        <input
+                          type="number"
+                          class="form-control form-control-sm qty-input mp-total-qty"
+                          value="${row.total_planned_qty || 0}"
+                          min="0"
+                          data-plan="${row.name}"
+                        />
+                      </td>
+                    </tr>
+                  `
                 )
                 .join("")
-            : `<tr>
-                <td colspan="6" class="text-center">
-                  No Manufacturing Plans Found
-                </td>
-              </tr>`
-        }
-      </tbody>
-    </table>
-  `;
+              : `<tr>
+                        <td colspan="6" class="text-center">
+                          No Manufacturing Plans Found
+                        </td>
+                      </tr>`
+            }
+              </tbody>
+            </table>
+          `;
 
-  // ===============================
-  // Items Table (RIGHT)
-  // ===============================
-  let items_table_html = `
-    <table class="table table-bordered table-hover">
-      <thead>
-        <tr>
-          <th>Item Code</th>
-          <th>Item Name</th>
-          <th class="text-right">Qty</th>
-          <th class="text-right">Picked Qty</th>
-          <th class="text-right">Pending Qty</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${
-          frm.doc.items && frm.doc.items.length
-            ? frm.doc.items
+          // ===============================
+          // Items Table (RIGHT)
+          // ===============================
+          let items_table_html = `
+            <table class="table table-bordered table-hover">
+              <thead>
+                <tr>
+                  <th>Item Code</th>
+                  <th>Item Name</th>
+                  <th class="text-right">Qty</th>
+                  <th class="text-right">Picked Qty</th>
+                  <th class="text-right">Pending Qty</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${frm.doc.items && frm.doc.items.length
+              ? frm.doc.items
                 .map((row) => {
                   const pending_qty = (row.qty || 0) - (row.picked_qty || 0);
                   return `
-                    <tr>
-                      <td>${row.item_code || "-"}</td>
-                      <td>${row.item_name || "-"}</td>
-                      <td class="text-right">${row.qty || 0}</td>
-                      <td class="text-right">${row.picked_qty || 0}</td>
-                      <td class="text-right">${pending_qty}</td>
-                    </tr>
-                  `;
+                            <tr>
+                              <td>${row.item_code || "-"}</td>
+                              <td>${row.item_name || "-"}</td>
+                              <td class="text-right">${row.qty || 0}</td>
+                              <td class="text-right">${row.picked_qty || 0}</td>
+                              <td class="text-right">${pending_qty}</td>
+                            </tr>
+                          `;
                 })
                 .join("")
-            : `<tr>
-                <td colspan="5" class="text-center">
-                  No Items Found
-                </td>
-              </tr>`
+              : `<tr>
+                        <td colspan="5" class="text-center">
+                          No Items Found
+                        </td>
+                      </tr>`
+            }
+              </tbody>
+            </table>
+          `;
+
+          // ===============================
+          // COMBINED TABLE (ONLY WITH MFG PLANS)
+          // ===============================
+          let combined_table_html = `
+          <table class="table table-bordered table-hover">
+            <thead>
+              <tr>
+                <th>Item Code</th>
+                <th>Item Name</th>
+                <th class="text-right">Qty</th>
+                <th class="text-right">Picked Qty</th>
+                <th class="text-right">To Plan Qty</th>
+                <th>Plan</th>
+                <th>Workstation</th>
+                <th>Planned Date</th>
+                <th>Sequence</th>
+                <th class="text-right">Total Qty</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${r.message && r.message.length
+              ? r.message.data
+                .map((combined_plan) => {
+                  // find matching SO item
+                  const item = (frm.doc.items || []).find(
+                    (i) => i.item_code === combined_plan.item_code
+                  );
+
+                  if (!item) return ""; // 🔹 strictly skip if no item found
+
+                  const qty = item.qty || 0;
+                  const picked = item.picked_qty || 0;
+                  const to_plan_qty = qty - picked;
+
+                  return `
+                          <tr>
+                            <td>${item.item_code}</td>
+                            <td>${item.item_name || "-"}</td>
+                            <td class="text-right">${qty}</td>
+                            <td class="text-right">${picked}</td>
+                            <td class="text-right">${to_plan_qty}</td>
+                            <td>
+                              <a href="/app/manufacturing-plan/${combined_plan.name}" target="_blank">
+                                ${combined_plan.name}
+                              </a>
+                            </td>
+                            <td>${combined_plan.workstation || "-"}</td>
+                            <td>${combined_plan.planned_date
+                      ? frappe.datetime.str_to_user(combined_plan.planned_date)
+                      : "-"
+                    }</td>
+                            <td>${combined_plan.sequence || "-"}</td>
+                            <td class="text-right">${combined_plan.total_planned_qty || 0}</td>
+                          </tr>
+                        `;
+                })
+                .join("")
+              : `
+                    <tr>
+                      <td colspan="10" class="text-center">
+                        No Manufacturing Plans Found
+                      </td>
+                    </tr>
+                  `
+            }
+            </tbody>
+          </table>
+        `;
+
+
+          // ===============================
+          // Layout
+          // ===============================
+          let layout_html = `
+          ${small_font_css}
+
+          Planned Item
+
+          <div class="mp-small-font mb-4" style="max-height:35vh; overflow:auto;">
+            <h5 class="mb-2">Item ↔ Manufacturing Plan Summary</h5>
+            ${combined_table_html}
+          </div>
+
+          Pending Plan
+
+          <div class="row mp-small-font">
+            <div class="col-md-6" style="max-height:60vh; overflow:auto;">
+              <h5 class="mb-2">Sales Order Items</h5>
+              ${items_table_html}
+            </div>
+
+            <div class="col-md-6" style="max-height:60vh; overflow:auto;">
+              <h5 class="mb-2">Manufacturing Plans</h5>
+              ${mp_table_html}
+            </div>
+          </div>
+        `;
+
+
+          d.$body.html(layout_html);
+          d.show();
+
+          // ===============================
+          // SAVE TOTAL QTY ON CHANGE
+          // ===============================
+          d.$body.on("change", ".mp-total-qty", function () {
+            const plan = $(this).data("plan");
+            const value = flt($(this).val());
+
+            if (value < 0) {
+              frappe.msgprint("Total Qty cannot be negative");
+              return;
+            }
+
+            frappe.call({
+              method: "frappe.client.set_value",
+              args: {
+                doctype: "Manufacturing Plan",
+                name: plan,
+                fieldname: "total_planned_qty",
+                value: value,
+              },
+              callback: function () {
+                frappe.show_alert({
+                  message: `Updated Total Qty for ${plan}`,
+                  indicator: "green",
+                });
+              },
+            });
+          });
         }
-      </tbody>
-    </table>
-  `;
-
-  // ===============================
-  // Layout
-  // ===============================
-  let layout_html = `
-    ${small_font_css}
-    <div class="row mp-small-font">
-      <div class="col-md-6" style="max-height:60vh; overflow:auto;">
-        <h5 class="mb-2">Sales Order Items</h5>
-        ${items_table_html}
-      </div>
-
-      <div class="col-md-6" style="max-height:60vh; overflow:auto;">
-        <h5 class="mb-2">Manufacturing Plans</h5>
-        ${mp_table_html}
-      </div>
-    </div>
-  `;
-
-  d.$body.html(layout_html);
-  d.show();
-
-  // ===============================
-  // SAVE TOTAL QTY ON CHANGE
-  // ===============================
-  d.$body.on("change", ".mp-total-qty", function () {
-    const plan = $(this).data("plan");
-    const value = flt($(this).val());
-
-    if (value < 0) {
-      frappe.msgprint("Total Qty cannot be negative");
-      return;
+      }
     }
-
-    frappe.call({
-      method: "frappe.client.set_value",
-      args: {
-        doctype: "Manufacturing Plan",
-        name: plan,
-        fieldname: "total_planned_qty",
-        value: value,
-      },
-      callback: function () {
-        frappe.show_alert({
-          message: `Updated Total Qty for ${plan}`,
-          indicator: "green",
-        });
-      },
-    });
   });
+
 }
 
 function editableRow(label, value, fieldname, mandatory = false) {
@@ -2304,8 +2398,8 @@ function make_delivery_note_based_on_delivery_date(frm) {
 					</div>
 				</div>
 				${delivery_dates
-          .map(
-            (date) => `
+        .map(
+          (date) => `
 					<div class="list-item">
 						<div class="list-item__content list-item__content--flex-2">
 							<label>
@@ -2315,8 +2409,8 @@ function make_delivery_note_based_on_delivery_date(frm) {
 						</div>
 					</div>
 				`
-          )
-          .join("")}
+        )
+        .join("")}
 			</div>
 		`);
 

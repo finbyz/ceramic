@@ -28,24 +28,24 @@ frappe.ui.form.on("Manufacturing Plan", {
   },
   digital_box_status: function (frm) {
     // if (frm.doc.digital_box_status == "Completed") {
-    //   frm.doc.status = "⁠Kiln Out";
+    //   frm.doc.status = "Kiln Out";
     //   frm.refresh_field("status");
     // } else if (frm.doc.digital_box_status == "Running") {
-    //   frm.doc.status = "⁠Running (digital)";
+    //   frm.doc.status = "Running (digital)";
     //   frm.refresh_field("status");
     // }
   },
   status: function (frm) {
-    if (frm.doc.status == "⁠Running (digital)") {
+    if (frm.doc.status == "Running (digital)") {
       frm.doc.digital_box_status = "Running";
 
       frm.refresh_field("digital_box_status");
-    } else if (frm.doc.status == "⁠Kiln Out") {
+    } else if (frm.doc.status == "Kiln Out") {
       frm.doc.digital_box_status = "Completed";
 
       frm.refresh_field("digital_box_status");
     }
-    else if (frm.doc.status == "⁠Packing Completed") {
+    else if (frm.doc.status == "Packing Completed") {
       frm.doc.packing_box_status = "Completed";
 
       frm.refresh_field("packing_box_status");
@@ -282,8 +282,8 @@ frappe.ui.form.on("Manufacturing Plan", {
             <th>Sales Order</th>
             <th>Sales Order Title</th>
             <th>Date</th>
-            <th>⁠Delivery Date</th>
-            <th>⁠Packing Type</th>
+            <th>Delivery Date</th>
+            <th>Packing Type</th>
             <th>To Deliver Qty</th>
             <th style="width:250px; text-align:center; display:none;">Sales Order Item Ref</th>
             <th style="width:150px; text-align:center; display:none;">Ordered Qty</th>

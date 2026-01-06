@@ -229,20 +229,20 @@ class ManufacturingPlan(Document):
 
     def check_plan_status(self):
         if self.digital_box_status == "Running":
-            self.status = "⁠Running (digital)"
+            self.status = "Running (digital)"
         elif self.digital_box_status == "Completed":
-            self.status = "⁠Kiln Out"
+            self.status = "Kiln Out"
 
         if self.packing_box_status == "Completed":
-            self.status = "⁠Packing Completed"
+            self.status = "Packing Completed"
         else:
             pass
 
-        if self.status in ["⁠Kiln Out", "Packing Completed"]:
+        if self.status in ["Kiln Out", "Packing Completed"]:
             self.sequence = 0
             self.estimated_end_date_time = now_datetime()
             fix_workstation_time_and_sequence(self.workstation)
-        if self.status == "⁠Running (digital)":
+        if self.status == "Running (digital)":
             self.estimated_start_date_time = now_datetime()
             fix_workstation_time_and_sequence(self.workstation)
 
@@ -320,11 +320,11 @@ class ManufacturingPlan(Document):
         now = now_datetime()
 
         # 2️⃣ Set actual start time once when moving out of Planned
-        if self.status == "⁠Running (digital)":
+        if self.status == "Running (digital)":
             self.actual_start_date_time = now
 
         # 3️⃣ Set actual end time only once when Completed
-        elif self.status == "⁠Kiln Out":
+        elif self.status == "Kiln Out":
             if not self.actual_end_date_time:
                 self.actual_end_date_time = now
 
@@ -1248,7 +1248,7 @@ def sync_packing_type_from_sales_order_item():
 
 
 @frappe.whitelist()
-def fetch_manufacturing_plans(references):
+def fetch_manufacturing_plans(references,):
     references = frappe.parse_json(references)
 
     if not references:
@@ -1276,6 +1276,39 @@ def fetch_manufacturing_plans(references):
         "total_plans": len(data),
         "data": data
     }
+
+
+@frappe.whitelist()
+def fetch_combined_plan_so_data(sales_order):
+    """
+    Fetch data for Combined Item ↔ Manufacturing Plan table
+    Source of to_plan_qty: Manufacturing Plan Sales Order (child table)
+    """
+
+    if not sales_order:
+        return []
+
+    data = frappe.db.sql("""
+        SELECT
+            mp.name AS manufacturing_plan,
+            mp.item_code,
+            mp.workstation,
+            mp.planned_date,
+            mp.sequence,
+            mp.total_planned_qty,
+            mps.to_plan_qty,
+            mps.sales_order
+        FROM `tabManufacturing Plan Sales Order` mps
+        INNER JOIN `tabManufacturing Plan` mp
+            ON mp.name = mps.parent
+        WHERE
+            mps.sales_order = %s
+        ORDER BY
+            mp.planned_date ASC,
+            mp.sequence ASC
+    """, (sales_order,), as_dict=True)
+
+    return data
 
 
 @frappe.whitelist()
