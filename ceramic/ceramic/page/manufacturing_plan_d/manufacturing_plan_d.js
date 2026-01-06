@@ -950,7 +950,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           // =======================
           // ✏️ INLINE EDIT HANDLER
           // =======================
-          d.$wrapper.on("click", ".edit-icon", function () {
+          d.$wrapper.on("click", ".editable", function () {
             const wrapper = $(this).closest(".editable");
             const field = wrapper.data("field");
             const type = wrapper.data("type");
