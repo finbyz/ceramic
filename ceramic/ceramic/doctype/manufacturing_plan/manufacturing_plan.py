@@ -232,7 +232,8 @@ class ManufacturingPlan(Document):
             self.status = "Running (digital)"
         elif self.digital_box_status == "Completed":
             self.status = "Kiln Out"
-
+        elif self.digital_box_status == "On Hold":
+            self.status = "On Hold"
         if self.packing_box_status == "Completed":
             self.status = "Packing Completed"
         else:

@@ -384,6 +384,9 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           .status-completed {
             background-color: #28a745; /* green */
           }
+          .status-on-hold {
+            background-color: #FF3838; /* green */
+          }
           .production-type{
             background-color: #85409D; /* purple */
           }
@@ -557,6 +560,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
       "Running (digital)": "status-running-on-line",
       "Kiln Out": "status-packing-started",
       "Packing Completed": "status-completed",
+      "On Hold": "status-on-hold",
     };
 
     return map[status] || "status-planned";
@@ -733,7 +737,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
             <label style="font-weight: bold; display: block; margin-bottom: 5px;">Design Remark:</label>
             <textarea readonly style="width: 100%; height: 100px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; resize: vertical;">${doc.design_remark || ''}</textarea>
 
-            <div style="margin-bottom: 10px;">${editableRow("Digital Box Status", doc.digital_box_status || "-", "digital_box_status", "select", ["", "Running", "Completed"])}</div>
+            <div style="margin-bottom: 10px;">${editableRow("Digital Box Status", doc.digital_box_status || "-", "digital_box_status", "select", ["", "Running", "On Hold", "Completed"])}</div>
             <div style="margin-bottom: 10px;">${editableRow("Digital Box Count", doc.digital_box_count ?? "-", "digital_box_count", "int")}</div>
             <div style="margin-bottom: 10px;"class = hidden><b>Planned Date:</b> ${doc.planned_date ? frappe.format(doc.planned_date, { fieldtype: "Date" }) : "-"}</div>
             <div class = hidden><b>Actual Start:</b> ${doc.actual_start_date_time ? frappe.format(doc.actual_start_date_time, { fieldtype: "Datetime" }) : "-"}</div>

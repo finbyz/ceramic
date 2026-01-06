@@ -96,7 +96,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "Planned\nSampling\nMatching Completed\nRunning (digital)\nKiln Out\nPacking Completed"
+   "options": "Planned\nSampling\nMatching Completed\nRunning (digital)\nKiln Out\nPacking Completed\nOn Hold"
   },
   {
    "fieldname": "column_break_dx0ib",
@@ -301,7 +301,7 @@
  "index_web_pages_for_search": 1,
  "is_calendar_and_gantt": 1,
  "links": [],
- "modified": "2026-01-05 18:55:22.963216",
+ "modified": "2026-01-06 11:42:26.353157",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Manufacturing Plan",

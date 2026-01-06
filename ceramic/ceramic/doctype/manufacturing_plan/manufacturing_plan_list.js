@@ -12,6 +12,8 @@ frappe.listview_settings["Manufacturing Plan"] = {
       return [__(doc.status), "green", "status,=," + doc.status];
     } else if (doc.status === "Packing Completed") {
       return [__(doc.status), "green", "status,=," + doc.status];
+    } else if (doc.status === "On Hold") {
+      return [__(doc.status), "red", "status,=," + doc.status];
     }
   },
   onload(listview) {
