@@ -1139,7 +1139,6 @@ def update_estimated_date_time(workstation):
 
         # Update the document (db_update saves without explicit commit)
         doc = frappe.get_doc("Manufacturing Plan", plan["name"])
-        frappe.msgprint(str(current_start))
         doc.estimated_start_date_time = current_start
         doc.estimated_end_date_time = end_time
         doc.db_update()
@@ -1352,3 +1351,209 @@ def get_workstations_by_company(
         start=start,
         page_length=page_len,
     )
+
+
+@frappe.whitelist()
+def create_new_manufacturing_plan_from_sales_order(sales_orders, workstation, merge_with_existing, high_priority, item_group, sales_order_items):
+    created_plans = []
+    if isinstance(sales_order_items, str):
+        sales_order_items = json.loads(sales_order_items)
+
+    if not isinstance(sales_order_items, list):
+        frappe.throw("sales_order_items must be a list")
+
+    for item in sales_order_items:
+        if not isinstance(item, dict):
+            frappe.throw(f"Invalid item format: {item}")
+
+    try:
+        grouped = {}
+        for item in sales_order_items:
+            customer = frappe.get_value(
+                "Sales Order", item["parent"], "customer")
+            code = item["item_code"]
+            # calculate how much still needs to be planned for this SO item row
+            to_plan_qty = int(float(item.get("qty", 0) or 0) -
+                              float(item.get("picked_qty", 0) or 0))
+            if to_plan_qty <= 0:
+                continue
+
+            if code not in grouped:
+                grouped[code] = {
+                    "item_code": code,
+                    "item_group": item.get("item_group"),
+                    "total_qty": 0,
+                    "packing_type": item.get("packing_type"),
+                    "customer": customer,
+                    "parent_sales_orders": []  # list of dicts; include so_item_name for updates
+                }
+
+            grouped[code]["total_qty"] += to_plan_qty
+            # store sales order item reference (name) so we can update manufacturing_planned_qty later
+            grouped[code]["parent_sales_orders"].append({
+                "so_item_name": item["name"],
+                "parent": item["parent"],
+                "ordered_qty": int(float(item.get("qty", 0) or 0)),
+                "to_plan_qty": to_plan_qty,
+                "packing_type": item.get("packing_type"),
+                "customer": customer,
+            })
+
+        # Convert grouped dict to a list for iteration
+        final_list = []
+        for g in grouped.values():
+            final_list.append({
+                "item_code": g["item_code"],
+                "item_group": g["item_group"],
+                "total_qty": g["total_qty"],
+                "parent_sales_orders": g["parent_sales_orders"],
+                "packing_type": g['packing_type'],
+                "customer": g["customer"],
+            })
+
+        if not final_list:
+            return {
+                'success': True,
+                'message': 'No Pending Manufacturing Quantity to create Manufacturing Plan.'
+            }
+
+        # Process each grouped item (create or merge plans)
+        for so in final_list:
+            item_code = so.get("item_code")
+            item_group = so.get("item_group")
+            total_qty = int(so.get("total_qty") or 0)
+            parent_sales_orders = so.get("parent_sales_orders") or []
+
+            # MERGE WITH EXISTING PLAN
+            if int(merge_with_existing) == 1:
+                frappe.log_error("New Manufacting request",
+                                 f"Merging With existing {str(so)}")
+                existing_plan_name = get_existing_planned(
+                    item_code, workstation, high_priority)
+                if existing_plan_name:
+                    existing_plan = frappe.get_doc(
+                        "Manufacturing Plan", existing_plan_name)
+                    existing_plan.total_planned_qty = int(
+                        existing_plan.total_planned_qty or 0) + total_qty
+
+                    for sales in parent_sales_orders:
+                        existing_plan.append("sales_order", {
+                            "sales_order": sales["parent"],
+                            "sales_order_item_ref": sales["so_item_name"],
+                            "ordered_qty": sales["ordered_qty"],
+                            "to_plan_qty": sales["to_plan_qty"],
+                            "packing_type": sales["packing_type"],
+                            "customer": sales["customer"],
+                        })
+
+                    existing_plan.save()
+                    update_estimated_date_time(workstation)
+                    # we merged into existing plan, no new plan name to add
+                    continue
+
+            # NOT MERGING — either push_after_plan or simple creation
+            frappe.log_error("New Manufacting request",
+                             f"Creating New MP {str(so)}")
+            push_after_plan = get_push_after_plan(
+                item_group, workstation, high_priority)
+
+            if push_after_plan:
+                frappe.log_error("New Manufacting request",
+                                 f"Push After Plan Found {str(so)}")
+                push_after = frappe.get_doc(
+                    "Manufacturing Plan", push_after_plan)
+
+                planned_date = frappe.utils.getdate(
+                    push_after.estimated_end_date_time)
+                new_sequence = int(push_after.sequence or 0) + 1
+
+                # create new plan at intended sequence
+                plan = frappe.get_doc({
+                    'doctype': 'Manufacturing Plan',
+                    'item_code': item_code,
+                    'total_planned_qty': total_qty,
+                    'workstation': workstation,
+                    'sequence': new_sequence,
+                    'planned_date': planned_date,
+                    'estimated_start_date_time': push_after.estimated_end_date_time,
+                    'company': frappe.get_value("Workstation", workstation, "company")
+                })
+
+                for sales in parent_sales_orders:
+                    plan.append("sales_order", {
+                        "sales_order": sales["parent"],
+                        "sales_order_item_ref": sales["so_item_name"],
+                        "ordered_qty": sales["ordered_qty"],
+                        "to_plan_qty": sales["to_plan_qty"],
+                        "packing_type": sales["packing_type"],
+                        "customer": sales["customer"]
+                    })
+
+                try:
+                    plan.insert()
+                except Exception as e:
+                    frappe.log_error("Error in pLan saving", str(e))
+
+                # shift other sequences (increment those that are >= our new slot)
+                frappe.db.sql("""
+                    UPDATE `tabManufacturing Plan`
+                    SET sequence = sequence + 1
+                    WHERE workstation = %s AND sequence >= %s AND name != %s AND status NOT IN ('Packing Completed', 'Kiln Out')
+                """, (workstation, new_sequence, plan.name))
+
+                created_plans.append(plan.name)
+                update_estimated_date_time(workstation)
+                continue
+
+            # else: create a simple plan (no push_after)
+            plan = frappe.get_doc({
+                'doctype': 'Manufacturing Plan',
+                'item_code': item_code,
+                'total_planned_qty': total_qty,
+                'workstation': workstation,
+                'company': frappe.get_value("Workstation", workstation, "company")
+            })
+
+            for sales in parent_sales_orders:
+                plan.append("sales_order", {
+                    "sales_order": sales["parent"],
+                    "sales_order_item_ref": sales["so_item_name"],
+                    "ordered_qty": sales["ordered_qty"],
+                    "to_plan_qty": sales["to_plan_qty"],
+                    "packing_type": sales["packing_type"],
+                    "customer": sales["customer"]
+                })
+
+            plan.insert()
+            created_plans.append(plan.name)
+
+            update_estimated_date_time(workstation)
+
+        fix_workstation_time_and_sequence(workstation)
+
+        return {
+            'success': True,
+            'created_plans': created_plans,
+            'message': 'Manufacturing Plans Created Successfully'
+        }
+
+    except Exception as e:
+        frappe.log_error("New Manufacting request",
+                         f"Error in create_manufacturing_plan: {str(e)}")
+        return {
+            'success': False,
+            'message': f'Failded to Created Manufacturing Plan. Error {str(e)}'
+        }
+
+
+def merge_qty_with_existing_plan(item_list):
+    for item in item_list:
+        plan = frappe.get_doc("Manufacturing Plan", item["manufacturing_plan"])
+        plan.sales_order.append({
+            "sales_order": item["parent"],
+            "sales_order_item_ref": item["so_item_name"],
+            "ordered_qty": item["ordered_qty"],
+            "to_plan_qty": item["to_plan_qty"],
+            "packing_type": item["packing_type"],
+            "customer": item["customer"]
+        })

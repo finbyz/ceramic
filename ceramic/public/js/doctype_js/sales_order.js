@@ -183,7 +183,6 @@ erpnext.utils.update_child_items = function (opts) {
     ],
     primary_action: function () {
       const trans_items = this.get_values()["trans_items"];
-      console.log(trans_items);
       frappe.call({
         method: "ceramic.update_item.update_child_qty_rate",
         freeze: true,
@@ -608,8 +607,6 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends (
         sales_order: this.frm.doc.name,
       },
       callback: function (r) {
-        console.log(r.message);
-        console.log(r);
         if (r.message && r.message.status === "error") {
           // Handle error manually
           frappe.msgprint({
@@ -1295,27 +1292,7 @@ frappe.ui.form.on("Sales Order", {
         .then(function (r) {
           frm.set_value("primary_customer", r.message.primary_customer);
         });
-      // frappe.db
-      //   .get_value("Customer", frm.doc.customer, "sales_head")
-      //   .then(function (r) {
-      //     frm.set_value("sales_head", r.message.sales_head);
-      //     // console.log(r.message.sales_head)
-      //   });
-      // frappe.db
-      //   .get_value("Customer", frm.doc.customer, "dispatch_person")
-      //   .then(function (r) {
-      //     frm.set_value("dispatch_person", r.message.dispatch_person);
-      //     // console.log(r.message.dispatch_person)
-      //   });
-      // frappe.db
-      //   .get_value("Customer", frm.doc.customer, "sales_representative")
-      //   .then(function (r) {
-      //     frm.set_value(
-      //       "regional_sales_manager",
-      //       r.message.sales_representative
-      //     );
-      //     // console.log(r.message.sales_representative)
-      //   });
+
       frappe.db
         .get_value(
           "Customer",
@@ -1823,28 +1800,7 @@ frappe.ui.form.on("Sales Order", {
       frappe.msgprint("No items found.");
       return;
     }
-
-    let reference_list = frm.doc.items
-      .filter((row) => row.item_code)
-      .map((row) => row.item_code);
-
-    frappe.call({
-      method:
-        "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.fetch_manufacturing_plans",
-      args: {
-        references: reference_list,
-        sales_order: frm.doc.name,
-      },
-      callback: function (r) {
-        console.log(r); // Debug log
-        if (!r.message || !r.message.data || !r.message.data.length) {
-          frappe.msgprint("No Manufacturing Plans found.");
-          return;
-        }
-        console.log(r);
-        open_manufacturing_plan_dialog(r.message.data, frm);
-      },
-    });
+    refresh_dialog_box(frm);
   },
 
   onerror_workflow_action: function (frm) {
@@ -1857,6 +1813,44 @@ frappe.ui.form.on("Sales Order", {
     }
   },
 });
+
+function close_open_dialog_boxes(frm) {
+
+  if (frappe.ui && frappe.ui.open_dialogs && frappe.ui.open_dialogs.length) {
+    // Create a copy of the array to avoid modification during iteration
+    const dialogs_to_close = [...frappe.ui.open_dialogs];
+    dialogs_to_close.forEach(dlg => {
+      if (dlg && typeof dlg.hide === 'function') {
+        dlg.hide();
+      }
+    });
+
+    // Clear the array
+    frappe.ui.open_dialogs = [];
+  }
+}
+
+function refresh_dialog_box(frm) {
+
+  let reference_list = frm.doc.items
+    .filter((row) => row.item_code)
+    .map((row) => row.item_code);
+  frappe.call({
+    method:
+      "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.fetch_manufacturing_plans",
+    args: {
+      references: reference_list,
+      sales_order: frm.doc.name,
+    },
+    callback: function (r) {
+      if (!r.message || !r.message.data || !r.message.data.length) {
+        frappe.msgprint("No Manufacturing Plans found.");
+        return;
+      }
+      open_manufacturing_plan_dialog(r.message.data, frm);
+    },
+  });
+}
 
 function open_manufacturing_plan_dialog(data, frm) {
   const d = new frappe.ui.Dialog({
@@ -1905,8 +1899,6 @@ function open_manufacturing_plan_dialog(data, frm) {
               }
             </style>
           `;
-          console.log("Data:", data.length);
-          console.log("R Data:", r.message);
           // ===============================
           // Manufacturing Plan Table (LEFT)
           // ===============================
@@ -1921,7 +1913,7 @@ function open_manufacturing_plan_dialog(data, frm) {
                   <th>Item Code</th>
                   <th>Workstation</th>
                   <th>Planned Date</th>
-                  <th>Sequence</th>
+                  <th>To Plan Qty</th>
                   <th class="text-right">Total Qty</th>
                 </tr>
               </thead>
@@ -1951,16 +1943,17 @@ function open_manufacturing_plan_dialog(data, frm) {
                       ? frappe.datetime.str_to_user(row.planned_date)
                       : "-"
                     }</td>
-                      <td>${row.sequence || "-"}</td>
                       <td class="text-right">
                         <input
                           type="number"
                           class="form-control form-control-sm qty-input mp-total-qty"
-                          value="${row.total_planned_qty || 0}"
+                          value="${0}"
                           min="0"
                           data-plan="${row.name}"
+                          disabled
                         />
                       </td>
+                      <td>${row.total_planned_qty || "-"}</td>
                     </tr>
                   `
                 )
@@ -1989,11 +1982,21 @@ function open_manufacturing_plan_dialog(data, frm) {
                   <th class="text-right">Qty</th>
                   <th class="text-right">Picked Qty</th>
                   <th class="text-right">Pending Qty</th>
+                  <th class="text-right" style="display: none;">Item Group</th>
+                  <th class="text-right" style="display: none;">Name</th>
+                  <th class="text-right" style="display: none;">Parent</th>
+                  <th class="text-right" style="display: none;">Packing Type</th>
                 </tr>
               </thead>
               <tbody>
                 ${frm.doc.items && frm.doc.items.length
               ? frm.doc.items
+                .filter((row) => {
+                  // Calculate pending_qty to check the condition
+                  const pending_qty = (row.qty || 0) - (row.picked_qty || 0);
+                  // Only return rows where pending_qty is greater than manufacturing_planned_qty
+                  return pending_qty > (row.manufacturing_planned_qty || 0);
+                })
                 .map((row) => {
                   const pending_qty = (row.qty || 0) - (row.picked_qty || 0);
                   return `
@@ -2008,7 +2011,11 @@ function open_manufacturing_plan_dialog(data, frm) {
                               <td>${row.item_code || "-"}</td>
                               <td class="text-right">${row.qty || 0}</td>
                               <td class="text-right">${row.picked_qty || 0}</td>
-                              <td class="text-right">${pending_qty}</td>
+                              <td class="text-right">${pending_qty - (row.manufacturing_planned_qty || 0)}</td>
+                              <td class="text-right" style="display: none;">${row.item_group}</td>
+                              <td class="text-right" style="display: none;">${row.name}</td>
+                              <td class="text-right" style="display: none;">${row.parent}</td>
+                              <td class="text-right" style="display: none;">${row.packing_type}</td>
                             </tr>
                           `;
                 })
@@ -2117,34 +2124,162 @@ function open_manufacturing_plan_dialog(data, frm) {
           </div>
         `;
 
+          // ===============================
+          // FOOTER ACTION BUTTONS
+          // ===============================
+          d.add_custom_action(
+            __("Create"),
+            () => {
+              const selected_items = [];
 
+              d.$body.find(".item-row-checkbox:checked").each(function () {
+                const $row = $(this).closest("tr");
+
+                selected_items.push({
+                  item_code: $(this).data("item-code"),
+                  qty: cint($row.find("td:eq(2)").text()),
+                  picked_qty: cint($row.find("td:eq(3)").text()),
+                  pending_qty: cint($row.find("td:eq(4)").text()),
+                  item_group: $row.find("td:eq(5)").text() || null,
+                  name: $row.find("td:eq(6)").text() || null,
+                  parent: $row.find("td:eq(7)").text() || null,
+                  packing_type: $row.find("td:eq(8)").text() || null,
+                });
+              });
+
+              if (!selected_items.length) {
+                frappe.msgprint("Please select at least one item");
+                return;
+              }
+
+              create_new_plan(frm, selected_items);
+            },
+            "btn-primary"
+          );
+
+
+          d.add_custom_action(
+            __("Merge"),
+            () => {
+              const selected_items = [];
+              const selected_plans = [];
+
+              d.$body.find(".item-row-checkbox:checked").each(function () {
+                const $row = $(this).closest("tr");
+
+                selected_items.push({
+                  item_code: $(this).data("item-code"),
+                  plan: $(this).data("plan"),
+                  workstation: cint($row.find("td:eq(3)").text()),
+                  planned_qty: cint($row.find("td:eq(5)").text()),
+                });
+              });
+
+              d.$body.find(".mp-row-checkbox:checked").each(function () {
+                const $row = $(this).closest("tr");
+
+                selected_items.push({
+                  item_code: $(this).data("item-code"),
+                  plan: cint($row.find("td:eq(2)").text()),
+                  picked_qty: cint($row.find("td:eq(3)").text()),
+                  pending_qty: cint($row.find("td:eq(4)").text()),
+                  item_group: $row.find("td:eq(5)").text() || null,
+                  name: $row.find("td:eq(6)").text() || null,
+                  parent: $row.find("td:eq(7)").text() || null,
+                  packing_type: $row.find("td:eq(8)").text() || null,
+                });
+              });
+
+              if (!selected_items.length) {
+                frappe.msgprint("Please select at least one item");
+                return;
+              }
+
+              merge_with_existing(frm, selected_items, selected_plans);
+            },
+            "btn-warning"
+          );
+
+          // Set the HTML content
           d.$body.html(layout_html);
+
           d.show();
 
+          // ⏳ wait till footer buttons are rendered
+          setTimeout(() => {
+            const $footer = d.$wrapper.find(".modal-footer");
+
+            const $btn_create = $footer.find("button:contains('Create')");
+            const $btn_merge = $footer.find("button:contains('Merge')");
+
+
+            // 🔒 HARD HIDE - initially hidden
+            $btn_create.addClass("d-none");
+            $btn_merge.addClass("d-none");
+
+            // STORE globally for reuse
+            d._btn_create = $btn_create;
+            d._btn_merge = $btn_merge;
+          }, 100); // Increased timeout to 100ms for reliability
+
+
+
           // 🔹 Toggle MP checkboxes based on item selection
-          d.$body.on("change", ".item-row-checkbox", function () {
+          d.$body.on(
+            "change",
+            ".item-row-checkbox, .mp-row-checkbox",
+            function () {
+              // 1️⃣ Collect selected item codes
+              const selected_items_set = new Set();
+              d.$body.find(".item-row-checkbox:checked").each(function () {
+                selected_items_set.add($(this).data("item-code"));
+              });
 
-            // 1️⃣ Collect selected item codes
-            const selected_items = new Set();
-            d.$body.find(".item-row-checkbox:checked").each(function () {
-              selected_items.add($(this).data("item-code"));
-            });
+              // 2️⃣ Handle MP rows
+              d.$body.find("tr[data-plan]").each(function () {
+                const mp_item = $(this).data("item-code");
+                const mp_checkbox = $(this).find(".mp-row-checkbox");
+                const qty_input = $(this).find(".mp-total-qty");
 
-            // 2️⃣ Enable / Disable MP rows
-            d.$body.find("tr[data-plan]").each(function () {
-              const mp_item = $(this).data("item-code");
-              const checkbox = $(this).find(".mp-row-checkbox");
-              const qty_input = $(this).find(".mp-total-qty");
+                if (selected_items_set.has(mp_item)) {
+                  // Item selected → MP checkbox enabled
+                  mp_checkbox.prop("disabled", false);
 
-              if (selected_items.has(mp_item)) {
-                checkbox.prop("disabled", false);   // ✅ clickable
-              } else {
-                checkbox.prop("checked", false);
-                checkbox.prop("disabled", true);    // 🔒 locked
-                qty_input.prop("disabled", true);
+                  // Qty editable ONLY if MP checkbox is checked
+                  if (mp_checkbox.is(":checked")) {
+                    qty_input.prop("disabled", false);
+                  } else {
+                    qty_input.prop("disabled", true).val(0);
+                  }
+                } else {
+                  // Item not selected → lock everything
+                  mp_checkbox.prop("checked", false).prop("disabled", true);
+                  qty_input.prop("disabled", true).val(0);
+                }
+              });
+
+              // 3️⃣ Button visibility logic
+              const selected_items = d.$body.find(".item-row-checkbox:checked").length;
+              const selected_mp = d.$body.find(".mp-row-checkbox:checked").length;
+
+              if (!selected_items) {
+                d._btn_create.addClass("d-none");
+                d._btn_merge.addClass("d-none");
+                return;
               }
-            });
-          });
+
+              if (selected_items && !selected_mp) {
+                d._btn_create.removeClass("d-none");
+                d._btn_merge.addClass("d-none");
+                return;
+              }
+
+              if (selected_items && selected_mp) {
+                d._btn_merge.removeClass("d-none");
+                d._btn_create.removeClass("d-none");
+              }
+            }
+          );
 
 
           // ===============================
@@ -2200,6 +2335,84 @@ function editableRow(label, value, fieldname, mandatory = false) {
     </div>
   `;
 }
+
+function merge_with_existing(frm, selected_items, selected_plan) {
+  frappe.call({
+    method:
+      "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.create_new_manufacturing_plan_from_sales_order",
+    args: {
+      sales_orders: [frm.doc.name],
+      workstation: values.workstation,
+      merge_with_existing: 0,
+      high_priority: values.high_priority,
+      item_group: null,
+      sales_order_items: selected_items,
+    },
+    callback(r) { }
+  });
+}
+
+function create_new_plan(frm, selected_items) {
+  const d = new frappe.ui.Dialog({
+    title: "Create Manufacturing Plan",
+    fields: [
+      {
+        fieldname: "workstation",
+        label: "Workstation",
+        fieldtype: "Link",
+        options: "Workstation",
+        reqd: 1,
+      },
+      {
+        fieldname: "high_priority",
+        label: "High Priority",
+        fieldtype: "Check",
+        default: 0,
+      },
+    ],
+    primary_action_label: "Create",
+    primary_action(values) {
+      frappe.call({
+        method:
+          "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.create_new_manufacturing_plan_from_sales_order",
+        args: {
+          sales_orders: [frm.doc.name],
+          workstation: values.workstation,
+          merge_with_existing: 0,
+          high_priority: values.high_priority,
+          item_group: null,
+          sales_order_items: selected_items,
+        },
+        callback(r) {
+          d.hide();
+          close_open_dialog_boxes(frm);
+          frm.reload_doc();
+          frm.refresh();
+          console.log("Plans", r.message.created_plans);
+          const plans_list = r.message.created_plans.join('<br>');
+          frappe.msgprint("New Plan Created.", plans_list);
+          // refresh_dialog_box(frm);
+          // if (r && r.message) {
+          //   setTimeout(() => {
+          //     frappe.msgprint({
+          //       title: "Created Plan",
+          //       message: r.message.created_plans,
+          //       indicator: "green"
+          //     });
+          //   }, 500);
+          // }
+        },
+      });
+    },
+    secondary_action_label: "Close",
+    secondary_action() {
+      d.hide();
+    },
+  });
+
+  d.show();
+}
+
 
 function show_contract_dialog(frm, data, resolve, reject) {
   // 🔹 STEP 1: Check company checkbox BEFORE dialog creation
@@ -2503,7 +2716,6 @@ frappe.ui.form.on("Sales Order", {
 });
 
 function reorder_print_formats() {
-  console.log("Reordering print formats...");
   const desired_order = [
     "Sales Order picked status V2",
     "Sales Order Status v3",
