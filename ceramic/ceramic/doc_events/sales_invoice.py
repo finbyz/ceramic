@@ -80,6 +80,10 @@ def update_invoice_status(self):
     # Single commit at the end
     frappe.db.commit()
 
+def check_verify_mobile_no(self):
+    if not self.verify_mobile_no:
+        frappe.throw("Verify Mobile No cannot be vaccant")
+
 def validate_verify_mobile_no_and_email(self):
     if self.verify_mobile_no:
         if self.verify_mobile_no.startswith('+91'):
@@ -394,6 +398,7 @@ def on_submit(self, test):
     validate_credit_note_amount(self)
     contract_status_validate(self)
     credit_limit_exceeded_validation(self)
+    check_verify_mobile_no(self)
     # match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
     # if match:
     #     series_num = match.group(1)

@@ -56,15 +56,35 @@ def on_submit(self, method):
     checking_real_qty(self)
     update_sales_order_total_values(self)
     set_so_ref(self)
+    contact_validation(self)
     # check_qty_rate(self)
     # update_order_rank(self)
-    check_verify_mobile_no(self)
+    # check_verify_mobile_no(self)
     # customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
     # self.db_set("title", customer_name)
     self.pending_order_qty = self.total_qty - self.total_delivered_qty
     if self.customer_group == "All Customer Groups":
         frappe.throw("Please Select Valid Customer Group")
 
+
+def contact_validation(self):
+    if not self.customer:
+        return
+
+    # Check if any Contact is linked with this Customer
+    contact_exists = frappe.db.exists(
+        "Dynamic Link",
+        {
+            "link_doctype": "Customer",
+            "link_name": self.customer,
+            "parenttype": "Contact"
+        }
+    )
+
+    if not contact_exists:
+        frappe.throw(
+            _("Please set at least one Contact in the Customer: {0}").format(self.customer)
+        )
 
 def set_so_ref(self):
     if not self.so_ref:
