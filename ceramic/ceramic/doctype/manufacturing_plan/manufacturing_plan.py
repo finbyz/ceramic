@@ -1546,14 +1546,29 @@ def create_new_manufacturing_plan_from_sales_order(sales_orders, workstation, me
         }
 
 
+@frappe.whitelist()
 def merge_qty_with_existing_plan(item_list):
+    updated_plan_list = []
+    # Parse JSON if coming from JS
+    if isinstance(item_list, str):
+        item_list = frappe.parse_json(item_list)
+
     for item in item_list:
         plan = frappe.get_doc("Manufacturing Plan", item["manufacturing_plan"])
-        plan.sales_order.append({
-            "sales_order": item["parent"],
-            "sales_order_item_ref": item["so_item_name"],
-            "ordered_qty": item["ordered_qty"],
-            "to_plan_qty": item["to_plan_qty"],
-            "packing_type": item["packing_type"],
-            "customer": item["customer"]
+
+        plan.append("sales_order", {
+            "sales_order": item.get("parent"),
+            "sales_order_item_ref": item.get("sales_order_item"),
+            "ordered_qty": item.get("ordered_qty", 0),
+            "to_plan_qty": item.get("planned_qty", 0),
+            "packing_type": item.get("packing_type"),
         })
+
+        # Handle submitted vs draft
+        if plan.docstatus == 1:
+            plan.db_update()
+        else:
+            plan.save(ignore_permissions=True)
+        updated_plan_list.append(item["manufacturing_plan"])
+
+    return updated_plan_list

@@ -1914,9 +1914,9 @@ function open_manufacturing_plan_dialog(data, frm) {
                   </th>
                   <th>Plan</th>
                   <th>Item Code</th>
-                  <th>Workstation</th>
+                  <th style="display: none;">Workstation</th>
                   <th>Planned Date</th>
-                  <th>To Plan Qty</th>
+                  <th style="display: none;">To Plan Qty</th>
                   <th class="text-right">Total Qty</th>
                 </tr>
               </thead>
@@ -1941,12 +1941,12 @@ function open_manufacturing_plan_dialog(data, frm) {
                         </a>
                       </td>
                       <td>${row.item_code || "-"}</td>
-                      <td>${row.workstation || "-"}</td>
+                      <td style="display: none;">${row.workstation || "-"}</td>
                       <td>${row.planned_date
                       ? frappe.datetime.str_to_user(row.planned_date)
                       : "-"
                     }</td>
-                      <td class="text-right">
+                      <td class="text-right" style="display: none;">
                         <input
                           type="number"
                           class="form-control form-control-sm qty-input mp-total-qty"
@@ -2045,7 +2045,7 @@ function open_manufacturing_plan_dialog(data, frm) {
                 <th class="text-right">Picked Qty</th>
                 <th class="text-right">To Plan Qty</th>
                 <th>Plan</th>
-                <th>Workstation</th>
+                <th style="display: none;">Workstation</th>
                 <th>Planned Date</th>
                 <th>Sequence</th>
                 <th class="text-right">Total Qty</th>
@@ -2077,7 +2077,7 @@ function open_manufacturing_plan_dialog(data, frm) {
                                 ${combined_plan.manufacturing_plan}
                               </a>
                             </td>
-                            <td>${combined_plan.workstation || "-"}</td>
+                            <td style="display: none;">${combined_plan.workstation || "-"}</td>
                             <td>${combined_plan.planned_date
                       ? frappe.datetime.str_to_user(combined_plan.planned_date)
                       : "-"
@@ -2365,6 +2365,7 @@ function join_items_with_plans(selected_items, selected_plans) {
       sales_order_item: item.name,
       parent: item.parent,
       item_group: item.item_group,
+      ordered_qty: item.ordered_qty,
       packing_type: item.packing_type,
       picked_qty: item.picked_qty,
       pending_qty: item.pending_qty,
@@ -2391,19 +2392,21 @@ function merge_with_existing(frm, selected_items, selected_plans) {
   }
 
   console.log("Merged List:", merged_list);
-  // frappe.call({
-  //   method:
-  //     "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.create_new_manufacturing_plan_from_sales_order",
-  //   args: {
-  //     sales_orders: [frm.doc.name],
-  //     workstation: values.workstation,
-  //     merge_with_existing: 0,
-  //     high_priority: values.high_priority,
-  //     item_group: null,
-  //     sales_order_items: selected_items,
-  //   },
-  //   callback(r) { }
-  // });
+  frappe.call({
+    method:
+      "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.merge_qty_with_existing_plan",
+    args: {
+      item_list: merged_list,
+    },
+    callback(r) {
+      close_open_dialog_boxes(frm);
+      frm.reload_doc();
+      frm.refresh();
+      console.log("Plans", r.message.created_plans);
+      const plans_list = r.message.created_plans.join('<br>');
+      frappe.msgprint("New Plan Created.", plans_list);
+    }
+  });
 }
 
 function create_new_plan(frm, selected_items) {
