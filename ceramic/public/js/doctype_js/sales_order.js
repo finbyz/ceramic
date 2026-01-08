@@ -1833,8 +1833,11 @@ function close_open_dialog_boxes(frm) {
 function refresh_dialog_box(frm) {
 
   let reference_list = frm.doc.items
-    .filter((row) => row.item_code)
-    .map((row) => row.item_code);
+    .filter(row =>
+      row.item_code &&
+      (row.qty - row.picked_qty) > row.manufacturing_planned_qty
+    )
+    .map(row => row.item_code);
   frappe.call({
     method:
       "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.fetch_manufacturing_plans",
@@ -1843,10 +1846,10 @@ function refresh_dialog_box(frm) {
       sales_order: frm.doc.name,
     },
     callback: function (r) {
-      if (!r.message || !r.message.data || !r.message.data.length) {
-        frappe.msgprint("No Manufacturing Plans found.");
-        return;
-      }
+      // if (!r.message || !r.message.data || !r.message.data.length) {
+      //   frappe.msgprint("No Manufacturing Plans found.");
+      //   return;
+      // }
       open_manufacturing_plan_dialog(r.message.data, frm);
     },
   });
