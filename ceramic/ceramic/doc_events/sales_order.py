@@ -25,6 +25,7 @@ def before_submit(self, method):
 
 
 def before_validate(self, method):
+    self.sales_team = []
     set_dispatch_person_mobile(self)
     ignore_permission(self)
     setting_real_qty(self)
@@ -37,6 +38,7 @@ def before_validate(self, method):
 
 
 def validate(self, method):
+    self.sales_team = []
     calculate_order_priority(self)
     calculate_rate(self)
     customer_name = frappe.db.get_value(
@@ -1045,7 +1047,7 @@ def before_update_after_submit(self, method):
     update_idx(self)
     # update_discounted_net_total(self)
     update_order_rank(self)
-    update_linked_order(self)
+    # update_linked_order(self)
     update_comment(self)
     # customer_name = frappe.db.get_value("Customer", self.customer, "customer_name")
     # self.db_set("title", customer_name)

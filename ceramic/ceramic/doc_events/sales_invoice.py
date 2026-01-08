@@ -327,6 +327,7 @@ def create_contact(self):
      
 
 def before_validate(self, method):
+    self.sales_team = []
     # customer_credit_points_fetch(self)
     self.flags.ignore_permissions = True
     if self.amended_from and self.authority == "Authorized":
@@ -375,7 +376,7 @@ def before_validate(self, method):
     if self.authority == "Authorized" and not (self.items[0].delivery_note or self.items[0].delivery_docname):
         self.update_stock = 1
 
-    update_sales_team(self)
+    # update_sales_team(self)
 
     match = re.search(r"-(\d{5})(?:-\d+)?$", self.name)
     if match:
@@ -1254,6 +1255,7 @@ def create_main_sales_invoice(self):
         self.db_set('pay_amount_left', self.rounded_total)
 
 def validate(self, method):
+    self.sales_team = []
     calculate_rate(self)
     self.calculate_taxes_and_totals()
     update_discounted_net_total(self)

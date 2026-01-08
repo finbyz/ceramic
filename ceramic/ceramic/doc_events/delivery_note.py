@@ -15,7 +15,7 @@ from ceramic.api import company_authorization
 
 def before_validate(self, method):
 	# get_address(self)
-	# self.sales_team = []
+	self.sales_team = []
 	self.flags.ignore_permissions = True
 
 	if self.invoice_company == self.company or not self.invoice_company:
