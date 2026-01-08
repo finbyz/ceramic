@@ -43,7 +43,7 @@ def calculate_totals(self):
         if d.tile_quality == "Economy":
             economy_qty += d.qty
         if d.tile_quality == "One Time":
-            one_time_qty = d.qty
+            one_time_qty += d.qty
     self.total_qty = total_qty
     self.premium_qty = premium_qty
     self.golden_qty = golden_qty

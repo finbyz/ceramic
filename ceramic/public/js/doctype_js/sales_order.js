@@ -2164,25 +2164,27 @@ function open_manufacturing_plan_dialog(data, frm) {
               const selected_items = [];
               const selected_plans = [];
 
+              d.$body.find(".mp-row-checkbox:checked").each(function () {
+                const $row = $(this).closest("tr");
+
+                selected_plans.push({
+                  plan: $(this).data("plan"),
+                  item_code: $row.data("item-code"),
+                  workstation: $row.find("td:eq(3)").text(),
+                  planned_qty: cint($row.find("td:eq(5)").text()),
+                });
+              });
+
               d.$body.find(".item-row-checkbox:checked").each(function () {
                 const $row = $(this).closest("tr");
 
                 selected_items.push({
                   item_code: $(this).data("item-code"),
-                  plan: $(this).data("plan"),
-                  workstation: cint($row.find("td:eq(3)").text()),
-                  planned_qty: cint($row.find("td:eq(5)").text()),
-                });
-              });
 
-              d.$body.find(".mp-row-checkbox:checked").each(function () {
-                const $row = $(this).closest("tr");
-
-                selected_items.push({
-                  item_code: $(this).data("item-code"),
-                  plan: cint($row.find("td:eq(2)").text()),
+                  ordered_qty: cint($row.find("td:eq(2)").text()), // ✅ Qty
                   picked_qty: cint($row.find("td:eq(3)").text()),
                   pending_qty: cint($row.find("td:eq(4)").text()),
+
                   item_group: $row.find("td:eq(5)").text() || null,
                   name: $row.find("td:eq(6)").text() || null,
                   parent: $row.find("td:eq(7)").text() || null,
@@ -2336,20 +2338,69 @@ function editableRow(label, value, fieldname, mandatory = false) {
   `;
 }
 
-function merge_with_existing(frm, selected_items, selected_plan) {
-  frappe.call({
-    method:
-      "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.create_new_manufacturing_plan_from_sales_order",
-    args: {
-      sales_orders: [frm.doc.name],
-      workstation: values.workstation,
-      merge_with_existing: 0,
-      high_priority: values.high_priority,
-      item_group: null,
-      sales_order_items: selected_items,
-    },
-    callback(r) { }
+function join_items_with_plans(selected_items, selected_plans) {
+  const planMap = {};
+  console.log(selected_items);
+  // group plans by item_code
+  selected_plans.forEach(plan => {
+    if (!planMap[plan.item_code]) {
+      planMap[plan.item_code] = [];
+    }
+    planMap[plan.item_code].push(plan);
   });
+
+  console.log(planMap);
+
+  // join items with plans
+  return selected_items.flatMap(item => {
+    const plans = planMap[item.item_code] || [];
+
+    return plans.map(plan => ({
+      item_code: item.item_code,
+
+      // item fields
+      sales_order_item: item.name,
+      parent: item.parent,
+      item_group: item.item_group,
+      packing_type: item.packing_type,
+      picked_qty: item.picked_qty,
+      pending_qty: item.pending_qty,
+
+      // plan fields
+      manufacturing_plan: plan.plan,
+      workstation: plan.workstation,
+      planned_qty: item.pending_qty,
+    }));
+  });
+}
+
+
+function merge_with_existing(frm, selected_items, selected_plans) {
+
+  const merged_list = join_items_with_plans(
+    selected_items,
+    selected_plans
+  );
+
+  if (!merged_list.length) {
+    frappe.msgprint("No matching Item Codes between items and plans");
+    return;
+  }
+
+  console.log("Merged List:", merged_list);
+  // frappe.call({
+  //   method:
+  //     "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.create_new_manufacturing_plan_from_sales_order",
+  //   args: {
+  //     sales_orders: [frm.doc.name],
+  //     workstation: values.workstation,
+  //     merge_with_existing: 0,
+  //     high_priority: values.high_priority,
+  //     item_group: null,
+  //     sales_order_items: selected_items,
+  //   },
+  //   callback(r) { }
+  // });
 }
 
 function create_new_plan(frm, selected_items) {
