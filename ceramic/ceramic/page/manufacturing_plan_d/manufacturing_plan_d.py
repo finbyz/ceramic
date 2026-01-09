@@ -111,7 +111,7 @@ def push_pending_plans_forward():
     # Fetch all active plans with planned_date < today
     plans = frappe.get_all(
         "Manufacturing Plan",
-        filters={"status": ["!=", "Packing Completed", "Kiln Out"],
+        filters={"status": ["not in", ["Packing Completed", "Kiln Out"]],
                  "planned_date": ["<", today]},
         fields=[
             "name",
@@ -123,10 +123,13 @@ def push_pending_plans_forward():
         ],
         order_by="planned_date asc"
     )
-
+    print(len(plans))
     if not plans:
         frappe.logger().info("No pending Manufacturing Plans found (planned_date < today).")
         return
+
+    for i in plans:
+        print(i)
 
     # Group plans by workstation
     grouped_plans = group_plans_by_workstation(plans)
