@@ -241,7 +241,7 @@
    "label": "Remove Sales Order"
   },
   {
-   "fetch_from": "workstation.company",
+   "fetch_from": "amended_from.company",
    "fieldname": "company",
    "fieldtype": "Link",
    "label": "Company",
@@ -302,7 +302,7 @@
  "index_web_pages_for_search": 1,
  "is_calendar_and_gantt": 1,
  "links": [],
- "modified": "2026-01-06 12:51:48.327470",
+ "modified": "2026-01-09 11:12:38.032677",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Manufacturing Plan",

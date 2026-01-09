@@ -25,6 +25,11 @@ frappe.ui.form.on("Manufacturing Plan", {
         frm.reload_doc();
       });
     }
+    if (frm.doc.workstation) {
+      frappe.db.get_doc("Workstation", frm.doc.workstation).then((doc) => {
+        frm.set_value("company", doc.company);
+      });
+    }
   },
   digital_box_status: function (frm) {
     // if (frm.doc.digital_box_status == "Completed") {
