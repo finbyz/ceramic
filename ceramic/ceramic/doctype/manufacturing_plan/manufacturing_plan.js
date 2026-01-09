@@ -95,6 +95,14 @@ frappe.ui.form.on("Manufacturing Plan", {
       });
     }
   },
+  total_planned_qty: function (frm) {
+    if (frm.doc.total_planned_qty > frm.doc.sub_total) {
+      let additional_qty = frm.doc.total_planned_qty - frm.doc.sub_total
+      frm.set_value("additional_qty", additional_qty);
+    } else {
+      frm.set_value("total_planned_qty", sub_total);
+    }
+  },
   additional_qty: function (frm) {
     let total_additional_qty = flt(frm.doc.additional_qty) || 0;
 
@@ -381,19 +389,21 @@ frappe.ui.form.on("Manufacturing Plan", {
             }
 
             // Build a set of existing sales_order_item_ref to avoid duplicates
-            const existing_refs = new Set(
-              (frm.doc.sales_order || []).map((r) => r.sales_order_item_ref)
-            );
+            const existing_refs = (frm.doc.sales_order || []).map(row => row.sales_order_item);
+            console.log(frm.doc.sales_order);
 
             // Add each selected row to frm.sales_order (skipping duplicates)
             let actuallyAdded = 0;
             selected.forEach((i) => {
               const drow = rows[i];
               if (!drow) return;
+              console.log("drow", drow.sales_order_item);
+              console.log("existing_refs", existing_refs);
+              console.log("checking", existing_refs.includes(drow.sales_order_item));
               // skip if already present
               if (
                 drow.sales_order_item &&
-                existing_refs.has(drow.sales_order_item)
+                existing_refs.includes(drow.sales_order_item)
               ) {
                 return;
               }
@@ -411,22 +421,31 @@ frappe.ui.form.on("Manufacturing Plan", {
               child.ordered_qty = drow.ordered_qty;
 
               if (drow.sales_order_item)
-                existing_refs.add(drow.sales_order_item);
+                existing_refs.push(drow.sales_order_item);
               actuallyAdded++;
             });
 
             // Recalculate total_planned_qty (sum of ordered_qty)
             let total = 0;
             (frm.doc.sales_order || []).forEach((d) => {
-              total += d.pending_to_plan_qty || 0;
+              total += d.to_plan_qty || 0;
             });
             frm.set_value("sub_total", total);
 
             frm.refresh_field("sales_order");
             frm.refresh_field("sub_total");
+            console.log(frm.doc.sub_total);
+            console.log(frm.doc.total_planned_qty);
+
+            if (!frm.doc.total_planned_qty) {
+              frm.set_value("total_planned_qty", total);
+            }
 
             if (frm.doc.sub_total > frm.doc.total_planned_qty) {
               frm.set_value("total_planned_qty", total);
+            } else {
+              let additional_qty = frm.doc.total_planned_qty - frm.doc.sub_total;
+              frm.set_value("additional_qty", additional_qty);
             }
 
             d.hide();
