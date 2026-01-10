@@ -15,6 +15,13 @@ frappe.realtime.on("reload_open_docs", (data) => {
 
 
 frappe.ui.form.on("Manufacturing Plan", {
+  on_load: function (frm) {
+    if (frm.doc.workstation) {
+      frappe.db.get_doc("Workstation", frm.doc.workstation).then((doc) => {
+        frm.set_value("company", doc.company);
+      });
+    }
+  },
   after_save: function (frm) {
     setTimeout(() => {
       console.log("reloading...")
