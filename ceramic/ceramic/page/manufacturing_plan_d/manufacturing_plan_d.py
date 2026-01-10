@@ -758,6 +758,10 @@ def fix_workstation_time_and_sequence(workstation):
         remove_gap(workstation)
         update_estimated_date_time_full_workstation(workstation)
         assign_sequence_by_workstation()
+        frappe.publish_realtime(
+            event="reload_open_docs",
+            message={"doctype": "Manufacturing Plan"}
+        )
     except Exception as e:
         frappe.log_error(
             f"Error in fix_workstation_time_and_sequence: {str(e)}")

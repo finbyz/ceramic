@@ -1,35 +1,54 @@
 // Copyright (c) 2025, Finbyz and contributors
 // For license information, please see license.txt
 
+
+frappe.realtime.on("reload_open_docs", (data) => {
+  if (!cur_frm) return;
+
+  if (
+    cur_frm.doc.doctype === data.doctype &&
+    (!data.name || cur_frm.doc.name === data.name)
+  ) {
+    cur_frm.reload_doc();
+  }
+});
+
+
 frappe.ui.form.on("Manufacturing Plan", {
+  after_save: function (frm) {
+    setTimeout(() => {
+      console.log("reloading...")
+      frm.reload_doc();
+    }, 1500);
+  },
   refresh: function (frm) {
 
-    frm.set_df_property("sales_order", "cannot_add_rows", true);
-    frm.set_df_property("sales_order", "cannot_delete_rows", true);
-    frm.set_df_property("sales_order", "cannot_delete_all_rows", true);
+    // frm.set_df_property("sales_order", "cannot_add_rows", true);
+    // frm.set_df_property("sales_order", "cannot_delete_rows", true);
+    // frm.set_df_property("sales_order", "cannot_delete_all_rows", true);
 
-    // 2. Force hide using CSS selectors (as a fallback for persistent buttons)
-    frm.fields_dict['sales_order'].grid.wrapper.find('.grid-add-row').hide();
-    frm.fields_dict['sales_order'].grid.wrapper.find('.grid-remove-rows').hide();
-    // Check if the document is submitted
-    if (frm.doc.is_started) {
-      frm.add_custom_button(__("Finish Manufacturing"), function () {
-        frappe.db.set_value(
-          frm.doctype,
-          frm.doc.name,
-          "actual_end_date_time",
-          frappe.datetime.now_datetime()
-        );
-        frappe.db.set_value(frm.doctype, frm.doc.name, "status", "Completed");
-        frappe.db.set_value(frm.doctype, frm.doc.name, "is_started", 0);
-        frm.reload_doc();
-      });
-    }
-    if (frm.doc.workstation) {
-      frappe.db.get_doc("Workstation", frm.doc.workstation).then((doc) => {
-        frm.set_value("company", doc.company);
-      });
-    }
+    // // 2. Force hide using CSS selectors (as a fallback for persistent buttons)
+    // frm.fields_dict['sales_order'].grid.wrapper.find('.grid-add-row').hide();
+    // frm.fields_dict['sales_order'].grid.wrapper.find('.grid-remove-rows').hide();
+    // // Check if the document is submitted
+    // if (frm.doc.is_started) {
+    //   frm.add_custom_button(__("Finish Manufacturing"), function () {
+    //     frappe.db.set_value(
+    //       frm.doctype,
+    //       frm.doc.name,
+    //       "actual_end_date_time",
+    //       frappe.datetime.now_datetime()
+    //     );
+    //     frappe.db.set_value(frm.doctype, frm.doc.name, "status", "Completed");
+    //     frappe.db.set_value(frm.doctype, frm.doc.name, "is_started", 0);
+    //     frm.reload_doc();
+    //   });
+    // }
+    // if (frm.doc.workstation) {
+    //   frappe.db.get_doc("Workstation", frm.doc.workstation).then((doc) => {
+    //     frm.set_value("company", doc.company);
+    //   });
+    // }
   },
   digital_box_status: function (frm) {
     // if (frm.doc.digital_box_status == "Completed") {
@@ -92,6 +111,11 @@ frappe.ui.form.on("Manufacturing Plan", {
             frm.set_value("time_per_unit", capacity);
           })();
         }
+      });
+    }
+    if (frm.doc.workstation) {
+      frappe.db.get_doc("Workstation", frm.doc.workstation).then((doc) => {
+        frm.set_value("company", doc.company);
       });
     }
   },
