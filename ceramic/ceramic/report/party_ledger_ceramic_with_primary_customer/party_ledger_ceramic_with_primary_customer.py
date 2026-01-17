@@ -1470,7 +1470,7 @@ def save_report(filters, data):
             "is_private": 0
         }).insert(ignore_permissions=True).name
 
-    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{safe_filename}"
+    shareable_link = f"https://amzn-s3-millenium.s3.eu-north-1.amazonaws.com/{safe_filename}"
     
     # Create the File DocType 
     file_doc = frappe.get_doc({
@@ -1490,7 +1490,7 @@ def save_report(filters, data):
     file_doc.insert(ignore_permissions=True)
     frappe.db.commit()
 
-    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{file_doc.dfp_external_storage_s3_key}"
+    shareable_link = f"https://amzn-s3-millenium.s3.eu-north-1.amazonaws.com/{file_doc.dfp_external_storage_s3_key}"
 
     return {
         "status": "success",

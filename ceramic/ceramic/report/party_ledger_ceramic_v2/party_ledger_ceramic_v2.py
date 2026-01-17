@@ -18,210 +18,6 @@ from erpnext import get_company_currency
 from frappe.utils import nowdate
 from frappe.utils import getdate, cint, flt, add_to_date
 
-# def execute(filters=None):
-#     if not filters:
-#         return [], []
-
-#     account_details = {}
-#     validate_filters(filters, account_details)
-#     company_currency = get_company_currency(filters.company)
-
-#     # get both account_reco_date and reconciled_amount
-#     reco = get_account_reco(filters)
-#     account_reco_date = reco.get("account_reco_date")
-#     reconciled_amount = reco.get("reconciled_amount", 0.0)
-
-#     if filters.get('180_days'):
-#         filters.from_date = add_to_date(filters.to_date, days=-180)
-
-#     if filters.get("party"):
-#         if isinstance(filters.party, str):
-#             filters.party = [filters.party]
-
-#         if cint(filters.get("show_primary_customers")) == 1:
-#             # Expand to include related customers
-#             filters.party = expand_party_list(filters.party)
-#         else:
-#             # Use only the selected party, no expansion
-#             filters.party = list(filters.party)
-
-#     columns = get_columns(filters)
-#     res = get_result(filters, account_details)
-#     data = process_data(filters, res)
-
-#     # append single "Account Tallied" row with numeric reconciled_amount
-#     data.append({
-#         "voucher_type":reconciled_amount,
-#         "posting_date": account_reco_date,
-#         "voucher_no": "Account Tallied",
-#         "total_debit": "",
-#         "total_credit": "",
-#         "total_balance": "",
-#         "billed_debit": "",
-#         "billed_credit": "",
-#         "billed_balance": "",
-#         "cash_debit": "",
-#         "cash_credit": "",
-#         "cash_balance": "",
-#         "party_type": "Account Tallied",
-#         "currency": company_currency
-#     })
-
-#     return columns, data
-
-# def execute(filters=None):
-#     if not filters:
-#         return [], []
-
-#     account_details = {}
-#     validate_filters(filters, account_details)
-#     company_currency = get_company_currency(filters.company)
-
-#     # get both account_reco_date and reconciled_amount
-#     reco = get_account_reco(filters)
-#     account_reco_date = reco.get("account_reco_date")
-#     reconciled_amount = reco.get("reconciled_amount", 0.0)
-
-#     ignore_flag = cint(filters.get("ignore_acc_tally_date"))
-
-#     # ------------------------------------------
-#     # IMPORTANT: Apply account_reco_date logic for opening balance
-#     # ------------------------------------------
-#     original_from_date = filters.from_date
-    
-#     # Determine the effective from_date for opening balance calculation
-#     if ignore_flag == 1:
-#         # When ignore_acc_tally_date is 1, always use original from_date
-#         opening_from_date = original_from_date
-#     else:
-#         # When ignore_acc_tally_date is 0, use account_reco_date if available
-#         opening_from_date = account_reco_date if account_reco_date else original_from_date
-
-#     # Store in filters for use in get_result and get_opening functions
-#     filters.opening_from_date = opening_from_date
-#     # ------------------------------------------
-
-#     if filters.get('180_days'):
-#         filters.from_date = add_to_date(filters.to_date, days=-180)
-
-#     if filters.get("party"):
-#         if isinstance(filters.party, str):
-#             filters.party = [filters.party]
-
-#         if cint(filters.get("show_primary_customers")) == 1:
-#             filters.party = expand_party_list(filters.party)
-#         else:
-#             filters.party = list(filters.party)
-
-#     columns = get_columns(filters)
-
-#     # get_result must use filters.opening_from_date for opening balance
-#     res = get_result(filters, account_details)
-
-#     data = process_data(filters, res)
-
-#     # append single "Account Tallied" row with numeric reconciled_amount
-#     data.append({
-#         "voucher_type": reconciled_amount,
-#         "posting_date": account_reco_date,
-#         "voucher_no": "Account Tallied",
-#         "total_debit": "",
-#         "total_credit": "",
-#         "total_balance": "",
-#         "billed_debit": "",
-#         "billed_credit": "",
-#         "billed_balance": "",
-#         "cash_debit": "",
-#         "cash_credit": "",
-#         "cash_balance": "",
-#         "party_type": "Account Tallied",
-#         "currency": company_currency
-#     })
-
-#     return columns, data
-
-
-# def get_opening(filters):
-#     conditions = f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-#     conditions += " AND gle.`party` in {}".format("(" + ", ".join([f'"{l}"' for l in filters.get('party')]) + ")") if filters.get('party') else ''
-
-#     alternate_company = frappe.db.get_value("Company", filters.company, 'alternate_company')
-#     company_currency = get_company_currency(filters.company)
-    
-#     group_by_having_conditions = primary_customer_select = ''
-#     if filters.get('primary_customer'):
-#         primary_customer_select = ", IFNULL(IF(jv.primary_customer = '', null, jv.primary_customer), IFNULL(IF(si.primary_customer = '', null, si.primary_customer), IFNULL(IF(pe.primary_customer = '', null, pe.primary_customer), gle.party))) as primary_customer"
-#         group_by_having_conditions = f" GROUP BY primary_customer HAVING primary_customer = '{filters.primary_customer}'"
-    
-#     # Use opening_from_date instead of from_date
-#     opening_from_date = filters.get('opening_from_date', filters.from_date)
-    
-#     total_data = get_opening_query(primary_customer_select, filters.company, opening_from_date, conditions, group_by_having_conditions)
-#     authorized_data = get_opening_query(primary_customer_select, alternate_company, opening_from_date, conditions, group_by_having_conditions)
-
-#     data = [{
-#         "voucher_no": 'Opening',
-#         "billed_debit": flt(authorized_data['debit'], 2),
-#         "cash_debit": flt(total_data['debit'], 2) - flt(authorized_data['debit'], 2),
-#         "total_debit": flt(total_data['debit'], 2),
-#         "billed_credit": flt(authorized_data['credit'], 2),
-#         "cash_credit": flt(total_data['credit'], 2) - flt(authorized_data['credit'], 2),
-#         "total_credit": flt(total_data['credit'], 2),
-#         "billed_balance": flt(authorized_data['balance'], 2),
-#         "cash_balance": flt(total_data['balance'], 2) - flt(authorized_data['balance'], 2),
-#         "total_balance": flt(total_data['balance'], 2),
-#         "currency": company_currency 
-#     }]
-
-#     return data
-
-
-# def process_data(filters, res):
-#     result, closing, condition = [], [], []
-#     result += get_opening(filters)
-    
-#     result += generate_data(filters, res)
-
-#     if filters.get('show_party_wise_closing'):
-#         closing = get_party_wise_closing(filters)
-    
-#     # Use opening_from_date for the opening row display
-#     opening_from_date = filters.get('opening_from_date', filters.from_date)
-#     result[0]['posting_date'] = getdate(opening_from_date)
-    
-#     opening = result[0]
-#     total = result[-1]
-#     company_currency = get_company_currency(filters.company)
-    
-#     if filters.get('show_conditional_balance'):
-#         condition = get_conditional_balance(filters, result)
-#         result += [{}]
-#         result += condition
-#         result += [{}]
-
-#     if closing:
-#         result += [{}]
-#         result += closing
-#         result += [{}]
-
-#     result.append({
-#         "posting_date": filters.to_date,
-#         "party": "",
-#         "voucher_no": "Closing (Opening + Total)",
-#         "total_debit": total['total_debit'] + opening['total_debit'],
-#         "total_credit": total['total_credit'] + opening['total_credit'],
-#         "total_balance": total['total_balance'],
-#         "billed_debit": total['billed_debit'] + opening['billed_debit'],
-#         "billed_credit": total['billed_credit'] + opening['billed_credit'],
-#         "billed_balance": total['billed_balance'],
-#         "cash_debit": total['cash_debit'] + opening['cash_debit'],
-#         "cash_credit": total['cash_credit'] + opening['cash_credit'],
-#         "cash_balance": total['cash_balance'],
-#         "party_type": "== Closing",
-#         "currency": company_currency 
-#     })
-#     return result
-
 
 def execute(filters=None):
     if not filters:
@@ -277,7 +73,7 @@ def execute(filters=None):
     # Fetch result using effective from_date
     res = get_result(filters, account_details)
     data = process_data(filters, res)
-
+    
     # Append "Account Tallied" row
     data.append({
         "voucher_type": reconciled_amount,
@@ -301,7 +97,12 @@ def execute(filters=None):
 
 def get_opening(filters):
     conditions = f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-    conditions += " AND gle.`party` in {}".format("(" + ", ".join([f'"{l}"' for l in filters.get('party')]) + ")") if filters.get('party') else ''
+    if filters.get("party"):
+        party_list = ", ".join(
+            frappe.db.escape(p) for p in filters.get("party")
+        )
+        conditions += f" AND gle.`party` IN ({party_list})"
+
 
     alternate_company = frappe.db.get_value("Company", filters.company, 'alternate_company')
     company_currency = get_company_currency(filters.company)
@@ -332,22 +133,68 @@ def get_opening(filters):
     return data
 
 
+# def process_data(filters, res):
+#     result, closing, condition = [], [], []
+#     result += get_opening(filters)
+    
+#     result += generate_data(filters, res)
+
+#     if filters.get('show_party_wise_closing'):
+#         closing = get_party_wise_closing(filters)
+    
+#     # Use the effective from_date for the opening row display
+#     result[0]['posting_date'] = getdate(filters.from_date)
+    
+#     opening = result[0]
+#     total = result[-1]
+#     company_currency = get_company_currency(filters.company)
+    
+#     if filters.get('show_conditional_balance'):
+#         condition = get_conditional_balance(filters, result)
+#         result += [{}]
+#         result += condition
+#         result += [{}]
+
+#     if closing:
+#         result += [{}]
+#         result += closing
+#         result += [{}]
+
+#     result.append({
+#         "posting_date": filters.to_date,
+#         "party": "",
+#         "voucher_no": "Closing (Opening + Total)",
+#         "total_debit": total['total_debit'] + opening['total_debit'],
+#         "total_credit": total['total_credit'] + opening['total_credit'],
+#         "total_balance": total['total_balance'],
+#         "billed_debit": total['billed_debit'] + opening['billed_debit'],
+#         "billed_credit": total['billed_credit'] + opening['billed_credit'],
+#         "billed_balance": total['billed_balance'],
+#         "cash_debit": total['cash_debit'] + opening['cash_debit'],
+#         "cash_credit": total['cash_credit'] + opening['cash_credit'],
+#         "cash_balance": total['cash_balance'],
+#         "party_type": "== Closing",
+#         "currency": company_currency 
+#     })
+#     return result
+
+
 def process_data(filters, res):
     result, closing, condition = [], [], []
+
     result += get_opening(filters)
-    
     result += generate_data(filters, res)
 
     if filters.get('show_party_wise_closing'):
         closing = get_party_wise_closing(filters)
-    
-    # Use the effective from_date for the opening row display
+
+    # Set opening posting date
     result[0]['posting_date'] = getdate(filters.from_date)
-    
+
     opening = result[0]
     total = result[-1]
     company_currency = get_company_currency(filters.company)
-    
+
     if filters.get('show_conditional_balance'):
         condition = get_conditional_balance(filters, result)
         result += [{}]
@@ -359,23 +206,58 @@ def process_data(filters, res):
         result += closing
         result += [{}]
 
+    # ✅ Closing (Opening + Total) row WITH BUTTONS
     result.append({
         "posting_date": filters.to_date,
         "party": "",
         "voucher_no": "Closing (Opening + Total)",
+
         "total_debit": total['total_debit'] + opening['total_debit'],
         "total_credit": total['total_credit'] + opening['total_credit'],
         "total_balance": total['total_balance'],
+
         "billed_debit": total['billed_debit'] + opening['billed_debit'],
         "billed_credit": total['billed_credit'] + opening['billed_credit'],
         "billed_balance": total['billed_balance'],
+
         "cash_debit": total['cash_debit'] + opening['cash_debit'],
         "cash_credit": total['cash_credit'] + opening['cash_credit'],
         "cash_balance": total['cash_balance'],
+
         "party_type": "== Closing",
-        "currency": company_currency 
+        "currency": company_currency,
+
+        # ✅ Create Journal Entry button
+        "create_journal_entry": f"""
+        <button style="border:none;background:#28a745;color:#fff;
+        padding:4px 8px;border-radius:6px;cursor:pointer"
+        onclick='confirm_create_journal_entry(
+            "{filters.get("party")[0] if filters.get("party") else ""}",
+            "{filters.company}",
+            "{filters.to_date}",
+            {flt(total['total_balance'])}
+        )'>
+        Create Journal Entry
+        </button>
+        """,
+
+        # ✅ Account Tallied button
+        "create_account_reco_entry": f"""
+        <button style="border:none;background:#5e64ff;color:#fff;
+        padding:4px 8px;border-radius:6px;cursor:pointer"
+        onclick='create_account_reco_entry(
+            "{filters.get("party")[0] if filters.get("party") else ""}",
+            "{filters.company}",
+            "{filters.to_date}",
+            {flt(total['total_balance'])}
+        )'>
+        Account Tallied
+        </button>
+        """
     })
+
     return result
+
 
 def expand_party_list(selected_parties):
     """Expands the selected parties by including all customers related to the primary customer."""
@@ -386,7 +268,7 @@ def expand_party_list(selected_parties):
 
         if primary_customer:
             related_customers = frappe.get_all(
-                "Customer", filters={"primary_customer": primary_customer}, pluck="customer_name"
+                "Customer", filters={"primary_customer": primary_customer}, pluck="name"
             )
             expanded_parties.update(related_customers)
 
@@ -450,48 +332,6 @@ def get_account_reco(filters):
         frappe.log_error(f"Error in get_account_reco: {str(e)}", "Account Reco Error")
         return {"account_reco_date": None, "reconciled_amount": 0.0}
 
-# def process_data(filters, res):
-#     result, closing, condition = [], [], []
-#     result += get_opening(filters)
-    
-#     result += generate_data(filters, res)
-
-#     if filters.get('show_party_wise_closing'):
-#         closing = get_party_wise_closing(filters)
-    
-#     result[0]['posting_date'] = getdate(filters.from_date)
-#     opening = result[0]
-#     total = result[-1]
-#     company_currency = get_company_currency(filters.company)
-    
-#     if filters.get('show_conditional_balance'):
-#         condition = get_conditional_balance(filters, result)
-#         result += [{}]
-#         result += condition
-#         result += [{}]
-
-#     if closing:
-#         result += [{}]
-#         result += closing
-#         result += [{}]
-
-#     result.append({
-#         "posting_date": filters.to_date,
-#         "party": "",
-#         "voucher_no": "Closing (Opening + Total)",
-#         "total_debit": total['total_debit'] + opening['total_debit'],
-#         "total_credit": total['total_credit'] + opening['total_credit'],
-#         "total_balance": total['total_balance'],
-#         "billed_debit": total['billed_debit'] + opening['billed_debit'],
-#         "billed_credit": total['billed_credit'] + opening['billed_credit'],
-#         "billed_balance": total['billed_balance'],
-#         "cash_debit": total['cash_debit'] + opening['cash_debit'],
-#         "cash_credit": total['cash_credit'] + opening['cash_credit'],
-#         "cash_balance": total['cash_balance'],
-#         "party_type": "== Closing",
-#         "currency": company_currency 
-#     })
-#     return result
 
 def generate_data(filters, res):
     opening = get_opening(filters)[0]
@@ -749,42 +589,8 @@ def get_party_wise_closing(filters):
                 "total_outstanding": total_outstanding,
                 "currency": company_currency
             }]
-
+    
     return data
-
-# def get_opening(filters):
-#     conditions = f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-#     conditions += " AND gle.`party` in {}".format("(" + ", ".join([f'"{l}"' for l in filters.get('party')]) + ")") if filters.get('party') else ''
-
-    
-#     alternate_company = frappe.db.get_value("Company", filters.company, 'alternate_company')
-
-#     # customer_currency = frappe.db.get_value("Customer", filters.get("primary_customer"), "default_currency")
-#     company_currency = get_company_currency(filters.company)
-#     group_by_having_conditions = primary_customer_select = ''
-#     if filters.get('primary_customer'):
-#         # primary_customer_select = ", IFNULL(jv.primary_customer, IFNULL(si.primary_customer, IFNULL(pe.primary_customer, gle.party))) as primary_customer"
-#         primary_customer_select = ", IFNULL(IF(jv.primary_customer = '', null, jv.primary_customer), IFNULL(IF(si.primary_customer = '', null, si.primary_customer), IFNULL(IF(pe.primary_customer = '', null, pe.primary_customer), gle.party))) as primary_customer"
-#         group_by_having_conditions = f" GROUP BY primary_customer HAVING primary_customer = '{filters.primary_customer}'"
-    
-#     total_data = get_opening_query(primary_customer_select, filters.company, filters.from_date, conditions, group_by_having_conditions)
-#     authorized_data = get_opening_query(primary_customer_select, alternate_company, filters.from_date, conditions, group_by_having_conditions)
-
-#     data = [{
-#         "voucher_no": 'Opening',
-#         "billed_debit": flt(authorized_data['debit'], 2),
-#         "cash_debit": flt(total_data['debit'], 2) - flt(authorized_data['debit'], 2),
-#         "total_debit": flt(total_data['debit'], 2),
-#         "billed_credit": flt(authorized_data['credit'], 2),
-#         "cash_credit": flt(total_data['credit'], 2) - flt(authorized_data['credit'], 2),
-#         "total_credit": flt(total_data['credit'], 2),
-#         "billed_balance": flt(authorized_data['balance'], 2),
-#         "cash_balance": flt(total_data['balance'], 2) - flt(authorized_data['balance'], 2),
-#         "total_balance": flt(total_data['balance'], 2),
-#         "currency": company_currency 
-#     }]
-
-#     return data
 
 
 
@@ -910,7 +716,13 @@ def get_result(filters, account_details):
     conditions += f" AND gle.`posting_date` >= '{filters.from_date}'"	
     conditions += f" AND gle.`posting_date` <= '{filters.to_date}'"
     conditions += f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
-    conditions += " AND gle.`party` in {}".format("(" + ", ".join([f'"{l}"' for l in filters.get('party')]) + ")") if filters.get('party') else ''
+    # party_list = ", ".join(
+    #     frappe.db.escape(p) for p in filters.get("party")
+    # )
+    if filters.get("party"):
+        party_list = ", ".join(frappe.db.escape(p) for p in filters.party)
+        conditions += f" AND gle.party IN ({party_list})"
+
     having_cond = f" HAVING primary_customer = '{filters.primary_customer}'" if filters.get('primary_customer') else ''
     primary_customer_pe_fields = f", pe.reference_doctype as pe_ref_doctype, pe.reference_docname as pe_ref_doc" if filters.get('primary_customer') else ''
     
@@ -2335,7 +2147,7 @@ def save_report(filters, data):
             "is_private": 0
         }).insert(ignore_permissions=True).name
 
-    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{safe_filename}"
+    shareable_link = f"https://amzn-s3-millenium.s3.eu-north-1.amazonaws.com/{safe_filename}"
     
     # Create the File DocType 
     file_doc = frappe.get_doc({
@@ -2355,7 +2167,7 @@ def save_report(filters, data):
     file_doc.insert(ignore_permissions=True)
     frappe.db.commit()
 
-    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{file_doc.dfp_external_storage_s3_key}"
+    shareable_link = f"https://amzn-s3-millenium.s3.eu-north-1.amazonaws.com/{file_doc.dfp_external_storage_s3_key}"
 
     return {
         "status": "success",

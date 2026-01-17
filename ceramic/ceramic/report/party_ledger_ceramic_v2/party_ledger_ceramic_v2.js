@@ -310,7 +310,7 @@ frappe.query_reports["Party Ledger Ceramic v2"] = {
 			"label": __("Ignore ACC Tally Date"),
 			"fieldname": "ignore_acc_tally_date",
 			"fieldtype": "Check",
-            "depends_on": "eval:frappe.user.has_role('Local Admin')"
+            // "depends_on": "eval:frappe.user.has_role('Local Admin')"
 		},
 	],
 };

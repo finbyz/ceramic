@@ -11,6 +11,7 @@ from frappe.utils import add_to_date
 from frappe.utils import getdate
 from frappe.utils import get_url_to_form
 from frappe.utils.pdf import get_pdf
+from frappe.utils import cint , nowdate
 from frappe.utils.file_manager import save_file
 from datetime import datetime
 import hashlib
@@ -24,7 +25,28 @@ def execute(filters=None):
     validate_filters(filters, account_details)
 
     if filters.get('180_days'): filters.from_date = add_to_date(filters.to_date, days=-180)
+    # Get account reconciliation info
+    reco = get_account_reco(filters)
+    account_reco_date = reco.get("account_reco_date")
+    reconciled_amount = reco.get("reconciled_amount", 0.0)
+    ignore_flag = cint(filters.get("ignore_acc_tally_date"))
+    
+    original_from_date = filters.from_date
+    original_from_date_obj = getdate(original_from_date)
+    account_reco_date_obj = getdate(account_reco_date) if account_reco_date else None
 
+    if ignore_flag == 1:
+        effective_from_date_obj = original_from_date_obj
+    else:
+        # Use the earliest date between original_from_date and account_reco_date
+        if account_reco_date_obj:
+            effective_from_date_obj = max(original_from_date_obj, account_reco_date_obj)
+        else:
+            effective_from_date_obj = original_from_date_obj
+
+    # Set effective from_date for the report
+    filters.original_from_date = original_from_date
+    filters.from_date = effective_from_date_obj
     if filters.get("party"):
         if isinstance(filters.party, str):
             filters.party = [filters.party]
@@ -49,7 +71,7 @@ def expand_party_list(selected_parties):
             expanded_parties.update(related_customers)
 
     return list(expanded_parties)
-	
+
 def process_data(filters, res):
     result, closing, condition = [], [], []
     result += get_opening(filters)
@@ -63,7 +85,7 @@ def process_data(filters, res):
     opening = result[0]
     total = result[-1]
     company_currency = get_company_currency(filters.company)
-    # customer_currency = frappe.db.get_value("Customer", filters.get("primary_customer"), "default_currency")
+    
     if filters.get('show_conditional_balance'):
         condition = get_conditional_balance(filters, result)
         result += [{}]
@@ -75,6 +97,21 @@ def process_data(filters, res):
         result += closing
         result += [{}]
 
+    # # DEBUG: Log what's in filters
+    # frappe.log_error(f"DEBUG filters.party: {filters.get('party')}", "Account Tallied Debug")
+    # frappe.log_error(f"DEBUG filters.company: {filters.get('company')}", "Account Tallied Debug")
+    # frappe.log_error(f"DEBUG filters.to_date: {filters.get('to_date')}", "Account Tallied Debug")
+    # frappe.log_error(f"DEBUG total_balance: {flt(total['total_balance'])}", "Account Tallied Debug")
+    
+    # Get the actual customer from the report data
+    actual_customer = None
+    if filters.get('party') and isinstance(filters.get('party'), list) and len(filters.get('party')) > 0:
+        actual_customer = filters.get('party')[0]
+    elif filters.get('primary_customer'):
+        actual_customer = filters.get('primary_customer')
+    
+    # frappe.log_error(f"DEBUG actual_customer: {actual_customer}", "Account Tallied Debug")
+    
     result.append({
         "posting_date": filters.to_date,
         "party": "",
@@ -89,10 +126,38 @@ def process_data(filters, res):
         "cash_credit": total['cash_credit'] + opening['cash_credit'],
         "cash_balance": total['cash_balance'],
         "party_type": "== Closing",
-        "currency": company_currency 
+        "currency": company_currency,
+        # ✅ Create Journal Entry button
+        "create_journal_entry": f"""
+        <button style="border:none;background:#28a745;color:#fff;
+        padding:4px 8px;border-radius:6px;cursor:pointer"
+        onclick='confirm_create_journal_entry(
+            "{actual_customer or ""}",
+            "{filters.company}",
+            "{filters.to_date}",
+            {flt(total['total_balance'])}
+        )'>
+        Create Journal Entry
+        </button>
+        """,
+
+        # ✅ Account Tallied button - FIXED PARAMETER ORDER
+        "create_account_reco_entry": f"""
+        <button style="border:none;background:#5e64ff;color:#fff;
+        padding:4px 8px;border-radius:6px;cursor:pointer"
+        onclick='create_account_reco_entry(
+            "{actual_customer or ""}",
+            "{filters.company}",
+            "{filters.to_date}",
+            {flt(total['total_balance'])}
+        )'>
+        Account Tallied
+        </button>
+        """
     })
 
     return result
+
 
 def generate_data(filters, res):
     opening = get_opening(filters)[0]
@@ -103,20 +168,10 @@ def generate_data(filters, res):
     billed_balance_total = opening['billed_balance']
     cash_balance_total = opening['cash_balance']
     qty_total = 0
-    # customer_currency = frappe.db.get_value("Customer", filters.get("primary_customer"), "default_currency")
     company_currency = get_company_currency(filters.company)
-    # if filters.get('print_with_item'):
     reference_doc_map = {(i.voucher_no): (i.credit, i.debit, i.balance,i.qty, i.si_details) for i in res if i.company == filters.company and i.reference_doc}
-    # else:
-    # 	reference_doc_map = {(i.party, i.voucher_no): (i.credit, i.debit, i.balance, i.qty) for i in res if i.company == filters.company and i.reference_doc}
 
     for d in res:
-        # if filters.get('show_only_unlinked_transactions') and (d.authority == 'Authorized' and d.reference_doc):
-        #     continue
-        # elif filters.get('show_only_unlinked_transactions') and d.authority == 'Unauthorized':
-        #     continue
-        # elif not filters.get('show_unlinked_transactions') and d.authority == 'Authorized' and not d.reference_doc:
-        #     continue
         flag = False
                      
         if d.company != filters.company:
@@ -125,29 +180,17 @@ def generate_data(filters, res):
             d.billed_debit = d.debit
             d.billed_balance = d.balance
 
-            # Replace line 124 with:
             if d.reference_doc in reference_doc_map:
                 d.total_credit, d.total_debit, d.total_balance, d.qty, d.si_details = reference_doc_map[(d.reference_doc)]
             else:
-                # Handle missing reference doc case
                 d.total_credit = d.total_debit = d.total_balance = d.qty = 0
                 d.si_details = ''
-
-            # if d.reference_doc and (frappe.db.exists("Sales Invoice",{"name":d.reference_doc}) or frappe.db.exists("Purchase Invoice",{"name":d.reference_doc}) or frappe.db.exists("Payment Entry",{"name":d.reference_doc})):
-            #     # if filters.get('print_with_item'):
-            #     d.total_credit, d.total_debit, d.total_balance,d.qty, d.si_details = reference_doc_map[(d.reference_doc)]
-            #     # else:
-            #         # d.total_credit, d.total_debit, d.total_balance,d.qty = reference_doc_map[(d.party, d.reference_doc)]
-
-            # else:
-            #     d.total_credit = d.total_debit = d.total_balance = 0
 
         elif d.company == filters.company and not d.reference_doc:
             flag = True
             d.total_debit = d.debit
             d.total_credit = d.credit
             d.total_balance = d.balance
-
             d.billed_debit = d.billed_credit = d.billed_balance = 0
 
         if flag:
@@ -170,19 +213,31 @@ def generate_data(filters, res):
 
             d.voucher_no_trim = d.voucher_no[-4:]
             qty_total += d.qty
-            data.append(d)
-
-            abbr, authority, alternate_company = frappe.db.get_value('Company',d.company,['abbr','authority','alternate_company'])
-            alternate_abbr, alternate_authority = frappe.db.get_value('Company',alternate_company,['abbr','authority'])
             
-            reconciled_amount = d.total_balance if authority == "Unauthorized" else d.billed_balance
-            alternate_reconciled_amount  = d.total_balance if alternate_authority == "Unauthorized" else d.billed_balance
-            account = d.account
-            alternate_account = account.replace(abbr,alternate_abbr)
+            # ✅ FIXED: Define row_customer properly
+            # Get the actual customer for this row
+            row_customer = d.get("party") or d.get("primary_customer") or ""
+            
+            # Add journal entry button
+            d["create_journal_entry"] = f"""
+            <button style='margin-left:5px;border:none;color:#fff;background-color:#28a745;
+            padding:3px 5px;border-radius:5px;'
+            type='button'
+            onClick='confirm_create_journal_entry("{row_customer}", "{filters.get("company")}", "{d.get("posting_date")}", {flt(d.get("total_balance", 0))})'>
+            Create Journal Entry
+            </button>
+            """
+            
+            # Add account tallied button
             d['create_account_reco_entry'] = f"""
-                    <button style='margin-left:5px;border:none;color: #fff; background-color: #5e64ff; padding: 3px 5px;border-radius: 5px;' 
-                        type='button' posting_date='{d.posting_date}' company='{d.company}' alternate_company='{alternate_company}' account='{d.account}' alternate_account='{alternate_account}' reconciled_amount='{reconciled_amount}' alternate_reconciled_amount='{alternate_reconciled_amount}' party_type='{d.party_type}' party='{d.primary_customer if d.party_type == "Customer" else d.party}'
-                        onClick='create_account_reco(this.getAttribute("posting_date"),this.getAttribute("company"),this.getAttribute("alternate_company"),this.getAttribute("account"),this.getAttribute("alternate_account"),this.getAttribute("reconciled_amount"),this.getAttribute("alternate_reconciled_amount"),this.getAttribute("party_type"),this.getAttribute("party"))'>Clear Transactions</button>"""
+            <button style='margin-left:5px;border:none;color:#fff;background-color:#5e64ff;
+            padding:3px 5px;border-radius:5px;'
+            type='button'
+            onClick='create_account_reco_entry("{row_customer}", "{filters.get("company")}", "{d.get("posting_date")}", {flt(d.get("total_balance", 0))})'>
+            Account Tallied
+            </button>"""
+            
+            data.append(d)
 
     data += [{
         "voucher_no": "Total",
@@ -262,6 +317,11 @@ def get_opening(filters):
 
     data = [{
         "voucher_no": 'Opening',
+        "reference_doc": (
+        '<button class="btn btn-primary btn-xs">'
+        'Account Tallied'
+        '</button>'
+    ),
         "billed_debit": flt(authorized_data['debit'], 2),
         "cash_debit": flt(total_data['debit'], 2) - flt(authorized_data['debit'], 2),
         "total_debit": flt(total_data['debit'], 2),
@@ -441,6 +501,65 @@ def get_conditional_balance(filters, res):
 # 		qty += item.qty
     
 # 	return [{'account': 'Closing', 'debit': debit, 'credit': credit, 'balance': balance, 'qty':qty}]
+
+
+def get_account_reco(filters):
+    """
+    Returns: dict with keys:
+      - account_reco_date -> a date object or None
+      - reconciled_amount -> a float (0.0 if not found)
+    Notes:
+      - If filters.party is a list, uses the first member.
+      - If no data found returns {'account_reco_date': None, 'reconciled_amount': 0.0}
+    """
+    try:
+        party = filters.get("party") or filters.get("customer") or filters.get("primary_customer")
+        company = filters.get("company")
+
+        # if party is a list, use the first element (you can adapt this behavior if you want something else)
+        if isinstance(party, (list, tuple)):
+            party = party[0] if party else None
+
+        if not party:
+            return {"account_reco_date": None, "reconciled_amount": 0.0}
+
+        if company:
+            data = frappe.db.sql("""
+                SELECT account_reco_date, reconciled_amount
+                FROM `tabSales Team`
+                WHERE parent = %s
+                AND parenttype = 'Customer'
+                AND company = %s
+                LIMIT 1
+            """, (party, company), as_dict=1)
+        else:
+            data = frappe.db.sql("""
+                SELECT account_reco_date, reconciled_amount
+                FROM `tabSales Team`
+                WHERE parent = %s
+                AND parenttype = 'Customer'
+                LIMIT 1
+            """, (party,), as_dict=1)
+
+        if not data:
+            return {"account_reco_date": None, "reconciled_amount": 0.0}
+
+        row = data[0]
+
+        # account_reco_date may be null/empty
+        acct_date = row.get("account_reco_date") or None
+        if acct_date:
+            acct_date = getdate(acct_date)
+
+        # reconciled_amount should be numeric; default to 0.0 if missing
+        reco_amt = flt(row.get("reconciled_amount") or 0.0)
+
+        return {"account_reco_date": acct_date, "reconciled_amount": reco_amt}
+
+    except Exception as e:
+        # frappe.log_error(f"Error in get_account_reco: {str(e)}", "Account Reco Error")
+        return {"account_reco_date": None, "reconciled_amount": 0.0}
+
 
 def validate_filters(filters, account_details):
     if not filters.get('company'):
@@ -1089,6 +1208,12 @@ def get_columns(filters):
             "width": 120
         },
         {
+            "label": _("Create Journal Entry"),
+            "fieldname": "create_journal_entry",
+            "fieldtype": "button",
+            "width": 120
+        },
+        {
             "label": _("Create Account Reco Entry"),
             "fieldname": "create_account_reco_entry",
             "fieldtype": "button",
@@ -1097,30 +1222,522 @@ def get_columns(filters):
     ]
     return columns
 
+
+
+
 @frappe.whitelist()
-def create_account_reco_entry(posting_date,company,alternate_company,alternate_account,account,reconciled_amount,alternate_reconciled_amount,party_type,party):
-    doc = frappe.new_doc("Account Reco")
-    doc.posting_date = posting_date
-    doc.company = company
-    doc.account = account
-    doc.reconciled_amount = reconciled_amount
-    doc.party_type = party_type
-    doc.party = party
-    doc.save(ignore_permissions=True)
-    doc.submit()
+def get_party_name(party_type, party_id):
+    """Get party name for display purposes"""
+    if not party_type or not party_id:
+        return ""
+    
+    if party_type == "Customer":
+        return frappe.db.get_value("Customer", party_id, "customer_name") or party_id
+    elif party_type == "Supplier":
+        return frappe.db.get_value("Supplier", party_id, "supplier_name") or party_id
+    
+    return party_id
 
-    doc2 = frappe.new_doc("Account Reco")
-    doc2.posting_date = posting_date
-    doc2.company = alternate_company
-    doc2.reconciled_amount = alternate_reconciled_amount
-    doc2.account = alternate_account
-    doc2.party_type = party_type
-    doc2.party = party
-    doc2.save(ignore_permissions=True)
-    doc2.submit()
 
-    frappe.msgprint('Transactions has been cancelled')
+# @frappe.whitelist()
+# def create_account_reco_entry_backend(party, company, posting_date, total_balance):
+#     """
+#     Update Account Reconciliation ONLY for the specific customer in the filter
+#     (DO NOT update related/primary customers)
+#     """
+#     from frappe.utils import flt
 
+#     if not (party and company):
+#         frappe.throw("Customer and Company are required")
+
+#     company_clean = company.strip().lower()
+    
+#     try:
+#         # Get ONLY the specific customer from the filter
+#         customer_doc = frappe.get_doc("Customer", party)
+#         found = False
+
+#         # Update or add sales team entry for this company
+#         for row in customer_doc.get("sales_team", []):
+#             row_company_value = (row.company or "").strip().lower()
+#             if row_company_value == company_clean:
+#                 # Update existing entry
+#                 row.account_reco_date = posting_date
+#                 row.reconciled_amount = flt(total_balance)
+#                 found = True
+#                 break
+
+#         if not found:
+#             # Add new entry
+#             customer_doc.append("sales_team", {
+#                 "company": company,
+#                 "account_reco_date": posting_date,
+#                 "reconciled_amount": flt(total_balance)
+#             })
+
+#         # Save the customer
+#         customer_doc.save(ignore_permissions=True)
+#         frappe.db.commit()
+
+#         return {
+#             "status": "success",
+#             "message": f"Account reconciliation updated for {customer_doc.customer_name}",
+#             "customer": party,
+#             "company": company
+#         }
+
+#     except Exception as e:
+#         # frappe.log_error(f"Error updating account reconciliation: {str(e)}")
+#         return {
+#             "status": "error",
+#             "message": f"Error: {str(e)}"
+#         }
+
+
+@frappe.whitelist()
+def create_account_reco_entry_backend(party, company, posting_date, total_balance):
+    """
+    Update Account Reconciliation ONLY for the specific customer in the filter
+    """
+    try:
+        from frappe.utils import flt
+        
+        if not party or not company:
+            return {
+                "status": "error", 
+                "message": "Customer and Company are required"
+            }
+        
+        # Get customer
+        customer = frappe.get_doc("Customer", party)
+        updated = False
+        old_date = None
+        old_amount = None
+        
+        # Update or add sales team entry
+        for row in customer.sales_team:
+            if row.company == company:
+                # Store old values
+                old_date = row.account_reco_date
+                old_amount = row.reconciled_amount
+                
+                # Update with new values
+                row.account_reco_date = posting_date
+                row.reconciled_amount = flt(total_balance)
+                updated = True
+                break
+        
+        # If not found, add new entry
+        if not updated:
+            customer.append("sales_team", {
+                "company": company,
+                "account_reco_date": posting_date,
+                "reconciled_amount": flt(total_balance)
+            })
+        
+        # Save the customer
+        customer.save(ignore_permissions=True)
+        frappe.db.commit()
+        
+        # Prepare success message
+        formatted_amount = "{:,.2f}".format(flt(total_balance))
+        
+        if updated:
+            message = f"Updated account reconciliation for {customer.customer_name}"
+            if old_date:
+                message += f"<br>• Date: {old_date} → {posting_date}"
+            else:
+                message += f"<br>• Date set to: {posting_date}"
+            
+            if old_amount:
+                message += f"<br>• Amount: {old_amount} → {formatted_amount}"
+            else:
+                message += f"<br>• Amount set to: {formatted_amount}"
+        else:
+            message = f"Added new account reconciliation for {customer.customer_name}"
+            message += f"<br>• Date: {posting_date}"
+            message += f"<br>• Amount: {formatted_amount}"
+        
+        return {
+            "status": "success",
+            "message": message,
+            "customer": party,
+            "customer_name": customer.customer_name,
+            "company": company,
+            "account_reco_date": posting_date,
+            "reconciled_amount": flt(total_balance)
+        }
+
+    except Exception as e:
+        frappe.log_error(f"Error updating account reconciliation: {str(e)}")
+        return {
+            "status": "error",
+            "message": f"Error: {str(e)}"
+        }
+
+# Add this at the bottom of your file to list all methods
+@frappe.whitelist()
+def list_available_methods():
+    """Debug function to list all available methods"""
+    import inspect
+    methods = []
+    for name, obj in inspect.getmembers(sys.modules[__name__]):
+        if inspect.isfunction(obj) and hasattr(obj, '__name__'):
+            methods.append(obj.__name__)
+    return sorted(methods)
+
+
+
+@frappe.whitelist()
+def create_account_reco_entry(posting_date, company, alternate_company, account, alternate_account, reconciled_amount, alternate_reconciled_amount, party_type, party):
+    try:
+        # Validate inputs
+        if not all([party, company, posting_date, party_type]):
+            return {"status": "error", "message": _("Missing required parameters")}
+
+        total_balance = flt(total_balance)
+        if total_balance == 0:
+            return {"status": "error", "message": _("Cannot create Journal Entry for zero amount")}
+
+        # Get default accounts if not provided
+        if not debit_account or not credit_account:
+            default_accounts = get_journal_entry_accounts(company, party_type)
+            if not default_accounts:
+                return {"status": "error", "message": _("Default accounts not found for company")}
+            
+            # Determine which account is party account and which is write-off
+            party_account = default_accounts.get("party_account")
+            write_off_account = default_accounts.get("write_off_account")
+            
+            # For positive balance: debit write-off, credit party
+            # For negative balance: debit party, credit write-off
+            if total_balance > 0:
+                debit_account = write_off_account
+                credit_account = party_account
+            else:
+                debit_account = party_account
+                credit_account = write_off_account
+
+        # Validate account existence
+        for acc in [debit_account, credit_account]:
+            if not frappe.db.exists("Account", acc):
+                return {"status": "error", "message": _(f"Account {acc} does not exist")}
+
+        amount = abs(total_balance)
+        
+        # Prepare accounts array based on amount sign
+        if total_balance > 0:
+            # Positive amount: Debit write-off (no party), Credit party
+            accounts = [
+                {
+                    "account": debit_account,
+                    "debit_in_account_currency": amount,
+                    "credit_in_account_currency": 0,
+                    "party_type": None,  # No party for write-off
+                    "party": None
+                },
+                {
+                    "account": credit_account,
+                    "debit_in_account_currency": 0,
+                    "credit_in_account_currency": amount,
+                    "party_type": party_type,
+                    "party": party
+                }
+            ]
+        else:
+            # Negative amount: Debit party, Credit write-off
+            accounts = [
+                {
+                    "account": debit_account,
+                    "debit_in_account_currency": amount,
+                    "credit_in_account_currency": 0,
+                    "party_type": party_type,
+                    "party": party
+                },
+                {
+                    "account": credit_account,
+                    "debit_in_account_currency": 0,
+                    "credit_in_account_currency": amount,
+                    "party_type": None,  # No party for write-off
+                    "party": None
+                }
+            ]
+
+        # Create Journal Entry
+        journal_entry = frappe.get_doc({
+            "doctype": "Journal Entry",
+            "posting_date": getdate(posting_date),
+            "company": company,
+            "accounts": accounts,
+            "voucher_type": "Journal Entry",
+            "user_remark": f"Outstanding Balance Settlement for {party}",
+            "docstatus": 0
+        })
+
+        journal_entry.insert(ignore_permissions=True)
+
+        return {
+            "status": "success",
+            "journal_entry_name": journal_entry.name,
+            "message": _("Draft Journal Entry created successfully"),
+            "amount": amount,
+            "debit_account": debit_account,
+            "credit_account": credit_account,
+            "party": party
+        }
+
+    except Exception as e:
+        error_msg = f"Error creating Journal Entry: {str(e)}"
+        # frappe.log_error(error_msg, "Journal Entry Creation Error")
+        return {"status": "error", "message": error_msg}
+
+
+@frappe.whitelist()
+def create_journal_entry_from_report(party, company, posting_date, total_balance, party_type, debit_account=None, credit_account=None):
+    try:
+        # Validate inputs
+        if not all([party, company, posting_date, party_type]):
+            return {"status": "error", "message": _("Missing required parameters")}
+
+        total_balance = flt(total_balance)
+        if total_balance == 0:
+            return {"status": "error", "message": _("Cannot create Journal Entry for zero amount")}
+
+        # Get default accounts if not provided
+        if not debit_account or not credit_account:
+            default_accounts = get_journal_entry_accounts(company, party_type)
+            if not default_accounts:
+                return {"status": "error", "message": _("Default accounts not found for company")}
+            
+            # Determine which account is party account and which is write-off
+            party_account = default_accounts.get("party_account")
+            write_off_account = default_accounts.get("write_off_account")
+            
+            # For positive balance: debit write-off, credit party
+            # For negative balance: debit party, credit write-off
+            if total_balance > 0:
+                debit_account = write_off_account
+                credit_account = party_account
+            else:
+                debit_account = party_account
+                credit_account = write_off_account
+
+        # Validate account existence
+        for acc in [debit_account, credit_account]:
+            if not frappe.db.exists("Account", acc):
+                return {"status": "error", "message": _(f"Account {acc} does not exist")}
+
+        amount = abs(total_balance)
+        
+        # Prepare accounts array based on amount sign
+        if total_balance > 0:
+            # Positive amount: Debit write-off (no party), Credit party
+            accounts = [
+                {
+                    "account": debit_account,
+                    "debit_in_account_currency": amount,
+                    "credit_in_account_currency": 0,
+                    "party_type": None,  # No party for write-off
+                    "party": None
+                },
+                {
+                    "account": credit_account,
+                    "debit_in_account_currency": 0,
+                    "credit_in_account_currency": amount,
+                    "party_type": party_type,
+                    "party": party
+                }
+            ]
+        else:
+            # Negative amount: Debit party, Credit write-off
+            accounts = [
+                {
+                    "account": debit_account,
+                    "debit_in_account_currency": amount,
+                    "credit_in_account_currency": 0,
+                    "party_type": party_type,
+                    "party": party
+                },
+                {
+                    "account": credit_account,
+                    "debit_in_account_currency": 0,
+                    "credit_in_account_currency": amount,
+                    "party_type": None,  # No party for write-off
+                    "party": None
+                }
+            ]
+
+        # Create Journal Entry
+        journal_entry = frappe.get_doc({
+            "doctype": "Journal Entry",
+            "posting_date": getdate(posting_date),
+            "company": company,
+            "accounts": accounts,
+            "voucher_type": "Journal Entry",
+            "user_remark": f"Outstanding Balance Settlement for {party}",
+            "docstatus": 0
+        })
+
+        journal_entry.insert(ignore_permissions=True)
+
+
+        return {
+            "status": "success",
+            "journal_entry_name": journal_entry.name,
+            "message": _("Draft Journal Entry created successfully"),
+            "amount": amount,
+            "debit_account": debit_account,
+            "credit_account": credit_account
+        }
+
+    except Exception as e:
+        error_msg = f"Error creating Journal Entry: {str(e)}"
+        frappe.log_error(error_msg, "Journal Entry Creation Error")
+        return {"status": "error", "message": error_msg}
+
+@frappe.whitelist()
+def get_account_options(company, party_type):
+
+    try:
+        company_abbr = get_company_abbreviation(company)
+        party_accounts = []
+        write_off_accounts = []
+
+        # ---------------------------
+        # Party accounts (Debtors/Creditors)
+        # ---------------------------
+        if party_type == "Customer":
+            static_account = f"Debtors - {company_abbr}"
+            filters = {"company": company, "account_type": "Receivable", "is_group": 0}
+        else:
+            static_account = f"Creditors - {company_abbr}"
+            filters = {"company": company, "account_type": "Payable", "is_group": 0}
+
+        # Fetch all matching accounts
+        party_accounts = frappe.get_all(
+            "Account",
+            filters=filters,
+            fields=["name", "account_name"],
+            order_by="name"
+        )
+
+        # Add static account if exists
+        if frappe.db.exists("Account", static_account):
+            party_accounts.append({"name": static_account, "account_name": static_account})
+
+        # Remove duplicates
+        party_accounts = list({acc["name"]: acc for acc in party_accounts}.values())
+
+        # ---------------------------
+        # Write-off accounts
+        # ---------------------------
+        possible_writeoffs = [
+            f"Write Off - {party_type} - {company_abbr}",
+            f"Write Off - {company_abbr}",
+            "Write Off"
+        ]
+
+        for acc in possible_writeoffs:
+            if frappe.db.exists("Account", acc):
+                write_off_accounts.append({"name": acc, "account_name": acc})
+
+        # Fallback: get top expense accounts
+        if not write_off_accounts:
+            write_off_accounts = frappe.get_all(
+                "Account",
+                filters={"company": company, "root_type": "Expense", "is_group": 0},
+                fields=["name", "account_name"],
+                order_by="name",
+                limit=10
+            )
+
+        # ---------------------------
+        # Default selections
+        # ---------------------------
+        defaults = get_journal_entry_accounts(company, party_type)
+
+        return {
+            "party_accounts": party_accounts,
+            "write_off_accounts": write_off_accounts,
+            "default_party_account": defaults.get("party_account") if defaults else "",
+            "default_write_off_account": defaults.get("write_off_account") if defaults else ""
+        }
+
+    except Exception as e:
+        # frappe.log_error(f"Error getting account options: {str(e)}")
+        return {"party_accounts": [], "write_off_accounts": []}
+
+
+def get_company_abbreviation(company):
+    abbr_map = {
+        "Millennium Tiles": "MVTT",
+        "Millennium Tiles Pvt Ltd": "MVTT",
+        "Company A": "A",
+        "Company B": "B"
+    }
+    return abbr_map.get(company, company.replace(" ", "").upper()[:4])
+
+
+def get_journal_entry_accounts(company, party_type):
+    """
+    Identify default Party and Write-off accounts based on company & party type
+    """
+    try:
+        company_abbr = get_company_abbreviation(company)
+
+        # Default party account
+        if party_type == "Customer":
+            party_account = f"Debtors - {company_abbr}"
+            if not frappe.db.exists("Account", party_account):
+                party_account = frappe.db.get_value(
+                    "Account",
+                    {"account_type": "Receivable", "company": company, "is_group": 0},
+                    "name"
+                )
+        else:
+            party_account = f"Creditors - {company_abbr}"
+            if not frappe.db.exists("Account", party_account):
+                party_account = frappe.db.get_value(
+                    "Account",
+                    {"account_type": "Payable", "company": company, "is_group": 0},
+                    "name"
+                )
+
+        # Default write-off account
+        write_off_account = None
+        for acc in [
+            f"Write Off - {party_type} - {company_abbr}",
+            f"Write Off - {company_abbr}",
+            "Write Off"
+        ]:
+            if frappe.db.exists("Account", acc):
+                write_off_account = acc
+                break
+
+        # Fallback if no write-off account found
+        if not write_off_account:
+            write_off_account = frappe.db.get_value(
+                "Account",
+                {"root_type": "Expense", "company": company, "is_group": 0},
+                "name",
+                order_by="name"
+            )
+
+        if not party_account or not write_off_account:
+            frappe.log_error(
+                f"Missing account setup for {party_type} in {company}: "
+                f"party={party_account}, write_off={write_off_account}"
+            )
+            return None
+
+        return {
+            "party_account": party_account,
+            "write_off_account": write_off_account
+        }
+
+    except Exception as e:
+        # frappe.log_error(f"Error getting journal entry accounts: {str(e)}")
+        return None
 
 
 @frappe.whitelist()
@@ -1471,8 +2088,10 @@ def save_report(filters, data):
     # Create a raw filename
     raw_filename = f"{company} - {party_name} - {current_datetime}"
 
+    hash_code = hashlib.sha256(raw_filename.encode()).hexdigest()[:10]
+
     # Replace any unsafe characters with underscore
-    safe_filename = re.sub(r'[^a-zA-Z0-9_\- ]', "_", raw_filename) + ".html"
+    safe_filename = re.sub(r'[^a-zA-Z0-9_\- ]', "_", hash_code) + ".html"
 
     # Define full file path
     file_path = os.path.join(folder_path, safe_filename)
@@ -1492,7 +2111,7 @@ def save_report(filters, data):
             "is_private": 0
         }).insert(ignore_permissions=True).name
 
-    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{safe_filename}"
+    shareable_link = f"https://amzn-s3-millenium.s3.eu-north-1.amazonaws.com/{safe_filename}"
     
     # Create the File DocType 
     file_doc = frappe.get_doc({
@@ -1512,7 +2131,7 @@ def save_report(filters, data):
     file_doc.insert(ignore_permissions=True)
     frappe.db.commit()
 
-    shareable_link = f"https://2b00.s3.eu-west-1.amazonaws.com/{file_doc.dfp_external_storage_s3_key}"
+    shareable_link = f"https://amzn-s3-millenium.s3.eu-north-1.amazonaws.com/{file_doc.dfp_external_storage_s3_key}"
 
     return {
         "status": "success",

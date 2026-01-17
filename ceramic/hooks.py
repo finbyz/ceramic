@@ -452,10 +452,19 @@ doc_events = {
 		#"before_naming": "ceramic.api.before_naming",
 		"before_validate": "ceramic.api.naming_series_validate",
 		"validate": "ceramic.ceramic.doc_events.payment_entry.validate",
-		"on_submit": "ceramic.ceramic.doc_events.payment_entry.on_submit",
-		"on_cancel": "ceramic.ceramic.doc_events.payment_entry.on_cancel",
+		"on_submit": [
+            "ceramic.ceramic.doc_events.payment_entry.on_submit",
+            "ceramic.ceramic.doc_events.payment_period.on_submit",
+        ],
+		"on_cancel": [
+            "ceramic.ceramic.doc_events.payment_entry.on_cancel",
+            "ceramic.ceramic.doc_events.payment_period.on_cancel",
+        ],
 		"on_trash": "ceramic.ceramic.doc_events.payment_entry.on_trash",
-		"on_update_after_submit": "ceramic.ceramic.doc_events.payment_entry.on_update_after_submit",
+		"on_update_after_submit": [
+            "ceramic.ceramic.doc_events.payment_entry.on_update_after_submit",
+            "ceramic.ceramic.doc_events.payment_period.on_update_after_submit",
+        ],
 	},	
 	"Stock Entry":{
 		"before_validate": "ceramic.ceramic.doc_events.stock_entry.before_validate",
@@ -484,17 +493,33 @@ doc_events = {
 		'validate':"ceramic.ceramic.doc_events.lead.validate",
 	},
 	"Journal Entry":{
-		"on_submit":"ceramic.ceramic.doc_events.journal_entry.on_submit",
 		"before_cancel": "ceramic.ceramic.doc_events.journal_entry.before_cancel",
 		"validate": "ceramic.ceramic.doc_events.journal_entry.validate_links",
 		"on_trash": "ceramic.ceramic.doc_events.journal_entry.on_trash",
+		 "on_submit": [
+            "ceramic.ceramic.doc_events.journal_entry.on_submit",
+            "ceramic.ceramic.doc_events.payment_period.on_submit",
+        ],
+
+        "on_update_after_submit": [
+            "ceramic.ceramic.doc_events.payment_period.on_update_after_submit",
+        ],
+
+        "on_cancel": [
+            "ceramic.ceramic.doc_events.payment_period.on_cancel",
+        ],
 	},
     "Quotation":{
 		"before_validate": "ceramic.ceramic.doc_events.quotation.validate"
 	},
 	"GL Entry": {
 		"validate": "ceramic.ceramic.doc_events.gl_entry.validate"
-	}
+	},
+	"Payment Ledger Entry": {
+        "after_insert": "ceramic.ceramic.doc_events.payment_period.on_ple_change",
+        "on_update": "ceramic.ceramic.doc_events.payment_period.on_ple_change",
+        "on_cancel": "ceramic.ceramic.doc_events.payment_period.on_ple_change",
+    },
 }
 
 
