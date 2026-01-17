@@ -116,6 +116,12 @@ def get_columns():
             "width": 120
         },
         {
+            "fieldname": "product_after_stock",
+            "label": _("Product After Stock"),
+            "fieldtype": "Float",
+            "width": 120
+        },
+        {
             "fieldname": "view_details",
             "label": _("View"),
             "fieldtype": "Data",
@@ -187,6 +193,7 @@ def get_data(filters):
                                                        item.packing_type].total_pending_qty
         item['total_to_pick'] = total_qty_data_map[item.item_code,
                                                    item.packing_type].total_to_pick
+        item['product_after_stock'] = item['to_pick'] - item['actual_qty']
         item['to_remaining'] = item['actual_qty'] - item['picked_total']
         view_details_html = f"""
         <div style="background-color: #D3D3D3; color: white; padding: 5px 10px; text-decoration: none; border-radius: 4px;">

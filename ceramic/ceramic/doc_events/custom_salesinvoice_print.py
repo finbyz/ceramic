@@ -51,11 +51,12 @@ def custom_get_context(context):
         letterhead=letterhead,
         settings=settings,
     )
-    
+
     # Add terms and conditions for Sales Invoice if needed
     if doc.doctype == "Sales Invoice" and print_format:
-        if print_format.name.startswith("Lot") or "Signed" in print_format.name:
-            body = body + get_terms_and_conditions_html()
+        pass
+        # if print_format.name.startswith("Lot") or "Signed" in print_format.name:
+        #     body = body + get_terms_and_conditions_html()
 
 
 def get_print_format_doc(print_format_name, meta):
@@ -365,8 +366,9 @@ def get_rendered_template(
 
         # Add custom page for Sales Invoice
         if doc.doctype == "Sales Invoice":
-            if print_format.name.startswith("Lot") or "Signed" in print_format.name:
-                html = html + get_terms_and_conditions_html()
+            pass
+            # if print_format.name.startswith("Lot") or "Signed" in print_format.name:
+            #     html = html + get_terms_and_conditions_html()
 
     except Exception as e:
         frappe.throw(

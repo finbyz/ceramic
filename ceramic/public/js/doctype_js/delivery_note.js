@@ -762,6 +762,18 @@ frappe.ui.form.on('Delivery Note', {
 		}
 	},
 	customer: function (frm) {
+		// frappe.db.get_value("Customer", frm.doc.customer, 'sales_head').then(function(r) {
+        //         frm.set_value("sales_head", r.message.sales_head)
+		// 		// console.log(r.message.sales_head)
+        //     })
+		// 	frappe.db.get_value("Customer", frm.doc.customer, 'dispatch_person').then(function(r) {
+        //         frm.set_value("dispatch_person", r.message.dispatch_person)
+		// 		// console.log(r.message.dispatch_person)
+        //     })
+		// 	frappe.db.get_value("Customer", frm.doc.customer, 'sales_representative').then(function(r) {
+        //         frm.set_value("regional_sales_manager", r.message.sales_representative)
+		// 		// console.log(r.message.sales_representative)
+        //     })
 		frm.clear_table("sales_team");
 		if (frm.doc.customer) {
 			frm.set_value("primary_customer", '')

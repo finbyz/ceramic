@@ -85,8 +85,10 @@ def contact_validation(self):
 
     if not contact_exists:
         frappe.throw(
-            _("Please set at least one Contact in the Customer: {0}").format(self.customer)
+            _("Please set at least one Contact in the Customer: {0}").format(
+                self.customer)
         )
+
 
 def set_so_ref(self):
     if not self.so_ref:
@@ -1923,3 +1925,20 @@ def update_delivered_quantities(sales_order):
             "status": "error",
             "message": f"Error updating quantities: {str(e)}"
         }
+
+
+@frappe.whitelist()
+def after_dn_picked_status_count(sales_order, item_code):
+    qty = frappe.db.sql(
+        """
+        SELECT SUM(qty)
+        FROM `tabDelivery Note Item`
+        WHERE item_code = %s
+          AND against_sales_order = %s
+          AND docstatus = 0
+        """,
+        (item_code, sales_order),
+        as_list=True
+    )[0][0]
+
+    return qty or 0

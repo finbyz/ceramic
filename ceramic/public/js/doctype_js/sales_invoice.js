@@ -1648,3 +1648,54 @@ frappe.ui.form.on("Sales Invoice Item", {
         recalculate_sqf_rate_based_on_discount(frm, cdt, cdn);
     }
 });
+
+
+frappe.ui.form.on("Sales Invoice", {
+  customer(frm) {
+    if (frm.doc.customer) {
+      fetch_sales_team(frm, frm.doc.customer);
+    }
+  },
+
+  primary_customer(frm) {
+    if (frm.doc.primary_customer) {
+      fetch_sales_team(frm, frm.doc.primary_customer);
+    }
+  }
+});
+
+function fetch_sales_team(frm, customer) {
+  frappe.call({
+    method: "frappe.client.get",
+    args: {
+      doctype: "Customer",
+      name: customer
+    },
+    callback(r) {
+      if (!r.message || !r.message.sales_team) return;
+
+      let invoice_company = frm.doc.company?.trim();
+      if (!invoice_company) return;
+
+      for (let row of r.message.sales_team) {
+        let row_company = (row.company_ || row.company || "").trim();
+
+        if (row_company === invoice_company) {
+
+          console.log("✅ SETTING SALES INVOICE VALUES");
+
+          // ✅ SET + FORCE REFRESH
+          frm.doc.sales_head = row.sales_person || "";
+          frm.doc.regional_sales_manager = row.regional_sales_manager || "";
+          frm.doc.dispatch_person = row.sales_manager || "";
+
+          frm.refresh_field("sales_head");
+          frm.refresh_field("regional_sales_manager");
+          frm.refresh_field("dispatch_person");
+
+          break;
+        }
+      }
+    }
+  });
+}

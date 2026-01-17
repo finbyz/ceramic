@@ -324,34 +324,65 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
     if (!$wrapper.data("kanban-styles-added")) {
       $wrapper.append(`
         <style>
+        
+          :root {
+            --bg-main: #f8f9fa;
+            --bg-card: #ffffff;
+            --bg-column: #f9fafb;
+            --bg-hover: #eef2ff;
+
+            --border-color: #e9ecef;
+            --text-main: #212529;
+            --text-muted: #6c757d;
+
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+            --shadow-lg: 0 4px 8px rgba(0,0,0,0.08);
+          }
+
+          [data-theme="dark"] {
+            --bg-main: #1e1f22;
+            --bg-card: #2b2d31;
+            --bg-column: #26282c;
+            --bg-hover: #32343a;
+
+            --border-color: #3a3d42;
+            --text-main: #e4e6eb;
+            --text-muted: #a1a1aa;
+
+            --shadow-sm: none;
+            --shadow-lg: none;
+          }
+
+
           /* ===== Overall Layout ===== */
           #kanban-container {
             display: flex;
             flex-direction: column;
             gap: 0;
             width: 100%;
-            background: #f8f9fa;
+            background: var(--bg-main);
             border-radius: 12px;
             overflow: hidden;
           }
           .p {font-size: 14px;}
-          .kanban-header { display: grid; background: #fff; padding: 16px 0; font-weight: 600; border-bottom: 2px solid #e9ecef; text-align: center; font-size: 14px; }
-          .header-cell { padding: 8px; border-right: 1px solid #e9ecef; }
-          .kanban-row { display: grid; background: #fff; border-bottom: 1px solid #e9ecef; min-height: 120px; }
-          .workstation-label { background: #fff; border-right: 1px solid #e9ecef; font-weight: 600; font-size: 14px; padding: 16px 8px; text-align: center; color: #333; display:flex; align-items:center; justify-content:center; }
-          .kanban-column { background: #f9fafb; min-height: 120px; padding: 12px; display:flex; flex-direction:column; align-items:stretch; border-right:1px solid #e9ecef; transition:background .2s ease; }
+          .kanban-header { display: grid; background: var(--bg-card); padding: 16px 0; font-weight: 600; border-bottom: 2px solid var(--border-color); text-align: center; font-size: 14px; border-color: var(--border-color);}
+          .header-cell { padding: 8px; border-right: 1px solid var(--border-color); }
+          .kanban-row { display: grid; background: var(--bg-card); border-bottom: 1px solid var(--border-color); min-height: 120px; border-color: var(--border-color);}
+          .workstation-label { background: var(--bg-card); border-right: 1px solid var(--border-color); font-weight: 600; font-size: 14px; padding: 16px 8px; text-align: center; color: var(--text-main); display:flex; align-items:center; justify-content:center; border-color: var(--border-color);}
+          .kanban-column { background: var(--bg-column); min-height: 120px; padding: 12px; display:flex; flex-direction:column; align-items:stretch; border-right:1px solid var(--border-color); transition:background .2s ease; }
           .kanban-column:last-child { border-right:none; }
           .kanban-column.drag-over { background:#e6f2ff; border:2px dashed #007bff; }
           .kanban-card {
-            background: #f9faff;
-            border: 1px solid #e3e6ef;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
             border-radius: 8px;
             padding: 6px 8px;          /* ⬅ smaller padding */
             margin-bottom: 6px;        /* ⬅ less gap */
             font-size: 12px;           /* ⬅ smaller text */
-            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+            box-shadow: var(--shadow-sm);
+            color: var(--text-main);
           }
-          .kanban-card:hover { background:#eef2ff; box-shadow:0 4px 8px rgba(0,0,0,0.08); transform: translateY(-2px); }
+          .kanban-card:hover { background: var(--bg-hover); box-shadow: var(--shadow-lg); transform: translateY(-2px); }
           .kanban-card .card-title {
             font-weight: 600;
             font-size: 12px;
@@ -390,13 +421,13 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
           .production-type{
             background-color: #85409D; /* purple */
           }
-          .empty-column { color:#adb5bd; font-size:12px; text-align:center; padding:20px; font-style:italic; }
+          .empty-column { color: var(--text-muted); font-size:12px; text-align:center; padding:20px; font-style:italic; }
           /* calendar specific */
           .calendar-header { display:grid; background:#f8f9fb; text-align:center; font-weight:600; border-bottom:1px solid #e0e0e0; color:#555; }
           .calendar-header div { padding:10px 0; }
-          .calendar-grid { display:grid; border-left:1px solid #e0e0e0; border-top:1px solid #e0e0e0; }
-          .calendar-cell { border-right:1px solid #e0e0e0; border-bottom:1px solid #e0e0e0; min-height:500px; padding:6px; vertical-align:top; overflow-y:auto; background:#fff; }
-          .calendar-date { font-size:13px; color:#555; font-weight:500; margin-bottom:4px; }
+          .calendar-grid { display:grid; border-left:1px solid var(--border-color); border-top:1px solid var(--border-color); }
+          .calendar-cell { border-right:1px solid var(--border-color); border-bottom:1px solid var(--border-color); min-height:500px; padding:6px; vertical-align:top; overflow-y:auto; background: var(--bg-card); border-color: var(--border-color); }
+          .calendar-date { font-size:13px; color: var(--text-muted); font-weight:500; margin-bottom:4px; }
         </style>
         `);
       $wrapper.data("kanban-styles-added", true);
@@ -566,18 +597,41 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
     return map[status] || "status-planned";
   }
 
+  // Color pool (will shrink as colors are used)
+  const availableColors = [
+    "#f4f6ff", "#e3f2fd", "#e8f5e9", "#fff3e0", "#fce4ec",
+    "#ede7f6", "#e0f7fa", "#f1f8e9", "#fffde7", "#eceff1",
+    "#fbe9e7", "#e1f5fe", "#f9fbe7", "#dcedc8", "#e0f2f1",
+    "#fff8e1", "#f3e5f5", "#e8eaf6", "#b2ebf2", "#c8e6c9"
+  ];
+
+  // Dictionary: string -> color
+  const stringColorDict = {};
+
+
   function card_html(doc) {
     let statusClass = getStatusClass(doc.status);
 
     function stringToColor(str) {
       if (!str) return "#f4f6ff";
-      let hash = 0;
-      for (let i = 0; i < str.length; i++) {
-        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+
+      // If already assigned → return same color
+      if (stringColorDict[str]) {
+        return stringColorDict[str];
       }
-      const hue = Math.abs(hash) % 360;
-      return `hsl(${hue}, 70%, 85%)`;
+
+      // If no colors left → fallback
+      if (availableColors.length === 0) {
+        return "#f4f6ff"; // or any default
+      }
+
+      // Pop a color and assign
+      const color = availableColors.pop();
+
+      stringColorDict[str] = color;
+      return color;
     }
+
 
     const cardColor = stringToColor(doc.item_group || "");
 

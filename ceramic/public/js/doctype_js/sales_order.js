@@ -2813,3 +2813,63 @@ function reorder_print_formats() {
     select.appendChild(opt);
   });
 }
+
+frappe.ui.form.on("Sales Order", {
+  customer(frm) {
+    trigger_so_fetch(frm);
+  },
+
+  primary_customer(frm) {
+    trigger_so_fetch(frm);
+  },
+
+  company(frm) {
+    trigger_so_fetch(frm);
+  }
+});
+
+function trigger_so_fetch(frm) {
+  const customer = frm.doc.primary_customer || frm.doc.customer;
+  const company = frm.doc.company;
+
+  if (!customer || !company) return;
+
+  // ⏳ Delay to let ERPNext finish internal logic
+  setTimeout(() => {
+    fetch_sales_team_for_so(frm, customer);
+  }, 500);
+}
+
+function fetch_sales_team_for_so(frm, customer) {
+  frappe.call({
+    method: "frappe.client.get",
+    args: {
+      doctype: "Customer",
+      name: customer
+    },
+    callback(r) {
+      if (!r.message || !r.message.sales_team) return;
+
+      const so_company = frm.doc.company.trim();
+
+      for (let row of r.message.sales_team) {
+        const row_company = (row.company || row.company_ || "").trim();
+
+        if (row_company === so_company) {
+
+          console.log("✅ FINAL SETTING SALES ORDER VALUES");
+
+          // 🔥 FORCE SET AFTER ERPNext LOGIC
+          frm.set_value("sales_head", row.sales_person || "");
+          frm.set_value(
+            "regional_sales_manager",
+            row.regional_sales_manager || ""
+          );
+          frm.set_value("dispatch_person", row.sales_manager || "");
+
+          break;
+        }
+      }
+    }
+  });
+}
