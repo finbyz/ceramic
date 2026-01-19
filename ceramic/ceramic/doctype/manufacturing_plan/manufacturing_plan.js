@@ -1,7 +1,6 @@
 // Copyright (c) 2025, Finbyz and contributors
 // For license information, please see license.txt
 
-
 frappe.realtime.on("reload_open_docs", (data) => {
   if (!cur_frm) return;
 
@@ -12,7 +11,6 @@ frappe.realtime.on("reload_open_docs", (data) => {
     cur_frm.reload_doc();
   }
 });
-
 
 frappe.ui.form.on("Manufacturing Plan", {
   on_load: function (frm) {

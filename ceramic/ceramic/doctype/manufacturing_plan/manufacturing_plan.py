@@ -7,7 +7,7 @@ from frappe.model.document import Document
 from datetime import timedelta
 from frappe import _
 from datetime import datetime, timedelta
-from frappe.utils import now_datetime
+from frappe.utils import now_datetime, add_to_date, today
 import json
 from ceramic.ceramic.page.manufacturing_plan_d.manufacturing_plan_d import update_estimated_date_time_full_workstation, fix_workstation_time_and_sequence
 
@@ -242,6 +242,11 @@ class ManufacturingPlan(Document):
         if self.status in ["Kiln Out", "Packing Completed"]:
             self.sequence = 0
             self.estimated_end_date_time = now_datetime()
+            self.estimated_start_date_time = add_to_date(
+                now_datetime(),
+                seconds=-int(self.total_job_duration or 0)
+            )
+            self.planned_date = today()
             fix_workstation_time_and_sequence(self.workstation)
         if self.status == "Running (digital)":
             self.estimated_start_date_time = now_datetime()
