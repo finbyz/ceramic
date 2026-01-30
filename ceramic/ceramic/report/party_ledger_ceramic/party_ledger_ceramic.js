@@ -116,6 +116,7 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 			"label": __("Ignore ACC Tally Date"),
 			"fieldname": "ignore_acc_tally_date",
 			"fieldtype": "Check",
+			"default": 1,	
             // "depends_on": "eval:frappe.user.has_role('Local Admin')"
 		},	
 	],
@@ -669,15 +670,23 @@ function show_account_selection_dialog(
 					dialog.hide();
 
 					if (r.message?.status === "success") {
-						frappe.msgprint({
-							title: __('Success'),
-							indicator: 'green',
-							message: __(
-								'Journal Entry <a href="/app/journal-entry/{0}">{0}</a> created successfully.',
-								[r.message.journal_entry_name]
-							)
-						});
-					} else {
+					const je_name = r.message.journal_entry_name;
+					const je_url = `/app/journal-entry/${je_name}`;
+
+					// ✅ Open Journal Entry in new tab
+					window.open(je_url, "_blank");
+
+					// Optional success message
+					frappe.msgprint({
+						title: __('Success'),
+						indicator: 'green',
+						message: __(
+							'Journal Entry <a href="{0}" target="_blank">{1}</a> created successfully.',
+							[je_url, je_name]
+						)
+					});
+				}
+				else {
 						frappe.msgprint({
 							title: __('Error'),
 							indicator: 'red',

@@ -55,6 +55,25 @@ def execute(filters=None):
     columns = get_columns(filters)
     res = get_result(filters, account_details)
     data = process_data(filters, res)
+    # Append "Account Tallied" row
+    if reconciled_amount !=0:
+        data.append({
+            "voucher_type": f'<button class="btn btn-success btn-xs" data-amount="{reconciled_amount}">{reconciled_amount}</button>',
+            "posting_date": account_reco_date_obj,
+            "voucher_no": '<button class="btn btn-success btn-xs">Account Tallied</button>',
+            "total_debit": "",
+            "total_credit": "",
+            "total_balance": "",
+            "billed_debit": "",
+            "billed_credit": "",
+            "billed_balance": "",
+            "cash_debit": "",
+            "cash_credit": "",
+            "cash_balance": "",
+            "party_type": "Account Tallied",
+            # "currency": company_currency
+        })
+    # frappe.throw(str(data))
     return columns, data
 
 def expand_party_list(selected_parties):
@@ -97,11 +116,6 @@ def process_data(filters, res):
         result += closing
         result += [{}]
 
-    # # DEBUG: Log what's in filters
-    # frappe.log_error(f"DEBUG filters.party: {filters.get('party')}", "Account Tallied Debug")
-    # frappe.log_error(f"DEBUG filters.company: {filters.get('company')}", "Account Tallied Debug")
-    # frappe.log_error(f"DEBUG filters.to_date: {filters.get('to_date')}", "Account Tallied Debug")
-    # frappe.log_error(f"DEBUG total_balance: {flt(total['total_balance'])}", "Account Tallied Debug")
     
     # Get the actual customer from the report data
     actual_customer = None
@@ -110,7 +124,6 @@ def process_data(filters, res):
     elif filters.get('primary_customer'):
         actual_customer = filters.get('primary_customer')
     
-    # frappe.log_error(f"DEBUG actual_customer: {actual_customer}", "Account Tallied Debug")
     
     result.append({
         "posting_date": filters.to_date,
@@ -129,7 +142,7 @@ def process_data(filters, res):
         "currency": company_currency,
         # ✅ Create Journal Entry button
         "create_journal_entry": f"""
-        <button style="border:none;background:#28a745;color:#fff;
+        <button style="border:none;;background:#5e64ff;color:#fff;
         padding:4px 8px;border-radius:6px;cursor:pointer"
         onclick='confirm_create_journal_entry(
             "{actual_customer or ""}",
@@ -219,23 +232,23 @@ def generate_data(filters, res):
             row_customer = d.get("party") or d.get("primary_customer") or ""
             
             # Add journal entry button
-            d["create_journal_entry"] = f"""
-            <button style='margin-left:5px;border:none;color:#fff;background-color:#28a745;
-            padding:3px 5px;border-radius:5px;'
-            type='button'
-            onClick='confirm_create_journal_entry("{row_customer}", "{filters.get("company")}", "{d.get("posting_date")}", {flt(d.get("total_balance", 0))})'>
-            Create Journal Entry
-            </button>
-            """
+            # d["create_journal_entry"] = f"""
+            # <button style='margin-left:5px;border:none;color:#fff;background-color:#28a745;
+            # padding:3px 5px;border-radius:5px;'
+            # type='button'
+            # onClick='confirm_create_journal_entry("{row_customer}", "{filters.get("company")}", "{d.get("posting_date")}", {flt(d.get("total_balance", 0))})'>
+            # Create Journal Entry
+            # </button>
+            # """
             
             # Add account tallied button
-            d['create_account_reco_entry'] = f"""
-            <button style='margin-left:5px;border:none;color:#fff;background-color:#5e64ff;
-            padding:3px 5px;border-radius:5px;'
-            type='button'
-            onClick='create_account_reco_entry("{row_customer}", "{filters.get("company")}", "{d.get("posting_date")}", {flt(d.get("total_balance", 0))})'>
-            Account Tallied
-            </button>"""
+            # d['create_account_reco_entry'] = f"""
+            # <button style='margin-left:5px;border:none;color:#fff;background-color:#5e64ff;
+            # padding:3px 5px;border-radius:5px;'
+            # type='button'
+            # onClick='create_account_reco_entry("{row_customer}", "{filters.get("company")}", "{d.get("posting_date")}", {flt(d.get("total_balance", 0))})'>
+            # Account Tallied
+            # </button>"""
             
             data.append(d)
 
@@ -297,6 +310,40 @@ def get_closing_query(primary_customer_select, company, to_date, conditions, gro
     if data:
         return data
 
+def should_show_account_tallied_button(filters):
+    if not filters.get("party") or not filters.get("party_type") or not filters.get("company"):
+        return False
+
+    # Fetch party doc
+    party_doc = frappe.get_doc(filters.party_type, filters.party)
+
+    # Ensure child table exists
+    if not hasattr(party_doc, "sales_team"):
+        return False
+
+    for row in party_doc.sales_team:
+        if row.company == filters.company:
+            # If ignore is checked → NEVER show
+            if cint(row.ignore_account_tally_date) == 1:
+                return False
+
+            reco_date = row.account_reco_date
+            reco_amount = row.reconciled_amount
+
+            # Case 1: both set
+            if reco_date and reco_amount:
+                return True
+
+            # Case 2: both NOT set
+            if not reco_date and not reco_amount:
+                return True
+
+            # Mixed case → do not show
+            return False
+
+    return False
+
+
 def get_opening(filters):
     conditions = f" AND gle.`party_type` = '{filters.party_type}'" if filters.get('party_type') else f" AND gle.`party_type` in ('Customer', 'Supplier')"
     conditions += " AND gle.`party` in {}".format("(" + ", ".join([f'"{l}"' for l in filters.get('party')]) + ")") if filters.get('party') else ''
@@ -314,14 +361,20 @@ def get_opening(filters):
     
     total_data = get_opening_query(primary_customer_select, filters.company, filters.from_date, conditions, group_by_having_conditions)
     authorized_data = get_opening_query(primary_customer_select, alternate_company, filters.from_date, conditions, group_by_having_conditions)
+    
+    voucher_type_html = ""
+
+    if should_show_account_tallied_button(filters):
+        voucher_type_html = (
+            '<button class="btn btn-primary btn-xs">'
+            'Account Tallied'
+            '</button>'
+        )
+
 
     data = [{
+        # "voucher_type": voucher_type_html,
         "voucher_no": 'Opening',
-        "reference_doc": (
-        '<button class="btn btn-primary btn-xs">'
-        'Account Tallied'
-        '</button>'
-    ),
         "billed_debit": flt(authorized_data['debit'], 2),
         "cash_debit": flt(total_data['debit'], 2) - flt(authorized_data['debit'], 2),
         "total_debit": flt(total_data['debit'], 2),
@@ -1867,8 +1920,10 @@ def save_report(filters, data):
     {%- endfor -%}
 </h4>
 
+{% set first = data[0] %}
+
 <h5 style="text-align: center;font-size: 15px;">
-	{{ frappe.utils.formatdate(filters.from_date) }}
+	{{ frappe.utils.formatdate(first.posting_date) }}
 	{{ _("to") }}
 	{{ frappe.utils.formatdate(filters.to_date) }}
 </h5>
@@ -1925,6 +1980,9 @@ def save_report(filters, data):
 	</thead>
 
 	<tbody >
+    {% set last = data[(data|length) - 2] %}
+    {% if last.party_type == "== Closing" %}
+        
 		{% for entry in data %}
 		<tr>
 			{% if loop.index0 == 0 %}
@@ -1946,9 +2004,8 @@ def save_report(filters, data):
 					</p>
 				</td>
             {% elif loop.index0 == (data|length - 1) %}
-            <td width="16%" valign="top" colspan="2">
-                
-            </td>
+                <td width="16%" valign="top" colspan="2">
+                </td>
 			{% else %}
 				<td width="6%">
 					<p >
@@ -1989,7 +2046,7 @@ def save_report(filters, data):
 			{% endif %}
 
 			<td width="8%" valign="top">
-				{% if loop.index0 not in [0, (data|length - 1)] %}
+				{% if loop.index0 not in [0, (data|length - 1), (data|length - 2)] %}
 					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
 						{% if entry.billed_debit %}
 							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
@@ -2015,9 +2072,9 @@ def save_report(filters, data):
 					{% endif %}
 				{% endif %}
 			</td>
-
+    
 			<td width="12%" valign="top">
-				{% if loop.index0 not in [0, (data|length - 1)] %}
+				{% if loop.index0 not in [0, (data|length - 1),(data|length - 2) ] %}
 					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
 						{% if entry.cash_credit %}
 							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
@@ -2042,7 +2099,7 @@ def save_report(filters, data):
 					{% endif %}
 				{% endif %}
 			</td>
-
+            {% if loop.index0 not in [(data|length - 1)] %}
 			<td width="5%" valign="top">
 				
                 <div style="font-size:16px;" align="right">
@@ -2052,8 +2109,148 @@ def save_report(filters, data):
                 <p align="right"><span style="float:left;font-weight:bold">Cash:</span> {{ frappe.utils.fmt_money(entry.cash_balance or 0) }}</p>
             
 			</td>
+            {% endif %}
+        
 		</tr>
 		{% endfor %}
+
+        {% else %}
+        {% for entry in data %}
+		<tr>
+			{% if loop.index0 == 0 %}
+				<td width="16%" valign="top" colspan="2">
+					<p style="font-weight:bold" align="center">
+						<strong>Opening Balance</strong>
+					</p>
+				</td>
+			{% elif loop.index0 == (data|length - 4) %}
+				<td width="16%" valign="top" colspan="2">
+					<p  align="center">
+						<b><strong>Total</strong></b>
+					</p>
+				</td>
+			{% elif loop.index0 == (data|length - 3) %}
+				<td width="16%" valign="top" colspan="2">
+					<p s align="center">
+						<b><strong>Closing Balance</strong></b>
+					</p>
+				</td>
+            {% elif loop.index0 == (data|length - 2) %}
+               
+            {% elif loop.index0 == (data|length - 1) %}
+               
+			{% else %}
+                {% if loop.index0 not in [(data|length - 1), (data|length - 2),(data|length - 3)] %}
+				<td width="6%">
+					<p >
+						<strong>{{ frappe.utils.formatdate(entry.posting_date) }}</strong>
+					</p>
+				</td>
+				<td width="16%" valign="top">
+					{% if entry.voucher_no != "Closing (Opening + Total)" %}
+						<p style="font-size: 16px;">
+							{% if entry.voucher_type in ["Payment Entry", "Primary Customer Payment"] %}
+								<strong>Payment</strong>
+							{% elif entry.voucher_type == "Journal Entry" %}
+								<strong>Cr/Db-Note</strong>
+							{% elif entry.is_return == 1 %}
+								<strong>RateChange</strong>
+							{% elif entry.voucher_type == "Sales Invoice" %}
+								<strong>Sales</strong>
+							{% elif entry.voucher_type == "Purchase Invoice" %}
+								<strong>Purchase</strong>
+							{% endif %}
+
+							{% if entry.voucher_no == "Closing" %}
+								<strong>{{ entry.voucher_no }}</strong> <br>[{{ entry.party }}]
+							{% else %}
+								[{{ entry.voucher_no_trim if entry.voucher_no_trim else '' }}]
+							{% endif %}
+
+							{% if (entry.billed_credit or entry.billed_debit) and entry.voucher_type in ["Payment Entry", "Journal Entry", "Primary Customer Payment", "Sales Invoice", "Purchase Invoice"] %}
+								<br>[{{ entry.party_name }}]
+							{% endif %}
+
+							{% if entry.voucher_type == "Journal Entry" and entry.remark %}
+								<br>[{{ entry.remark }}]
+							{% endif %}
+						</p>
+					{% endif %}
+				</td>
+                {% endif %}
+			{% endif %}
+            {% if loop.index0 not in [ (data|length - 1), (data|length - 2)] %}
+			<td width="8%" valign="top">
+                    {% if loop.index0 not in [0,(data|length - 3)] %}
+					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
+						{% if entry.billed_debit %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
+						{% endif %}
+						{% if entry.cash_debit %}
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
+						{% endif %}
+					{% else %}
+						{% if entry.billed_debit or entry.cash_debit %}
+							<p align="right"><strong style="font-size:16px;">{{ frappe.utils.fmt_money(entry.total_debit) }}</strong></p>
+							{% if entry.qty and entry.qty != 0 and entry.voucher_type == "Sales Invoice" %}
+								<p><strong>Qty: {{ entry.qty }}</strong></p>
+								{% if filters.print_with_item == 1 %}
+									{{ entry.si_details }}
+								{% endif %}
+							{% endif %}
+							{% if entry.voucher_no == "Total" %}
+								<p ><strong>Qty: {{ entry.qty }}</strong></p>
+							{% endif %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_debit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_debit) }}</p>
+						{% endif %}
+					{% endif %}
+				{% endif %}
+			</td>
+            {% endif %}
+            {% if loop.index0 not in [(data|length - 1), (data|length - 2)] %}
+			<td width="12%" valign="top">
+                    {% if loop.index0 not in [0, (data|length - 3)] %}
+					{% if entry.voucher_type in ["Payment Entry", "Journal Entry"] %}
+						{% if entry.cash_credit %}
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
+						{% endif %}
+						{% if entry.billed_credit %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
+						{% endif %}
+					{% elif entry.voucher_type == "Primary Customer Payment" %}
+						<p><strong>Other: {{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
+					{% else %}
+						{% if entry.billed_credit or entry.cash_credit %}
+							<p align="right"><strong style="font-size:16px;">{{ frappe.utils.fmt_money(entry.total_credit) }}</strong></p>
+							{% if entry.qty and entry.qty != 0 and entry.voucher_type == "Purchase Invoice" %}
+								<p><span style="float:left;font-weight:bold">Qty:</span> {{ entry.qty }}</p>
+								{% if filters.print_with_item == 1 %}
+									{{ entry.pi_details }}
+								{% endif %}
+							{% endif %}
+							<p align="right"><span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_credit) }}</p>
+							<p align="right"><span style="float:left;font-weight:bold">Other:</span> {{ frappe.utils.fmt_money(entry.cash_credit) }}</p>
+						{% endif %}
+					{% endif %}
+				{% endif %}
+			</td>
+            {% endif %}
+            {% if loop.index0 not in [(data|length - 1), (data|length - 2)] %}
+			<td width="5%" valign="top">
+				
+                <div style="font-size:16px;" align="right">
+                    <strong>{{ frappe.utils.fmt_money(entry.total_balance or 0) }}</strong>
+                </div>
+                <p align="right"> <span style="float:left;font-weight:bold">Bill:</span> {{ frappe.utils.fmt_money(entry.billed_balance or 0) }}</p>
+                <p align="right"><span style="float:left;font-weight:bold">Cash:</span> {{ frappe.utils.fmt_money(entry.cash_balance or 0) }}</p>
+            
+			</td>
+            {% endif %}
+		</tr>
+		{% endfor %}
+        
+        {% endif %}
 	</tbody>
 </table>
 
