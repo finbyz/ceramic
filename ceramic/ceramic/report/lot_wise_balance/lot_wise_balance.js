@@ -279,38 +279,42 @@ function new_qty_details(company,item_code,item_group, balance_qty, warehouse, b
 		});
 }
 
-function create_stock_entry(company,warehouse,item_code,balance_qty,buying_unit_price,new_qty,date,time,batch_no,lot_no,packing_type) {
-	if ((new_qty) < 0){
-		frappe.throw("Please Don't Enter Negative Qty")
+function create_stock_entry(company, warehouse, item_code, balance_qty, buying_unit_price, new_qty, date, time, batch_no, lot_no, packing_type) {
+
+	if (new_qty < 0) {
+		frappe.throw("Please Don't Enter Negative Qty");
 	}
 
 	$(".modal").modal('hide');
+
 	frappe.call({
-		method:"ceramic.ceramic.report.lot_wise_balance.lot_wise_balance.create_stock_entry",
-		args:
-		{
-			company:company,
-			warehouse:warehouse,
-			item_code:item_code,
-			balance_qty:balance_qty,
-			buying_unit_price:buying_unit_price,
-			new_qty:new_qty,
+		method: "ceramic.ceramic.report.lot_wise_balance.lot_wise_balance.create_stock_entry",
+		args: {
+			company: company,
+			warehouse: warehouse,
+			item_code: item_code,
+			balance_qty: balance_qty,
+			buying_unit_price: buying_unit_price,
+			new_qty: new_qty,
 			date: date,
 			time: time,
-			batch_no:batch_no,
-			lot_no:lot_no,
-			packing_type:packing_type
+			batch_no: batch_no,
+			lot_no: lot_no,
+			packing_type: packing_type
 		},
 		freeze: true,
-		freeze_message: "<b>creating stock entry...<b>",
-		callback:function(r){
-			frappe.msgprint(r.message)
-			//setTimeout(function () {frappe.msgprint(r.message)}, 1000)
-			// window.location.reload();
-			//setTimeout(function () {$(".modal").modal('hide');}, 1000)	 
+		freeze_message: "<b>Creating Stock Entry...</b>",
+		callback: function (r) {
+			if (r.message) {
+				frappe.msgprint("Stock Entry Created: " + r.message);
+
+				// 🔥 OPEN IN NEW TAB
+				window.open(`/app/stock-entry/${r.message}`, "_blank");
+			}
 		}
-	})
+	});
 }
+
 
 function change_location(item_code, batch_no, current_location) {
     frappe.prompt([

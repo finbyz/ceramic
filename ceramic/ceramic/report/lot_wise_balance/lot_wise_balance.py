@@ -536,20 +536,26 @@ def get_picked_conditions(filters):
 
     return conditions
 
-
 @frappe.whitelist()
 def create_stock_entry(company, warehouse, item_code, balance_qty, buying_unit_price, new_qty, date, time, batch_no, lot_no, packing_type):
+
     if float(new_qty) < 0:
         frappe.throw("Please Don't Enter Negative Qty")
-    elif float(balance_qty) > float(new_qty):
+
+    abbr = frappe.db.get_value('Company', company, 'abbr')
+    se = None
+
+    # 🔻 Material Issue
+    if float(balance_qty) > float(new_qty):
         se_qty = abs(float(balance_qty) - float(new_qty))
+
         se = frappe.new_doc("Stock Entry")
         se.company = company
         se.stock_entry_type = "Material Issue"
         se.posting_date = frappe.utils.nowdate()
         se.posting_time = frappe.utils.nowtime()
         se.from_warehouse = warehouse
-        abbr = frappe.db.get_value('Company', company, 'abbr')
+
         se.append("items", {
             "item_code": item_code,
             "s_warehouse": warehouse,
@@ -559,23 +565,18 @@ def create_stock_entry(company, warehouse, item_code, balance_qty, buying_unit_p
             "packing_type": packing_type,
             "cost_center": f"Main - {abbr}"
         })
-        try:
-            se.save()
-            se.submit()
-            url = get_url_to_form("Stock Entry", se.name)
-            frappe.msgprint("Stock Entry <b><a href='{url}'>{name}</a></b> has been created successfully!".format(
-                url=url, name=frappe.bold(se.name)))
-        except Exception as e:
-            frappe.msgprint(e)
+
+    # 🔺 Material Receipt
     elif float(balance_qty) < float(new_qty):
         se_qty = abs(float(balance_qty) - float(new_qty))
+
         se = frappe.new_doc("Stock Entry")
         se.company = company
         se.stock_entry_type = "Material Receipt"
         se.set_posting_time = 1
         se.posting_date = date or frappe.utils.nowdate()
         se.posting_time = time or frappe.utils.nowtime()
-        abbr = frappe.db.get_value('Company', company, 'abbr')
+
         se.append("items", {
             "item_code": item_code,
             "t_warehouse": warehouse,
@@ -586,14 +587,15 @@ def create_stock_entry(company, warehouse, item_code, balance_qty, buying_unit_p
             "packing_type": packing_type,
             "cost_center": f"Main - {abbr}"
         })
-        try:
-            se.save()
-            se.submit()
-            url = get_url_to_form("Stock Entry", se.name)
-            frappe.msgprint("Stock Entry <b><a href='{url}'>{name}</a></b> has been created successfully!".format(
-                url=url, name=frappe.bold(se.name)))
-        except Exception as e:
-            frappe.throw(str(e))
+
+    else:
+        frappe.throw("No quantity difference found")
+
+    try:
+        se.save(ignore_permissions=True)
+        return se.name   # 🔥 RETURN DOCNAME
+    except Exception as e:
+        frappe.throw(str(e))
 
 
 @frappe.whitelist()
