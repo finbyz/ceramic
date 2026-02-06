@@ -1436,7 +1436,7 @@ def create_new_manufacturing_plan_from_sales_order(sales_orders, workstation, me
             item_group = so.get("item_group")
             total_qty = int(so.get("total_qty") or 0)
             parent_sales_orders = so.get("parent_sales_orders") or []
-
+            sales_order = frappe.get_doc("Sales Order", parent_sales_orders)
             # MERGE WITH EXISTING PLAN
             if int(merge_with_existing) == 1:
                 frappe.log_error("New Manufacting request",
@@ -1452,6 +1452,9 @@ def create_new_manufacturing_plan_from_sales_order(sales_orders, workstation, me
                     for sales in parent_sales_orders:
                         existing_plan.append("sales_order", {
                             "sales_order": sales["parent"],
+                            "sales_order_title": sales_order.title,
+                            "date": sales_order.transaction_date,
+                            "delivery_date": sales_order.delivery_date,
                             "sales_order_item_ref": sales["so_item_name"],
                             "ordered_qty": sales["ordered_qty"],
                             "to_plan_qty": sales["to_plan_qty"],
@@ -1495,6 +1498,9 @@ def create_new_manufacturing_plan_from_sales_order(sales_orders, workstation, me
                 for sales in parent_sales_orders:
                     plan.append("sales_order", {
                         "sales_order": sales["parent"],
+                        "sales_order_title": sales_order.title,
+                        "date": sales_order.transaction_date,
+                        "delivery_date": sales_order.delivery_date,
                         "sales_order_item_ref": sales["so_item_name"],
                         "ordered_qty": sales["ordered_qty"],
                         "to_plan_qty": sales["to_plan_qty"],
@@ -1530,6 +1536,9 @@ def create_new_manufacturing_plan_from_sales_order(sales_orders, workstation, me
             for sales in parent_sales_orders:
                 plan.append("sales_order", {
                     "sales_order": sales["parent"],
+                    "sales_order_title": sales_order.title,
+                    "date": sales_order.transaction_date,
+                    "delivery_date": sales_order.delivery_date,
                     "sales_order_item_ref": sales["so_item_name"],
                     "ordered_qty": sales["ordered_qty"],
                     "to_plan_qty": sales["to_plan_qty"],

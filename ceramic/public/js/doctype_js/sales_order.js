@@ -2640,6 +2640,22 @@ function open_manufacturing_plan_dialog(data, frm) {
           // Set the HTML content
           d.$body.html(layout_html);
 
+          $("<style>")
+            .prop("type", "text/css")
+            .html(`
+              .navbar {
+                z-index: 1051 !important;
+              }
+              .modal-backdrop {
+                z-index: 1040 !important;
+              }
+              .modal {
+                z-index: 1050 !important;
+              }
+            `)
+            .appendTo("head");
+
+
           d.show();
 
           // ⏳ wait till footer buttons are rendered
@@ -2729,6 +2745,7 @@ function open_manufacturing_plan_dialog(data, frm) {
               }
             }
           );
+
 
 
 

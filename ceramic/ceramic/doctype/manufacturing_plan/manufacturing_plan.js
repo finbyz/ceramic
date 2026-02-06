@@ -156,35 +156,46 @@ frappe.ui.form.on("Manufacturing Plan", {
 
     // Build HTML table for dialog preview
     const buildTableHtml = (rows) => {
-      let html = `<div style="max-height:360px; overflow:auto;"><table class="table table-bordered">
-            <thead>
-                <tr>
-                    <th style="width:30px"><input type="checkbox" id="so_chk_all" /></th>
-                    <th>Sales Order</th>
-                    <th>Item Code</th>
-                    <th>Qty</th>
-                    <th>Pending To Plan</th>
-                </tr>
-            </thead>
-            <tbody>`;
+      let html = `<div style="max-height:360px; overflow:auto;">
+      <table class="table table-bordered">
+        <thead>
+          <tr>
+            <th style="width:30px">
+              <input type="checkbox" id="so_chk_all" />
+            </th>
+            <th>Sales Order</th>
+            <th>Sales Order Title</th>
+            <th>Date</th>
+            <th>Delivery Date</th>
+            <th>Packing Type</th>
+            <th>To Deliver Qty</th>
+            <th>Pending To Plan</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
       rows.forEach((r) => {
         html += `
-                <tr data-name="${r.name}">
-                    <td><input type="checkbox" class="so_row_chk" data-name="${r.name
-          }" /></td>
-                    <td>${frappe.utils.escape_html(r.sales_order || "")}</td>
-                    <td>${frappe.utils.escape_html(
-            r.sales_order_item_ref || ""
-          )}</td>
-                    <td>${frappe.utils.escape_html(r.ordered_qty || "0")}</td>
-                    <td>${frappe.utils.escape_html(
-            r.to_plan_qty || r.pending_qty || "0"
-          )}</td>
-                </tr>`;
+        <tr data-name="${r.name}">
+          <td>
+            <input type="checkbox" class="so_row_chk" data-name="${r.name}" />
+          </td>
+          <td>${frappe.utils.escape_html(r.sales_order || "")}</td>
+          <td>${frappe.utils.escape_html(r.sales_order_title || "")}</td>
+          <td>${frappe.utils.escape_html(r.date || "")}</td>
+          <td>${frappe.utils.escape_html(r.delivery_date || "")}</td>
+          <td>${frappe.utils.escape_html(r.packing_type || "")}</td>
+          <td>${frappe.utils.escape_html(r.to_deliver_qty || "0")}</td>
+          <td>${frappe.utils.escape_html(
+          r.to_plan_qty || r.pending_qty || "0"
+        )}</td>
+        </tr>`;
       });
+
       html += `</tbody></table></div>`;
       return html;
     };
+
 
     const d = new frappe.ui.Dialog({
       title: __("All Sales Orders"),
