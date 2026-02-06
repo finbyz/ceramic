@@ -18,21 +18,450 @@ cur_frm.set_query("customer_address", function () {
     filters: { link_doctype: "Customer", link_name: cur_frm.doc.customer },
   };
 });
+// erpnext.utils.update_child_items = function (opts) {
+//   const frm = opts.frm;
+//   const cannot_add_row =
+//     typeof opts.cannot_add_row === "undefined" ? true : opts.cannot_add_row;
+//   const child_docname =
+//     typeof opts.cannot_add_row === "undefined" ? "items" : opts.child_docname;
+//   this.data = [];
+//   let me = this;
+//   const dialog = new frappe.ui.Dialog({
+//     title: __("Update Items"),
+//     fields: [
+//       {
+//         fieldname: "trans_items",
+//         fieldtype: "Table",
+//         label: "Items",
+//         cannot_add_rows: cannot_add_row,
+//         in_place_edit: true,
+//         reqd: 1,
+//         data: this.data,
+//         get_data: () => {
+//           return this.data;
+//         },
+//         fields: [
+//           {
+//             fieldtype: "Data",
+//             fieldname: "docname",
+//             read_only: 1,
+//             hidden: 1,
+//           },
+//           {
+//             fieldtype: "Link",
+//             fieldname: "item_code",
+//             options: "Item",
+//             in_list_view: 1,
+//             read_only: 0,
+//             reqd: 1,
+//             disabled: 0,
+//             columns: 3,
+//             label: __("Item Code"),
+//             change: function () {
+//               let item_code = this.get_value();
+//               if (item_code) {
+//                 this.grid_row.on_grid_fields_dict.rate.set_value(0);
+//               }
+//             },
+//           },
+//           {
+//             fieldtype: "Link",
+//             fieldname: "packing_type",
+//             options: "Packing Type",
+//             in_list_view: 1,
+//             read_only: 0,
+//             // reqd: 1,
+//             disabled: 0,
+//             columns: 2,
+//             label: __("Packing Type"),
+//           },
+//           {
+//             fieldtype: "Float",
+//             fieldname: "qty",
+//             default: 0,
+//             read_only: 0,
+//             in_list_view: 1,
+//             columns: 1,
+//             label: __("Qty"),
+//           },
+//           {
+//             fieldtype: "Float",
+//             fieldname: "real_qty",
+//             default: 0,
+//             read_only: 0,
+//             in_list_view: 0,
+//             columns: 1,
+//             label: __("Real Qty"),
+//           },
+//           {
+//             fieldtype: "Currency",
+//             fieldname: "sqf_price_list_rate",
+//             default: 0,
+//             in_list_view: 1,
+//             columns: 2,
+//             label: __("SQF Price List Rate"),
+//             change: function () {
+//               let row = this.grid_row;
+//               let discount_value =
+//                 (row.on_grid_fields_dict.sqf_price_list_rate.get_value() *
+//                   row.on_grid_fields_dict.discount.get_value()) /
+//                 100;
+//               let final_sqf_rate =
+//                 row.on_grid_fields_dict.sqf_price_list_rate.get_value() -
+//                 discount_value;
+//               row.on_grid_fields_dict.sqf_rate.set_value(final_sqf_rate);
+//             },
+//           },
+//           {
+//             fieldtype: "Currency",
+//             fieldname: "discount",
+//             default: 0,
+//             in_list_view: 1,
+//             columns: 2,
+//             label: __("SQF Rate Discount %"),
+//             change: function () {
+//               let row = this.grid_row;
+//               let discount_value =
+//                 (row.on_grid_fields_dict.sqf_price_list_rate.get_value() *
+//                   row.on_grid_fields_dict.discount.get_value()) /
+//                 100;
+//               let final_sqf_rate =
+//                 row.on_grid_fields_dict.sqf_price_list_rate.get_value() -
+//                 discount_value;
+//               row.on_grid_fields_dict.sqf_rate.set_value(final_sqf_rate);
+//             },
+//           },
+//           {
+//             fieldtype: "Currency",
+//             fieldname: "sqf_rate",
+//             default: 0,
+//             read_only: 0,
+//             in_list_view: 1,
+//             // columns: 1,
+//             permlevel: 1,
+//             label: __("SQF Rate"),
+//             change: function () {
+//               let sqf_rate = this.get_value();
+//               if (sqf_rate) {
+//                 frappe.db.get_value(
+//                   "Item",
+//                   this.grid_row.on_grid_fields_dict.item_code.get_value(),
+//                   "item_group",
+//                   (r) => {
+//                     frappe.db.get_value(
+//                       "Item Group",
+//                       r.item_group,
+//                       "sqf_calculation",
+//                       (r) => {
+//                         if (r.sqf_calculation) {
+//                           this.grid_row.on_grid_fields_dict.rate.set_value(
+//                             flt(sqf_rate * r.sqf_calculation)
+//                           );
+//                         } else {
+//                           this.grid_row.on_grid_fields_dict.rate.set_value(
+//                             flt(sqf_rate * 15.5)
+//                           );
+//                         }
+//                       }
+//                     );
+//                   }
+//                 );
+//               }
+//             },
+//           },
+//           {
+//             fieldtype: "Currency",
+//             fieldname: "rate",
+//             default: 0,
+//             read_only: 0,
+//             in_list_view: 1,
+//             // columns: 1,
+//             permlevel: 2,
+//             label: __("Rate"),
+//           },
+//           //  {
+//           // 	fieldtype: 'Currency',
+//           // 	fieldname: "discounted_rate",
+//           // 	default: 0,
+//           // 	read_only: 0,
+//           // 	in_list_view: 1,
+//           // 	// columns: 1,
+//           // 	permlevel: 1,
+//           // 	label: __('Discounted Rate')
+//           // }
+//         ],
+//       },
+//     ],
+//     primary_action: function () {
+//       const trans_items = this.get_values()["trans_items"];
+//       frappe.call({
+//         method: "ceramic.update_item.update_child_qty_rate",
+//         freeze: true,
+//         args: {
+//           parent_doctype: frm.doc.doctype,
+//           trans_items: trans_items,
+//           parent_doctype_name: frm.doc.name,
+//           child_docname: child_docname,
+//           from_js: 1,
+//         },
+//         callback: function () {
+//           frm.reload_doc();
+//         },
+//       });
+//       this.hide();
+//       refresh_field("items");
+//     },
+//     primary_action_label: __("Update"),
+//   });
+
+//   frm.doc[opts.child_docname].forEach((d) => {
+//     dialog.fields_dict.trans_items.df.data.push({
+//       docname: d.name,
+//       name: d.name,
+//       item_code: d.item_code,
+//       qty: d.qty,
+//       sqf_rate: d.sqf_rate,
+//       rate: d.rate,
+//       discounted_rate: d.discounted_rate,
+//       real_qty: d.real_qty,
+//       sqf_price_list_rate: d.sqf_price_list_rate,
+//       discount: d.discount,
+//     });
+//     this.data = dialog.fields_dict.trans_items.df.data;
+//     dialog.fields_dict.trans_items.grid.refresh();
+//   });
+//   dialog.show();
+// };
+
+// erpnext.utils.update_child_items = function (opts) {
+//   const frm = opts.frm;
+//   const cannot_add_row =
+//     typeof opts.cannot_add_row === "undefined" ? true : opts.cannot_add_row;
+//   const child_docname =
+//     typeof opts.child_docname === "undefined" ? "items" : opts.child_docname;
+
+//   this.data = [];
+//   let me = this;
+
+//   const dialog = new frappe.ui.Dialog({
+//     title: __("Update Items"),
+//     fields: [
+//       {
+//         fieldname: "trans_items",
+//         fieldtype: "Table",
+//         label: __("Items"),
+//         cannot_add_rows: cannot_add_row,
+//         in_place_edit: true,
+//         reqd: 1,
+//         data: this.data,
+//         get_data: () => {
+//           return this.data;
+//         },
+//         fields: [
+//           {
+//             fieldtype: "Data",
+//             fieldname: "docname",
+//             read_only: 1,
+//             hidden: 1,
+//           },
+//           {
+//             fieldtype: "Link",
+//             fieldname: "item_code",
+//             options: "Item",
+//             in_list_view: 1,
+//             reqd: 1,
+//             columns: 3,
+//             label: __("Item Code"),
+//             change: function () {
+//               let item_code = this.get_value();
+//               if (item_code) {
+//                 this.grid_row.on_grid_fields_dict.rate.set_value(0);
+//               }
+//             },
+//           },
+//           {
+//             fieldtype: "Link",
+//             fieldname: "packing_type",
+//             options: "Packing Type",
+//             in_list_view: 1,
+//             columns: 2,
+//             label: __("Packing Type"),
+
+//           },
+//           {
+//             fieldtype: "Float",
+//             fieldname: "qty",
+//             default: 0,
+//             in_list_view: 1,
+//             columns: 1,
+//             label: __("Qty"),
+//           },
+//           {
+//             fieldtype: "Float",
+//             fieldname: "real_qty",
+//             default: 0,
+//             in_list_view: 0,
+//             columns: 1,
+//             label: __("Real Qty"),
+//           },
+//           {
+//             fieldtype: "Currency",
+//             fieldname: "sqf_price_list_rate",
+//             default: 0,
+//             in_list_view: 1,
+//             columns: 2,
+//             label: __("SQF Price List Rate"),
+//             change: function () {
+//               let row = this.grid_row;
+//               let discount_value =
+//                 (row.on_grid_fields_dict.sqf_price_list_rate.get_value() *
+//                   row.on_grid_fields_dict.discount.get_value()) / 100;
+
+//               let final_sqf_rate =
+//                 row.on_grid_fields_dict.sqf_price_list_rate.get_value() -
+//                 discount_value;
+
+//               row.on_grid_fields_dict.sqf_rate.set_value(final_sqf_rate);
+//             },
+//           },
+//           {
+//             fieldtype: "Currency",
+//             fieldname: "discount",
+//             default: 0,
+//             in_list_view: 1,
+//             columns: 2,
+//             label: __("SQF Rate Discount %"),
+//             change: function () {
+//               let row = this.grid_row;
+//               let discount_value =
+//                 (row.on_grid_fields_dict.sqf_price_list_rate.get_value() *
+//                   row.on_grid_fields_dict.discount.get_value()) / 100;
+
+//               let final_sqf_rate =
+//                 row.on_grid_fields_dict.sqf_price_list_rate.get_value() -
+//                 discount_value;
+
+//               row.on_grid_fields_dict.sqf_rate.set_value(final_sqf_rate);
+//             },
+//           },
+//           {
+//             fieldtype: "Currency",
+//             fieldname: "sqf_rate",
+//             default: 0,
+//             in_list_view: 1,
+//             permlevel: 1,
+//             label: __("SQF Rate"),
+//             change: function () {
+//               let sqf_rate = this.get_value();
+//               if (sqf_rate) {
+//                 frappe.db.get_value(
+//                   "Item",
+//                   this.grid_row.on_grid_fields_dict.item_code.get_value(),
+//                   "item_group",
+//                   (r) => {
+//                     frappe.db.get_value(
+//                       "Item Group",
+//                       r.item_group,
+//                       "sqf_calculation",
+//                       (ig) => {
+//                         let factor = ig.sqf_calculation || 15.5;
+//                         this.grid_row.on_grid_fields_dict.rate.set_value(
+//                           flt(sqf_rate * factor)
+//                         );
+//                       }
+//                     );
+//                   }
+//                 );
+//               }
+//             },
+//           },
+//           {
+//             fieldtype: "Currency",
+//             fieldname: "rate",
+//             default: 0,
+//             in_list_view: 1,
+//             permlevel: 2,
+//             label: __("Rate"),
+//           },
+//         ],
+//       },
+//     ],
+
+//     primary_action_label: __("Update"),
+//     primary_action: function () {
+//       const trans_items = this.get_values().trans_items;
+
+//       frappe.call({
+//         method: "ceramic.update_item.update_child_qty_rate",
+//         freeze: true,
+//         args: {
+//           parent_doctype: frm.doc.doctype,
+//           parent_doctype_name: frm.doc.name,
+//           child_docname: child_docname,
+//           trans_items: trans_items,
+//           from_js: 1,
+//         },
+//         callback: function () {
+//           frm.reload_doc();
+//         },
+//       });
+
+//       this.hide();
+//       refresh_field(child_docname);
+//     },
+//   });
+
+//   // Load existing items into dialog
+//   frm.doc[child_docname].forEach((d) => {
+//     dialog.fields_dict.trans_items.df.data.push({
+//       docname: d.name,
+//       name: d.name,
+//       item_code: d.item_code,
+//       packing_type: d.packing_type,
+//       qty: d.qty,
+//       real_qty: d.real_qty,
+//       sqf_price_list_rate: d.sqf_price_list_rate,
+//       discount: d.discount,
+//       sqf_rate: d.sqf_rate,
+//       rate: d.rate,
+//       discounted_rate: d.discounted_rate,
+//     });
+//   });
+
+//   dialog.fields_dict.trans_items.grid.refresh();
+
+//   // Show dialog
+//   dialog.show();
+
+//   // 🔥 Increase dialog width
+//   dialog.$wrapper.find(".modal-dialog").css({
+//     width: "90%",
+//     maxWidth: "1400px",
+//   });
+
+//   // // Optional: increase table scroll height
+//   // dialog.$wrapper.find(".grid-body").css({
+//   //   maxHeight: "65vh",
+//   // });
+// };
+
 erpnext.utils.update_child_items = function (opts) {
   const frm = opts.frm;
   const cannot_add_row =
     typeof opts.cannot_add_row === "undefined" ? true : opts.cannot_add_row;
   const child_docname =
-    typeof opts.cannot_add_row === "undefined" ? "items" : opts.child_docname;
+    typeof opts.child_docname === "undefined" ? "items" : opts.child_docname;
+
   this.data = [];
   let me = this;
+
   const dialog = new frappe.ui.Dialog({
     title: __("Update Items"),
     fields: [
       {
         fieldname: "trans_items",
         fieldtype: "Table",
-        label: "Items",
+        label: __("Items"),
         cannot_add_rows: cannot_add_row,
         in_place_edit: true,
         reqd: 1,
@@ -52,9 +481,7 @@ erpnext.utils.update_child_items = function (opts) {
             fieldname: "item_code",
             options: "Item",
             in_list_view: 1,
-            read_only: 0,
             reqd: 1,
-            disabled: 0,
             columns: 3,
             label: __("Item Code"),
             change: function () {
@@ -65,10 +492,17 @@ erpnext.utils.update_child_items = function (opts) {
             },
           },
           {
+            fieldtype: "Link",
+            fieldname: "packing_type",
+            options: "Packing Type",
+            in_list_view: 1,
+            columns: 2,
+            label: __("Packing Type"),
+          },
+          {
             fieldtype: "Float",
             fieldname: "qty",
             default: 0,
-            read_only: 0,
             in_list_view: 1,
             columns: 1,
             label: __("Qty"),
@@ -77,7 +511,6 @@ erpnext.utils.update_child_items = function (opts) {
             fieldtype: "Float",
             fieldname: "real_qty",
             default: 0,
-            read_only: 0,
             in_list_view: 0,
             columns: 1,
             label: __("Real Qty"),
@@ -93,11 +526,12 @@ erpnext.utils.update_child_items = function (opts) {
               let row = this.grid_row;
               let discount_value =
                 (row.on_grid_fields_dict.sqf_price_list_rate.get_value() *
-                  row.on_grid_fields_dict.discount.get_value()) /
-                100;
+                  row.on_grid_fields_dict.discount.get_value()) / 100;
+
               let final_sqf_rate =
                 row.on_grid_fields_dict.sqf_price_list_rate.get_value() -
                 discount_value;
+
               row.on_grid_fields_dict.sqf_rate.set_value(final_sqf_rate);
             },
           },
@@ -112,11 +546,12 @@ erpnext.utils.update_child_items = function (opts) {
               let row = this.grid_row;
               let discount_value =
                 (row.on_grid_fields_dict.sqf_price_list_rate.get_value() *
-                  row.on_grid_fields_dict.discount.get_value()) /
-                100;
+                  row.on_grid_fields_dict.discount.get_value()) / 100;
+
               let final_sqf_rate =
                 row.on_grid_fields_dict.sqf_price_list_rate.get_value() -
                 discount_value;
+
               row.on_grid_fields_dict.sqf_rate.set_value(final_sqf_rate);
             },
           },
@@ -124,9 +559,7 @@ erpnext.utils.update_child_items = function (opts) {
             fieldtype: "Currency",
             fieldname: "sqf_rate",
             default: 0,
-            read_only: 0,
             in_list_view: 1,
-            // columns: 1,
             permlevel: 1,
             label: __("SQF Rate"),
             change: function () {
@@ -141,16 +574,11 @@ erpnext.utils.update_child_items = function (opts) {
                       "Item Group",
                       r.item_group,
                       "sqf_calculation",
-                      (r) => {
-                        if (r.sqf_calculation) {
-                          this.grid_row.on_grid_fields_dict.rate.set_value(
-                            flt(sqf_rate * r.sqf_calculation)
-                          );
-                        } else {
-                          this.grid_row.on_grid_fields_dict.rate.set_value(
-                            flt(sqf_rate * 15.5)
-                          );
-                        }
+                      (ig) => {
+                        let factor = ig.sqf_calculation || 15.5;
+                        this.grid_row.on_grid_fields_dict.rate.set_value(
+                          flt(sqf_rate * factor)
+                        );
                       }
                     );
                   }
@@ -162,64 +590,65 @@ erpnext.utils.update_child_items = function (opts) {
             fieldtype: "Currency",
             fieldname: "rate",
             default: 0,
-            read_only: 0,
             in_list_view: 1,
-            // columns: 1,
             permlevel: 2,
             label: __("Rate"),
           },
-          //  {
-          // 	fieldtype: 'Currency',
-          // 	fieldname: "discounted_rate",
-          // 	default: 0,
-          // 	read_only: 0,
-          // 	in_list_view: 1,
-          // 	// columns: 1,
-          // 	permlevel: 1,
-          // 	label: __('Discounted Rate')
-          // }
         ],
       },
     ],
+
+    primary_action_label: __("Update"),
     primary_action: function () {
-      const trans_items = this.get_values()["trans_items"];
+      const trans_items = this.get_values().trans_items;
+
       frappe.call({
         method: "ceramic.update_item.update_child_qty_rate",
         freeze: true,
         args: {
           parent_doctype: frm.doc.doctype,
-          trans_items: trans_items,
           parent_doctype_name: frm.doc.name,
           child_docname: child_docname,
+          trans_items: trans_items,  // ✅ This now includes packing_type automatically
           from_js: 1,
         },
         callback: function () {
           frm.reload_doc();
         },
       });
+
       this.hide();
-      refresh_field("items");
+      refresh_field(child_docname);
     },
-    primary_action_label: __("Update"),
   });
 
-  frm.doc[opts.child_docname].forEach((d) => {
+  // Load existing items into dialog
+  frm.doc[child_docname].forEach((d) => {
     dialog.fields_dict.trans_items.df.data.push({
       docname: d.name,
       name: d.name,
       item_code: d.item_code,
+      packing_type: d.packing_type,  // ✅ Load current packing_type
       qty: d.qty,
-      sqf_rate: d.sqf_rate,
-      rate: d.rate,
-      discounted_rate: d.discounted_rate,
       real_qty: d.real_qty,
       sqf_price_list_rate: d.sqf_price_list_rate,
       discount: d.discount,
+      sqf_rate: d.sqf_rate,
+      rate: d.rate,
+      discounted_rate: d.discounted_rate,
     });
-    this.data = dialog.fields_dict.trans_items.df.data;
-    dialog.fields_dict.trans_items.grid.refresh();
   });
+
+  dialog.fields_dict.trans_items.grid.refresh();
+
+  // Show dialog
   dialog.show();
+
+  // 🔥 Increase dialog width
+  dialog.$wrapper.find(".modal-dialog").css({
+    width: "90%",
+    maxWidth: "1400px",
+  });
 };
 
 erpnext.selling.SalesOrderController = class SalesOrderController extends (
@@ -1847,10 +2276,12 @@ function refresh_dialog_box(frm) {
       sales_order: frm.doc.name,
     },
     callback: function (r) {
+      console.log("Callback received:", frm.doc.items); // Debug log
       // if (!r.message || !r.message.data || !r.message.data.length) {
       //   frappe.msgprint("No Manufacturing Plans found.");
       //   return;
       // }
+      console.log("Manufacturing Plans Data:", r.message); // Debug log  
       open_manufacturing_plan_dialog(r.message.data, frm);
     },
   });
@@ -2235,6 +2666,18 @@ function open_manufacturing_plan_dialog(data, frm) {
             "change",
             ".item-row-checkbox, .mp-row-checkbox",
             function () {
+
+              // 0️⃣ Ensure only one MP per item can be selected
+              if ($(this).hasClass("mp-row-checkbox") && $(this).is(":checked")) {
+                const current_item = $(this).closest("tr").data("item-code");
+
+                // Uncheck other MP rows of the same item
+                d.$body
+                  .find(`tr[data-item-code="${current_item}"] .mp-row-checkbox`)
+                  .not(this)
+                  .prop("checked", false);
+              }
+
               // 1️⃣ Collect selected item codes
               const selected_items_set = new Set();
               d.$body.find(".item-row-checkbox:checked").each(function () {
@@ -2286,6 +2729,7 @@ function open_manufacturing_plan_dialog(data, frm) {
               }
             }
           );
+
 
 
           // ===============================

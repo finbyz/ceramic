@@ -22,15 +22,35 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_received_it
 def on_update_after_submit(self, method):
     update_gl_entry(self)
     update_invoice_status(self)
-   # Default series_value from last 4 digits before optional -X suffix
-    match = re.search(r"-(\d{5})(?:-\d+)?$", self.name)
-    if match:
-        series_num = match.group(1)
+    # Default series_value from last 4 digits before optional -X suffix
+    if not self.name:
+        return
 
-        # Update if empty / 0 / 1 / mismatch
-        if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
-            self.series_value = series_num
-            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value)) 
+    # Split invoice name by dash
+    # SI252605-2254-10 → ['SI252605', '2254', '10']
+    parts = self.name.split("-")
+
+    # Safety check
+    if len(parts) < 2:
+        return
+
+    base_series = parts[1]
+
+    # Must be numeric
+    if not base_series.isdigit():
+        return
+
+    # DO NOT change base series on cancel/amend
+    if cint(self.series_value) != cint(base_series):
+        self.series_value = base_series
+
+        frappe.db.set_value(
+            "Sales Invoice",
+            self.name,
+            "series_value",
+            base_series,
+            update_modified=False
+        )
 
         # redeem_customer_credit_points(self)
 
@@ -378,14 +398,34 @@ def before_validate(self, method):
 
     # update_sales_team(self)
 
-    match = re.search(r"-(\d{5})(?:-\d+)?$", self.name)
-    if match:
-        series_num = match.group(1)
+    if not self.name:
+        return
 
-        # Update if empty / 0 / 1 / mismatch
-        if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
-            self.series_value = series_num
-            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value))
+    # Split invoice name by dash
+    # SI252605-2254-10 → ['SI252605', '2254', '10']
+    parts = self.name.split("-")
+
+    # Safety check
+    if len(parts) < 2:
+        return
+
+    base_series = parts[1]
+
+    # Must be numeric
+    if not base_series.isdigit():
+        return
+
+    # DO NOT change base series on cancel/amend
+    if cint(self.series_value) != cint(base_series):
+        self.series_value = base_series
+
+        frappe.db.set_value(
+            "Sales Invoice",
+            self.name,
+            "series_value",
+            base_series,
+            update_modified=False
+        )
     # update_tax_paid_check_in_taxes(self) #comment when confirmed,commented to solve error in opening invoice
 
 def before_naming(self, method):
@@ -408,14 +448,34 @@ def on_submit(self, test):
     #     if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
     #         self.series_value = series_num
     #         frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value))
-    match = re.search(r"-(\d{5})(?:-\d+)?$", self.name)
-    if match:
-        series_num = match.group(1)
+    if not self.name:
+        return
 
-        # Update if empty / 0 / 1 / mismatch
-        if cint(self.series_value) in [0, 1] or str(self.series_value) != series_num:
-            self.series_value = series_num
-            frappe.db.set_value("Sales Invoice", self.name, "series_value", str(self.series_value)) 
+    # Split invoice name by dash
+    # SI252605-2254-10 → ['SI252605', '2254', '10']
+    parts = self.name.split("-")
+
+    # Safety check
+    if len(parts) < 2:
+        return
+
+    base_series = parts[1]
+
+    # Must be numeric
+    if not base_series.isdigit():
+        return
+
+    # DO NOT change base series on cancel/amend
+    if cint(self.series_value) != cint(base_series):
+        self.series_value = base_series
+
+        frappe.db.set_value(
+            "Sales Invoice",
+            self.name,
+            "series_value",
+            base_series,
+            update_modified=False
+        )
     # import re
     # from frappe.utils import cint
    

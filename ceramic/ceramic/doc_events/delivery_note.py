@@ -36,7 +36,7 @@ def before_validate(self, method):
 	for x in sales_order_list:
 		so_doc = frappe.get_doc("Sales Order",x)
 		so_doc.db_set("customer",self.customer)
-		so_doc.db_set("title",self.customer_name)
+		# so_doc.db_set("title",self.customer_name)
 		so_doc.db_set("customer_name",self.customer_name)
 	
 	update_tax_paid_check_in_taxes(self)

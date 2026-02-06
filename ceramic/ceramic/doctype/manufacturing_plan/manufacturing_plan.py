@@ -1253,13 +1253,20 @@ def sync_packing_type_from_sales_order_item():
 
 
 @frappe.whitelist()
-def fetch_manufacturing_plans(references,):
-    references = frappe.parse_json(references)
+def fetch_manufacturing_plans(references):
+    # Parse JSON safely
+    references = frappe.parse_json(references) if references else []
 
+    # Ensure references is always a list
+    if isinstance(references, str):
+        references = [references]
+
+    # Handle no references
     if not references:
         return {
             "updated": 0,
-            "total_plans": 0
+            "total_plans": 0,
+            "data": []
         }
 
     placeholders = ", ".join(["%s"] * len(references))
@@ -1274,6 +1281,7 @@ def fetch_manufacturing_plans(references,):
             mp.total_planned_qty
         FROM `tabManufacturing Plan` mp
         WHERE mp.item_code IN ({placeholders})
+          AND mp.status NOT IN ('Kiln out', 'Packing Completed')
     """, tuple(references), as_dict=True)
 
     return {
@@ -1558,12 +1566,18 @@ def merge_qty_with_existing_plan(item_list):
     if isinstance(item_list, str):
         item_list = frappe.parse_json(item_list)
 
+    sales_order = frappe.get_doc("Sales Order", item_list[0].get("parent"))
+
     for item in item_list:
         plan = frappe.get_doc("Manufacturing Plan", item["manufacturing_plan"])
 
         plan.append("sales_order", {
             "sales_order": item.get("parent"),
+            "sales_order_title": sales_order.title,
+            "date": sales_order.transaction_date,
+            "delivery_date": sales_order.delivery_date,
             "sales_order_item_ref": item.get("sales_order_item"),
+            "to_deliver_qty": item.get("ordered_qty", 0),
             "ordered_qty": item.get("ordered_qty", 0),
             "to_plan_qty": item.get("planned_qty", 0),
             "packing_type": item.get("packing_type"),

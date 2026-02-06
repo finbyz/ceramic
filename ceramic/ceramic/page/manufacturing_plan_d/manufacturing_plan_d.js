@@ -447,12 +447,27 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
       start_date_value_obj = null;
     }
 
+    // decide date to compare
+    let filter_date = start_date_value_obj
+      ? start_date_value_obj
+      : frappe.datetime.get_today();
+
+    // build filters object
+    let filters = {
+      planned_date: [">=", start_date_value_obj || frappe.datetime.get_today()]
+    };
+
+    // add workstation filter if exists
+    if (workstation) {
+      filters.workstation = workstation;
+    }
+
     // Fetch data from Manufacturing Plan
     frappe.call({
       method: "frappe.client.get_list",
       args: {
         doctype: "Manufacturing Plan",
-        filters: workstation ? { workstation: workstation } : {},
+        filters: filters,
         fields: [
           "name",
           "workstation",
@@ -476,6 +491,7 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
         limit_page_length: 500,
       },
       callback(r) {
+        console.log("Fetched Manufacturing Plans:", r.message); // Debug log
         if (!r.message || !r.message.length) {
           $wrapper
             .find("#kanban-container")
