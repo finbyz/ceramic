@@ -455,6 +455,8 @@ erpnext.utils.update_child_items = function (opts) {
   this.data = [];
   let me = this;
 
+
+
   const dialog = new frappe.ui.Dialog({
     title: __("Update Items"),
     fields: [
@@ -614,6 +616,13 @@ erpnext.utils.update_child_items = function (opts) {
         },
         callback: function () {
           frm.reload_doc();
+          frappe.call({
+            method: "ceramic.ceramic.doc_events.sales_order.delete_sales_order_item_reference_from_manufacturing_plan",
+            args: { new_items: trans_items, },
+            callback: function (r) {
+              console.log(r.message)
+            }
+          })
         },
       });
 
@@ -1020,37 +1029,51 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends (
   // 	return current_tax_amount;
   // }
   close_sales_order() {
+    let me = this;
     frappe.call({
       method: "ceramic.ceramic.doc_events.pick_list.unpick_item",
       args: {
-        sales_order: this.frm.doc.name,
+        sales_order: me.frm.doc.name,
       },
       callback: function (r) {
-        frappe.msgprint(r.message);
+        if (r.message) {
+          frappe.msgprint(r.message);
+        }
       },
     });
+
+    // 2️⃣ Update delivered quantities & close
     frappe.call({
       method:
         "ceramic.ceramic.doc_events.sales_order.update_delivered_quantities",
       args: {
-        sales_order: this.frm.doc.name,
+        sales_order: me.frm.doc.name,
       },
-      callback: function (r) {
+      freeze: true,
+      freeze_message: __("Updating delivered quantities..."),
+      callback: (r) => {
         if (r.message && r.message.status === "error") {
-          // Handle error manually
           frappe.msgprint({
-            title: "Error",
+            title: __("Error"),
             indicator: "red",
             message: r.message.message,
           });
-        } else {
-          // Success case
-          frappe.msgprint(r.message.message);
-          this.frm.cscript.update_status("Close", "Closed");
+          return;
         }
+
+        frappe.msgprint({
+          title: __("Success"),
+          indicator: "green",
+          message: r.message.message,
+        });
+
+        // ✅ Correct usage
+        me.frm.cscript.update_status("Close", "Closed");
+        me.frm.reload_doc();
       },
     });
   }
+
   update_status(label, status) {
     var doc = this.frm.doc;
     var me = this;
@@ -2895,7 +2918,7 @@ function create_new_plan(frm, selected_items) {
         method:
           "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.create_new_manufacturing_plan_from_sales_order",
         args: {
-          sales_orders: [frm.doc.name],
+          sales_order_name: frm.doc.name,
           workstation: values.workstation,
           merge_with_existing: 0,
           high_priority: values.high_priority,

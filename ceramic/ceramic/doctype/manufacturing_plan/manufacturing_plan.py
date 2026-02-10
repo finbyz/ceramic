@@ -370,8 +370,23 @@ def rearrange_manufacturing_plan(sequence, workstation):
 
 
 @frappe.whitelist()
-def get_sales_orders_pending_to_plan(item_code, company):
-    data = frappe.db.sql("""
+def get_sales_orders_pending_to_plan(item_code, company, existing_sales_order_list):
+    # Ensure list is proper Python list
+    existing_sales_order_list = frappe.parse_json(
+        existing_sales_order_list or "[]")
+
+    # Remove duplicates
+    existing_sales_order_list = list(set(existing_sales_order_list))
+
+    conditions = ""
+    values = [item_code, company]
+
+    if existing_sales_order_list:
+        placeholders = ", ".join(["%s"] * len(existing_sales_order_list))
+        conditions += f" AND soi.parent NOT IN ({placeholders})"
+        values.extend(existing_sales_order_list)
+
+    data = frappe.db.sql(f"""
         SELECT
             soi.parent AS sales_order,
             so.title AS sales_order_title,
@@ -393,8 +408,9 @@ def get_sales_orders_pending_to_plan(item_code, company):
             AND soi.docstatus = 1
             AND so.status != 'Closed'
             AND IFNULL(soi.manufacturing_planned_qty, 0) < (soi.qty - soi.picked_qty)
+            {conditions}
         ORDER BY soi.creation DESC
-    """, (item_code, company), as_dict=True)
+    """, tuple(values), as_dict=True)
 
     return data
 
@@ -792,13 +808,7 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                         })
 
                     existing_plan.save()
-                    # update the referenced Sales Order Item rows' manufacturing_planned_qty
-                    # for sales in parent_sales_orders:
-                    #     frappe.db.sql("""
-                    #         UPDATE `tabSales Order Item`
-                    #         SET manufacturing_planned_qty = manufacturing_planned_qty + %s
-                    #         WHERE name = %s
-                    #     """, (sales["to_plan_qty"], sales["so_item_name"]))
+
                     update_estimated_date_time(workstation)
                     # we merged into existing plan, no new plan name to add
                     continue
@@ -853,14 +863,6 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
                     WHERE workstation = %s AND sequence >= %s AND name != %s AND status NOT IN ('Packing Completed', 'Kiln Out')
                 """, (workstation, new_sequence, plan.name))
 
-                # update Sales Order Item planned qtys
-                # for sales in parent_sales_orders:
-                #     frappe.db.sql("""
-                #         UPDATE `tabSales Order Item`
-                #         SET manufacturing_planned_qty = manufacturing_planned_qty + %s
-                #         WHERE name = %s
-                #     """, (sales["to_plan_qty"], sales["so_item_name"]))
-
                 created_plans.append(plan.name)
                 update_estimated_date_time(workstation)
                 continue
@@ -886,14 +888,6 @@ def create_manufacturing_plan(sales_orders, workstation, merge_with_existing, hi
 
             plan.insert()
             created_plans.append(plan.name)
-
-            # update Sales Order Item planned qtys for this plan
-            # for sales in parent_sales_orders:
-            #     frappe.db.sql("""
-            #         UPDATE `tabSales Order Item`
-            #         SET manufacturing_planned_qty = manufacturing_planned_qty + %s
-            #         WHERE name = %s
-            #     """, (sales["to_plan_qty"], sales["so_item_name"]))
 
             update_estimated_date_time(workstation)
 
@@ -1316,6 +1310,7 @@ def fetch_combined_plan_so_data(sales_order):
             ON mp.name = mps.parent
         WHERE
             mps.sales_order = %s
+            AND mp.status NOT IN ('Kiln out', 'Packing Completed')
         ORDER BY
             mp.planned_date ASC,
             mp.sequence ASC
@@ -1367,7 +1362,7 @@ def get_workstations_by_company(
 
 
 @frappe.whitelist()
-def create_new_manufacturing_plan_from_sales_order(sales_orders, workstation, merge_with_existing, high_priority, item_group, sales_order_items):
+def create_new_manufacturing_plan_from_sales_order(sales_order_name, workstation, merge_with_existing, high_priority, item_group, sales_order_items):
     created_plans = []
     if isinstance(sales_order_items, str):
         sales_order_items = json.loads(sales_order_items)
@@ -1436,7 +1431,7 @@ def create_new_manufacturing_plan_from_sales_order(sales_orders, workstation, me
             item_group = so.get("item_group")
             total_qty = int(so.get("total_qty") or 0)
             parent_sales_orders = so.get("parent_sales_orders") or []
-            sales_order = frappe.get_doc("Sales Order", parent_sales_orders)
+            sales_order = frappe.get_doc("Sales Order", sales_order_name)
             # MERGE WITH EXISTING PLAN
             if int(merge_with_existing) == 1:
                 frappe.log_error("New Manufacting request",

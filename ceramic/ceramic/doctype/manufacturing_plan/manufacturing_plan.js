@@ -311,10 +311,13 @@ frappe.ui.form.on("Manufacturing Plan", {
       return;
     }
 
+    let order_list = frm.doc.sales_order.map((e) => e.sales_order);
+    console.log(order_list);
+
     frappe.call({
       method:
         "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.get_sales_orders_pending_to_plan",
-      args: { item_code: frm.doc.item_code, company: frm.doc.company },
+      args: { item_code: frm.doc.item_code, company: frm.doc.company, existing_sales_order_list: order_list },
       callback: function (r) {
         if (!(r.message && r.message.length)) {
           frappe.msgprint("No Sales Orders found with pending plan qty.");
