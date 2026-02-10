@@ -605,6 +605,14 @@ erpnext.utils.update_child_items = function (opts) {
       const trans_items = this.get_values().trans_items;
 
       frappe.call({
+        method: "ceramic.ceramic.doc_events.sales_order.delete_sales_order_item_reference_from_manufacturing_plan",
+        args: { new_items: trans_items, sales_order: frm.doc.name },
+        callback: function (r) {
+          console.log(r.message)
+        }
+      })
+
+      frappe.call({
         method: "ceramic.update_item.update_child_qty_rate",
         freeze: true,
         args: {
@@ -616,13 +624,6 @@ erpnext.utils.update_child_items = function (opts) {
         },
         callback: function () {
           frm.reload_doc();
-          frappe.call({
-            method: "ceramic.ceramic.doc_events.sales_order.delete_sales_order_item_reference_from_manufacturing_plan",
-            args: { new_items: trans_items, },
-            callback: function (r) {
-              console.log(r.message)
-            }
-          })
         },
       });
 

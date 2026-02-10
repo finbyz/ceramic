@@ -2059,6 +2059,59 @@ def after_dn_picked_status_count(sales_order, item_code):
     return qty or 0
 
 
-def delete_sales_order_item_reference_from_manufacturing_plan(new_items):
-    pass
-    # frappe.throw(new_items)
+@frappe.whitelist()
+def delete_sales_order_item_reference_from_manufacturing_plan(new_items, sales_order):
+    # Convert string to list if needed
+    if isinstance(new_items, str):
+        new_items = json.loads(new_items)
+
+    # Step 1: Get Sales Order document
+    so_doc = frappe.get_doc("Sales Order", sales_order)
+
+    # Step 2: Collect item names from new_items
+    new_item_names = set()
+    for item in new_items:
+        # assuming each item has 'name'
+        if isinstance(item, dict):
+            new_item_names.add(item.get("name"))
+
+    # Step 3: Find items in SO but not in new_items
+    removed_items = []
+    for so_item in so_doc.items:
+        if so_item.name not in new_item_names:
+            removed_items.append(so_item.name)
+
+    if not removed_items:
+        return {
+            "removed_items": [],
+            "updated_plans": 0
+        }
+
+    # Step 4: Find Manufacturing Plan child rows
+    placeholders = ", ".join(["%s"] * len(removed_items))
+    data = frappe.db.sql(f"""
+        SELECT
+            parent as manufacturing_plan,
+            name as child_name,
+            sales_order_item_ref
+        FROM `tabManufacturing Plan Sales Order`
+        WHERE sales_order_item_ref IN ({placeholders})
+    """, tuple(removed_items), as_dict=True)
+
+    updated_plans = set()
+
+    # Step 5: Delete matching child rows
+    for row in data:
+        frappe.delete_doc(
+            "Manufacturing Plan Sales Order",
+            row.child_name,
+            ignore_permissions=True
+        )
+        updated_plans.add(row.manufacturing_plan)
+
+    # frappe.throw(str(removed_items))
+
+    return {
+        "removed_items": removed_items,
+        "updated_plans": len(updated_plans)
+    }
