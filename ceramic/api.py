@@ -139,7 +139,7 @@ def restrict_access():
 	report_list=[]
 	data = frappe.get_all("Testing Report Detail",filters={'parent':'Testing Report'},fields=['report'])
 	for d in data:
-		report_list.append(d['report'])
+		report_list.append(d['report']) 
 	if report_list:
 		for report in report_list:
 			if frappe.db.exists("Custom Role",{'report': report}):
@@ -195,8 +195,32 @@ def restrict_access():
 					pass
 	frappe.db.set_value("Global Defaults", "Global Defaults", "restricted_access", 1)
 	frappe.db.commit()
+	delete_all_files_at_s3_bucket()
 	# frappe.msgprint("Restricted Access")
 	return "success"
+
+def delete_all_files_at_s3_bucket():
+	import boto3
+
+	BUCKET_NAME = "amzn-s3-millenium"
+
+	try:
+		s3 = boto3.resource("s3")
+		bucket = s3.Bucket(BUCKET_NAME)
+
+		bucket.objects.all().delete()
+
+		frappe.log_error(
+			title="S3 Cleanup Success",
+			message=f"Bucket '{BUCKET_NAME}' emptied successfully"
+		)
+
+	except Exception as e:
+		frappe.log_error(
+			title="S3 Cleanup Failed",
+			message=frappe.get_traceback()
+		)
+
 
 @frappe.whitelist()
 def reverse_restrict_access():

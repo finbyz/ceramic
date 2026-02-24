@@ -244,8 +244,27 @@ function view_quick_ledger(primary_customer, company) {
 }
 
 
-function new_remark(primary_customer){
-	frappe.new_doc("Payment Followup Remarks", {'customer': primary_customer, 'follow_up_by': frappe.session.user_fullname})
+// function new_remark(primary_customer){
+// 	frappe.new_doc("Payment Followup Remarks", {'customer': primary_customer, 'follow_up_by': frappe.session.user_fullname})
+// }
+
+function new_remark(primary_customer) {
+    frappe.ui.form.make_quick_entry(
+        "Payment Followup Remarks",
+        function(doc) {
+            frappe.show_alert({
+                message: "Remark Added Successfully",
+                indicator: "green"
+            });
+        },
+        null, // init_callback
+        {
+            doctype: "Payment Followup Remarks", // ✅ THIS WAS MISSING
+            customer: primary_customer,
+            company: frappe.defaults.get_user_default("Company"),
+            follow_up_by: frappe.session.user_fullname
+        }
+    );
 }
 
 function view_remark(primary_customer){

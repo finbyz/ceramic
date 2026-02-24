@@ -597,7 +597,7 @@ def get_party_wise_closing(filters):
         cash_balance = total_balance - billed_balance
 
         # Only show if total_outstanding is non-zero OR draft_value is non-zero
-        if abs(total_outstanding) > 0 or abs(draft_value) > 0:
+        if abs(total_outstanding) > 0 or abs(draft_value) > 0 or abs(billed_balance) > 0:
             data += [{
                 "voucher_no": "Party Closing",
                 "party": party,

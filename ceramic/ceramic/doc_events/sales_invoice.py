@@ -107,39 +107,9 @@ def before_naming(self, method):
 def on_submit(self, test):
     update_amended_ref(self)
     validate_customer(self)
-
+    validate_sales_team_company(self)
     company_authorization(self)
-    
-    # cond=""
-    # ig_dict = {}
-    # for i in self.items:
-    # 	rate = i.sqf_rate if i.sqf_rate else i.rate
-    # 	if ((i.item_group, rate) not in ig_dict.keys()) :
-    # 		ig_dict.update({(i.item_group, rate) : {'qty' : i.qty, 'sqf_rate': i.sqf_rate}})
-    # 	else:
-    # 		ig_dict.update({(i.item_group, rate) : {'qty' : ig_dict[(i.item_group, rate)]['qty'] + i.qty, 'sqf_rate': i.sqf_rate}})
-    # for row in ig_dict:
-    # 	sqf_calculation = frappe.db.get_value("Item Group", row[0], "sqf_calculation")
-    # 	# cond+=f"<p>item Name:{i.item_name}</p><p>{i.qty} * {i.rate} = {i.amount}<p>"
-    # 	cond+=f"<p>{row[0]}</p>"
-    # 	if ig_dict[row]['sqf_rate'] == 0:
-    # 		cond+=f"<p>{ig_dict[row]['qty']} * {row[1]} = {ig_dict[row]['qty'] * row[1]}</p>"
-    # 	else:
-    # 		if sqf_calculation:
-    # 			cond+=f" <p>{ ig_dict[row]['qty'] } * { (row[1]) } *{sqf_calculation} = { ig_dict[row]['qty'] * row[1] * sqf_calculation}</p>"
-    # 		else:
-    # 			 cond+=f"<p>{ ig_dict[row]['qty'] } * { (row[1]) } ={ ig_dict[row]['qty'] * row[1]}</p>"
-    # if self.authority == "Unauthorized":
-    # 	remarks=f"""<p>Customer: {self.billing_customer if self.billing_customer else self.customer}</p>
-    # 	<p>{cond}</p>
-    # 	<p>Taxes & Charges: {self.total_taxes_and_charges}</p>
-    # 	<p>Bill : {self.discounted_rounded_total}</p>
-    # 	<p>Other: {self.real_difference_amount}</p>
-    # 	<p> Total Quantity: {self.total_qty}</p>
-    # 	"""
-    # 	self.db_set("remarks", remarks)
-
-    
+    update_invoice_status(self)
     if self.authority == "Unauthorized":
         if self.real_difference_amount > 0:
             self.db_set("pay_amount_left", self.real_difference_amount)
@@ -153,6 +123,76 @@ def on_submit(self, test):
             frappe.db.set_value("Sales Invoice",self.si_ref,"si_ref",self.name)
         elif si_ref != self.name:
             frappe.throw("Sales Invoice already generated for: {}".format(frappe.bold(self.si_ref)))
+
+
+def update_invoice_status(self):
+
+    if self.authority != "Unauthorized":
+        return
+
+    sales_invoices = frappe.get_all(
+        "Sales Invoice",
+        filters={
+            "name": ["!=", self.name],
+            "primary_customer": self.primary_customer,
+            "company": self.company,
+            "docstatus": 1,
+            "posting_date": ["<", self.posting_date],
+            "invoice_status": ["!=", "New Order Received"]
+        },
+        pluck="name"
+    )
+
+    for invoice_name in sales_invoices:
+        frappe.db.set_value(
+            "Sales Invoice",
+            invoice_name,
+            "invoice_status",
+            "New Order Received",
+            update_modified=True
+        )
+
+def validate_sales_team_company(self):
+    # 1️⃣ Fetch Company authority
+    authority = frappe.db.get_value(
+        "Company",
+        self.company,
+        "authority"
+    )
+
+    # If company is not Unauthorized → no validation
+    if authority != "Unauthorized":
+        return
+
+    # 2️⃣ Fetch Customer sales_team child table
+    sales_team = frappe.get_all(
+        "Sales Team",
+        filters={
+            "parenttype": "Customer",
+            "parent": self.customer
+        },
+        fields=["company"]
+    )
+
+    # If no sales team rows exist
+    if not sales_team:
+        frappe.throw(
+            f"Customer <b>{self.customer}</b> has no Sales Team defined."
+        )
+
+    # 3️⃣ Check if invoice company exists in customer sales_team
+    allowed_companies = [row.company for row in sales_team if row.company]
+
+    if self.company not in allowed_companies:
+        frappe.throw(
+            f"""
+            You are not allowed to submit this Sales Invoice.<br><br>
+            <b>Company:</b> {self.company}<br>
+            <b>Customer:</b> {self.customer}<br><br>
+            Please add Sales Team detail in Customer.
+            """
+        )
+
 
 def before_update_after_submit(self, method):
     """On Update after Submit Custom Function for Sales Invoice"""

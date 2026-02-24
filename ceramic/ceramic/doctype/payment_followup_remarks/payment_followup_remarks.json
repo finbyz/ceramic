@@ -1,4 +1,5 @@
 {
+ "actions": [],
  "autoname": "naming_series:",
  "creation": "2020-07-27 11:09:29.257888",
  "doctype": "DocType",
@@ -22,6 +23,7 @@
    "label": "Date"
   },
   {
+   "allow_in_quick_entry": 1,
    "fieldname": "customer",
    "fieldtype": "Link",
    "in_list_view": 1,
@@ -45,6 +47,7 @@
    "reqd": 1
   },
   {
+   "allow_in_quick_entry": 1,
    "fieldname": "follow_up_by",
    "fieldtype": "Data",
    "label": "Follow up By",
@@ -65,10 +68,12 @@
    "reqd": 1
   }
  ],
- "modified": "2021-08-09 15:24:20.811753",
+ "links": [],
+ "modified": "2026-02-23 15:36:31.097758",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Payment Followup Remarks",
+ "naming_rule": "By \"Naming Series\" field",
  "owner": "Administrator",
  "permissions": [
   {
@@ -87,6 +92,7 @@
  "quick_entry": 1,
  "sort_field": "modified",
  "sort_order": "DESC",
+ "states": [],
  "title_field": "customer",
  "track_changes": 1
 }

@@ -633,7 +633,7 @@ function confirm_create_journal_entry(party, company, posting_date, total_balanc
 
 function show_account_selection_dialog(party, company, posting_date, total_balance, party_type, account_data, formatted_date, formatted_balance, is_positive) {
     const amount = Math.abs(total_balance);
-    const nextDay = frappe.datetime.add_days(posting_date, 1);
+    const nextDay = posting_date;
     const formatted_next_day = frappe.datetime.str_to_user(nextDay);
     
     // Determine initial state based on the original total_balance sign
