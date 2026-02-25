@@ -292,20 +292,40 @@ def process_data(filters, res):
 
 
 def expand_party_list(selected_parties):
-    """Expands the selected parties by including all customers related to the primary customer."""
-    expanded_parties = set(selected_parties)
+    """Expand selected customers to include their primary and sub customers."""
+
+    expanded_parties = set()
 
     for party in selected_parties:
+
+        # Get primary of selected party
         primary_customer = frappe.db.get_value("Customer", party, "primary_customer")
 
         if primary_customer:
+            # Selected is sub customer → add primary
+            expanded_parties.add(primary_customer)
+
+            # Add all customers under same primary
             related_customers = frappe.get_all(
-                "Customer", filters={"primary_customer": primary_customer}, pluck="name"
+                "Customer",
+                filters={"primary_customer": primary_customer},
+                pluck="name"
+            )
+            expanded_parties.update(related_customers)
+
+        else:
+            # Selected is primary customer
+            expanded_parties.add(party)
+
+            # Add all sub customers
+            related_customers = frappe.get_all(
+                "Customer",
+                filters={"primary_customer": party},
+                pluck="name"
             )
             expanded_parties.update(related_customers)
 
     return list(expanded_parties)
-
 
 def get_account_reco(filters):
     """
