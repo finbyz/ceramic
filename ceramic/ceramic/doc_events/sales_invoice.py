@@ -10,7 +10,8 @@ from ceramic.api import company_authorization
 import jinja2
 import json
 import re
-from frappe.utils import cint
+from datetime import timedelta
+from frappe.utils import cint,getdate
 
 def on_update_after_submit(self, method):
     update_gl_entry(self)
@@ -105,6 +106,7 @@ def before_naming(self, method):
             self.naming_series = 'O' + self.naming_series
 
 def on_submit(self, test):
+    payment_followup_remark_create_on_submit(self)
     update_amended_ref(self)
     validate_customer(self)
     validate_sales_team_company(self)
@@ -124,6 +126,60 @@ def on_submit(self, test):
         elif si_ref != self.name:
             frappe.throw("Sales Invoice already generated for: {}".format(frappe.bold(self.si_ref)))
 
+
+from frappe.utils import getdate, add_days, date_diff
+
+def payment_followup_remark_create_on_submit(self):
+
+    # ----------------------------
+    # Basic Required Conditions
+    # ----------------------------
+
+    if not self.due_date:
+        return
+
+    if self.company != "Millennium Vitrified Tiles Pvt. Ltd. Testing":
+        return
+
+    if self.authority != "Unauthorized":
+        return
+
+    # Check Due Date - Posting Date > 2 days
+    if date_diff(self.due_date, self.posting_date) <= 2:
+        return
+
+    # Calculate next followup date (Due Date - 3)
+    next_followup_date = add_days(self.due_date, -3)
+
+    # ----------------------------
+    # Duplicate Prevention Logic
+    # ----------------------------
+
+    existing_entry = frappe.db.exists(
+        "Payment Followup Remarks",
+        {
+            "customer": self.customer,
+            "company": self.company,
+            "next_follow_up_date": ["<", next_followup_date]
+        }
+    )
+    # frappe.msgprint(str(existing_entry))
+    if existing_entry:
+        return  # Don't create if such record exists
+
+    # ----------------------------
+    # Create Document
+    # ----------------------------
+
+    frappe.get_doc({
+        "doctype": "Payment Followup Remarks",
+        "company": self.company,
+        "date": self.posting_date,
+        "customer": self.customer,
+        "remark": "Due Date Reminder",
+        "next_follow_up_date": next_followup_date,
+        "follow_up_by": self.sales_head
+    }).insert(ignore_permissions=True)
 
 def update_invoice_status(self):
 
