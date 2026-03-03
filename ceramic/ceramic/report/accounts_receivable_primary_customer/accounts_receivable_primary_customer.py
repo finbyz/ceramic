@@ -57,6 +57,7 @@ class AccountsReceivablePrimaryCustomer(ReceivablePayableReport):
 
 		for row in self.data:
 			row["customer_name"]=frappe.db.get_value("Customer",row.primary_customer,"customer_name")
+			row["pri_cus_name"] = frappe.db.get_value("Customer",row.party,"primary_customer")
 			filters = json.dumps({
 				'primary_customer': row.primary_customer,
 				'from_date': self.filters.get('from_date'),
@@ -196,7 +197,19 @@ class AccountsReceivablePrimaryCustomer(ReceivablePayableReport):
 					self.party_wise_credit_debit_data[row.party] = frappe._dict({'range'+ str(i+1): flt(row.credit_debit)})
 
 	def remark_map(self):
-		data = frappe.db.sql("""SELECT customer, remark, next_follow_up_date, follow_up_by, date FROM `tabPayment Followup Remarks` ORDER BY date DESC""", as_dict = True)
+		cond = ""
+		values = {}
+		if self.filters.get("company"):
+			cond += " AND company IN %(company)s"
+			values["company"] = tuple(self.filters.get("company"))
+
+		data = frappe.db.sql(f"""
+			SELECT customer, remark, next_follow_up_date, follow_up_by, date
+			FROM `tabPayment Followup Remarks`
+			WHERE 1=1 {cond}
+			ORDER BY date DESC
+		""", values, as_dict=True)
+
 		last_remark_map = {}
 		second_last_remark_map = {}
 		for row in data:
@@ -281,8 +294,9 @@ class AccountsReceivablePrimaryCustomer(ReceivablePayableReport):
 
 	def get_columns(self):
 		self.columns = []
-		self.add_column(_('Primary Customer'), fieldname='primary_customer', fieldtype='Data')
-		self.add_column(_('Customer Name'), fieldname='customer_name', fieldtype='Data')
+		self.add_column(_('Customer'), fieldname='primary_customer', fieldtype='Data')
+		# self.add_column(_('Customer Name'), fieldname='customer_name', fieldtype='Data')
+		self.add_column(_('Primary Customer (From Doc)'), fieldname='pri_cus_name', fieldtype='Data')
 		self.add_column(_('Sales Head'), fieldname='sales_person', fieldtype='Data')
 		self.add_column(_('RSM'), fieldname='regional_sales_manager', fieldtype='Data')
 		self.add_column(_('Sales Manager'), fieldname='sales_manager', fieldtype='Data')

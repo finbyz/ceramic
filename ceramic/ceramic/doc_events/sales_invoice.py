@@ -127,7 +127,63 @@ def on_submit(self, test):
             frappe.throw("Sales Invoice already generated for: {}".format(frappe.bold(self.si_ref)))
 
 
-from frappe.utils import getdate, add_days, date_diff
+# from frappe.utils import getdate, add_days, date_diff
+
+# def payment_followup_remark_create_on_submit(self):
+
+#     # ----------------------------
+#     # Basic Required Conditions
+#     # ----------------------------
+
+#     if not self.due_date:
+#         return
+
+#     if self.company != "Millennium Vitrified Tiles Pvt. Ltd. Testing":
+#         return
+
+#     if self.authority != "Unauthorized":
+#         return
+
+#     # Check Due Date - Posting Date > 2 days
+#     if date_diff(self.due_date, self.posting_date) <= 2:
+#         return
+
+#     # Calculate next followup date (Due Date - 3)
+#     next_followup_date = add_days(self.due_date, -3)
+
+#     # ----------------------------
+#     # Duplicate Prevention Logic
+#     # ----------------------------
+
+#     existing_entry = frappe.db.exists(
+#         "Payment Followup Remarks",
+#         {
+#             "customer": self.customer,
+#             "company": self.company,
+#             "next_follow_up_date": ["<", next_followup_date]
+#         }
+#     )
+#     # frappe.msgprint(str(existing_entry))
+#     if existing_entry:
+#         return  # Don't create if such record exists
+
+#     # ----------------------------
+#     # Create Document
+#     # ----------------------------
+
+#     frappe.get_doc({
+#         "doctype": "Payment Followup Remarks",
+#         "company": self.company,
+#         "date": self.posting_date,
+#         "customer": self.customer,
+#         "remark": "Due Date Reminder",
+#         "next_follow_up_date": next_followup_date,
+#         "follow_up_by": self.sales_head
+#     }).insert(ignore_permissions=True)
+
+
+from frappe.utils import getdate, add_days, date_diff, today
+import frappe
 
 def payment_followup_remark_create_on_submit(self):
 
@@ -151,25 +207,56 @@ def payment_followup_remark_create_on_submit(self):
     # Calculate next followup date (Due Date - 3)
     next_followup_date = add_days(self.due_date, -3)
 
-    # ----------------------------
-    # Duplicate Prevention Logic
-    # ----------------------------
+    # ======================================================
+    # 4TH CONDITION LOGIC START
+    # ======================================================
 
-    existing_entry = frappe.db.exists(
-        "Payment Followup Remarks",
-        {
-            "customer": self.customer,
-            "company": self.company,
-            "next_follow_up_date": ["<", next_followup_date]
-        }
-    )
-    # frappe.msgprint(str(existing_entry))
-    if existing_entry:
-        return  # Don't create if such record exists
+    # Get Latest PFR Date (MAX follow_up_date)
+    latest_pfr_date = frappe.db.sql("""
+        SELECT MAX(next_follow_up_date)
+        FROM `tabPayment Followup Remarks`
+        WHERE customer = %s
+        AND company = %s
+    """, (self.customer, self.company))[0][0]
 
-    # ----------------------------
-    # Create Document
-    # ----------------------------
+    create_new = False
+
+    if latest_pfr_date:
+
+        # Condition 1:
+        # Latest PFR Date > (SI Due Date - 3)
+        if getdate(latest_pfr_date) > getdate(next_followup_date):
+            create_new = True
+
+        # Condition 2:
+        # Latest PFR Date < SI Posting Date
+        elif getdate(latest_pfr_date) < getdate(self.posting_date):
+
+            # Check if all previous SI are paid
+            unpaid_previous_si = frappe.db.exists(
+                "Sales Invoice",
+                {
+                    "customer": self.customer,
+                    "company": self.company,
+                    "posting_date": ["<", self.posting_date],
+                    "status": ["!=", "Paid"],
+                    "docstatus": 1
+                }
+            )
+
+            if not unpaid_previous_si:
+                create_new = True
+
+    else:
+        # No previous PFR exists
+        create_new = True
+
+    # ======================================================
+    # CREATE DOCUMENT
+    # ======================================================
+
+    if not create_new:
+        return
 
     frappe.get_doc({
         "doctype": "Payment Followup Remarks",
@@ -180,6 +267,7 @@ def payment_followup_remark_create_on_submit(self):
         "next_follow_up_date": next_followup_date,
         "follow_up_by": self.sales_head
     }).insert(ignore_permissions=True)
+
 
 def update_invoice_status(self):
 

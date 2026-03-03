@@ -267,20 +267,42 @@ function new_remark(primary_customer) {
     );
 }
 
-function view_remark(primary_customer){
-	frappe.call({
-		method: "ceramic.api.get_payment_remark",
-		args: {
-			primary_customer: primary_customer
-		},
-		callback: function (r) {
-			frappe.msgprint({
-				message: r.message,
-				title: "Payment Remarks : " + primary_customer,
-				wide: true,
-			});
-		}
-	})
+function view_remark(primary_customer) {
+    // Get the selected company values from your report filter
+    var companies = frappe.query_report.get_filter_value('company');
+    
+    // Log for debugging
+    console.log("Selected companies:", companies);
+    
+    frappe.call({
+        method: "ceramic.api.get_payment_remark",
+        args: {
+            primary_customer: primary_customer,
+            companies: companies
+        },
+        callback: function (r) {
+            if (r.message) {
+                frappe.msgprint({
+                    message: r.message,
+                    title: "Payment Remarks : " + primary_customer,
+                    wide: true,
+                });
+            } else {
+                frappe.msgprint({
+                    message: "No remarks found for this customer with the selected companies.",
+                    title: "Payment Remarks : " + primary_customer,
+                    indicator: "orange"
+                });
+            }
+        },
+        error: function (r) {
+            frappe.msgprint({
+                message: "Error fetching remarks: " + r.message,
+                title: "Error",
+                indicator: "red"
+            });
+        }
+    })
 }
 
 new_doc = function (doctype, opts, init_callback) {

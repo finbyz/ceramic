@@ -745,37 +745,68 @@ from ceramic.ceramic.report.accounts_receivable_ceramic.accounts_receivable_cera
 import json
 
 @frappe.whitelist()
-def get_payment_remark(primary_customer):
-	data = frappe.db.sql(f"""
-		SELECT * FROM `tabPayment Followup Remarks` WHERE Customer = '{primary_customer}' ORDER By date DESC LIMIT 10	
-	""", as_dict = 1)
-
-	table = """<table class="table table-bordered" style="margin: 0; font-size:80%;">
-		<thead>
-			<tr>
-				<th>Date</th>
-				<th>Remark</th>
-				<th>Next Follow Up Date</th>
-				<th>Follow Up By</td>
-			<tr>
-		</thead>
-	<tbody>"""
-	for i in data:
-		table += f"""
-			<tr>
-				<td>{frappe.format(i.date, {'fieldtype': 'Date'})}</td>
-				<td>{i.remark}</td>
-				<td>{frappe.format(i.next_follow_up_date, {'fieldtype': 'Date'})}</td>
-				<td>{frappe.format(i.follow_up_by, {'fieldtype': 'Data'})}</td>
-			</tr>
-		"""
+def get_payment_remark(primary_customer, companies=None):
+    # Base query
+    query = """
+        SELECT * FROM `tabPayment Followup Remarks` 
+        WHERE Customer = %s
+    """
+    values = [primary_customer]
+    
+    # Add company filter if companies are selected
+    if companies:
+        # Handle both string and list cases
+        if isinstance(companies, str):
+            # Try to parse as JSON if it's a JSON string
+            try:
+                companies = frappe.parse_json(companies)
+            except:
+                # If not JSON, split by comma
+                companies = [c.strip() for c in companies.split(',') if c.strip()]
+        
+        if companies and len(companies) > 0:
+            # Create placeholders for IN clause
+            placeholders = ', '.join(['%s'] * len(companies))
+            query += f" AND company IN ({placeholders})"
+            # Extend values with companies
+            values.extend(companies)
+    
+    # Add order by and limit
+    query += " ORDER BY date DESC LIMIT 10"
+    
+    # Execute query
+    data = frappe.db.sql(query, tuple(values), as_dict=1)
+    
+    # Generate HTML table
+    table = """<table class="table table-bordered" style="margin: 0; font-size:80%;">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Remark</th>
+                <th>Next Follow Up Date</th>
+                <th>Follow Up By</th>
+                
+            </tr>
+        </thead>
+    <tbody>"""
+    
+    for i in data:
+        table += f"""
+            <tr>
+                <td>{frappe.format(i.get('date'), {'fieldtype': 'Date'})}</td>
+                <td>{i.get('remark', '')}</td>
+                <td>{frappe.format(i.get('next_follow_up_date'), {'fieldtype': 'Date'})}</td>
+                <td>{i.get('follow_up_by', '')}</td>
+               
+            </tr>
+        """
+    
+    table += """
+    </tbody></table>
+    """
+    
+    return table
 	
-	table += """
-	</tbody></table>
-	"""
-
-	return table
-
 @frappe.whitelist()
 def get_payment_remark_details(filters):
 	filters = json.loads(filters)
