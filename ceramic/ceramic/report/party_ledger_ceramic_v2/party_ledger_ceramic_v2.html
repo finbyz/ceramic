@@ -182,6 +182,8 @@
                     <strong> Sales </strong>
                     {% } else if(data[i].voucher_type == "Purchase Invoice") { %}
                     <strong> Purchase </strong>
+                    {% } else if(data[i].voucher_no == "Party Closing") { %}
+                    <strong> Party Closing </strong><br>[{{data[i].party}}]
                     {% } %}
                     {% if((data[i].voucher_no == "Closing")){ %}
                     <strong>{{ data[i].voucher_no }}</strong> <br>[{{ data[i].party }}]
@@ -351,10 +353,16 @@
                         <strong>Opening Balance</strong>
                     </p>
                 </td>
-                {% } else if(i == l - 4) { %}
+                {% } else if(i == l - 4 && filters.show_party_wise_closing == 0) { %}
                 <td width="16%" valign="top" colspan="2">
                     <p style="font-size: 14px;  " align="center">
                         <b> <strong>Total</strong></b>
+                    </p>
+                </td>
+                {% } else if(i == l - 4 && filters.show_party_wise_closing == 1) { %}
+                <td width="16%" valign="top" colspan="2">
+                    <p style="font-size: 14px;  " align="center">
+                        <b> <strong> </strong></b>
                     </p>
                 </td>
                 {% } else if(i == l - 3) { %}
@@ -396,8 +404,12 @@
                         {% } else if(data[i].voucher_type == "Purchase Invoice") { %}
                         <strong> Purchase </strong>
                         {% } %}
-                        {% if((data[i].voucher_no == "Closing")){ %}
+                        {% if((data[i].voucher_no == "Closing" )){ %}
                         <strong>{{ data[i].voucher_no }}</strong> <br>[{{ data[i].party }}]
+                        {% } else if(data[i].voucher_no == "Party Closing") { %}
+                        <strong> Party Closing </strong><br>[{{data[i].party}}]
+                        {% } else if(data[i].voucher_no == "Total") { %}
+                        <strong> Total</strong>
                         {% } else { %}
                         [{{ data[i].voucher_no_trim }}]
                         {% } %}
@@ -541,7 +553,7 @@
                     {% } %}
                 </td>
 
-                {% if( i != l - 2 && i != l - 1){ %}
+                {% if( i != l - 2 && i != l - 1 ){ %}
                 <td width="5%" valign="top">
                     <div style="font-size: 16px; ">
                         <strong> {{ frappe.format(data[i].total_balance, {'fieldtype': 'Float','precision': 2})

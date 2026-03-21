@@ -69,6 +69,10 @@ def execute(filters=None):
     # Fetch result using effective from_date
     res = get_result(filters, account_details)
     data = process_data(filters, res)
+    data = group_by_reference_docname(data)
+
+
+    # frappe.throw(str(data))
     
     # Append "Account Tallied" row
     if reconciled_amount !=0:
@@ -225,6 +229,7 @@ def process_data(filters, res):
 
     opening = result[0]
     total = result[-1]
+    closing_total = result[-2]
     company_currency = get_company_currency(filters.company)
 
     if filters.get('show_conditional_balance'):
@@ -246,15 +251,15 @@ def process_data(filters, res):
 
         "total_debit": total['total_debit'] + opening['total_debit'],
         "total_credit": total['total_credit'] + opening['total_credit'],
-        "total_balance": total['total_balance'],
+        "total_balance": closing_total['total_balance'],
 
         "billed_debit": total['billed_debit'] + opening['billed_debit'],
         "billed_credit": total['billed_credit'] + opening['billed_credit'],
-        "billed_balance": total['billed_balance'],
+        "billed_balance": closing_total['billed_balance'],
 
         "cash_debit": total['cash_debit'] + opening['cash_debit'],
         "cash_credit": total['cash_credit'] + opening['cash_credit'],
-        "cash_balance": total['cash_balance'],
+        "cash_balance": closing_total['cash_balance'],
 
         "party_type": "== Closing",
         "currency": company_currency,
@@ -491,14 +496,18 @@ def generate_data(filters, res):
         "qty":qty_total,
         "billed_debit": billed_debit_total,
         "billed_credit": billed_credit_total,
-        "billed_balance": billed_balance_total,
+        # "billed_balance": billed_balance_total,
+        "billed_balance": billed_debit_total - billed_credit_total,
         "cash_debit": cash_debit_total,
         "cash_credit": cash_credit_total,
-        "cash_balance": cash_balance_total,
+        # "cash_balance": cash_balance_total,
+        "cash_balance": cash_debit_total - cash_credit_total,
         "total_debit": total_debit_total,
         "total_credit": total_credit_total,
-        "total_balance": total_balance_total,
-        "currency":  company_currency 
+        # "total_balance": total_balance_total,
+        "total_balance": total_debit_total - total_credit_total,
+        "currency":  company_currency,
+        "party_type": "== Total"
     }]
     return data
 
@@ -792,7 +801,7 @@ def get_result(filters, account_details):
             IFNULL(pi.total_qty, IFNULL(si.total_qty, 0)) as qty,
             IFNULL(si.is_return, 0) as is_return, jv.user_remark as remark,
             IFNULL(si.authority, IFNULL(pi.authority, IFNULL(pe.authority,jv.authority))) as authority,
-            si.sales_head, si.regional_sales_manager,
+            si.sales_head, si.regional_sales_manager, pe.reference_docname,
             IFNULL(si.si_ref, IFNULL(pi.pi_ref, pe.pe_ref), IFNULL(jv.jv_ref, jv.jv_ref)) as reference_doc{primary_customer_pe_fields}
             
         FROM
@@ -2154,10 +2163,16 @@ def save_report(filters, data):
 						<strong>Opening Balance</strong>
 					</p>
 				</td>
-			{% elif loop.index0 == (data|length - 4) %}
+			{% elif loop.index0 == (data|length - 4) and filters.show_party_wise_closing == 0 %}
 				<td width="16%" valign="top" colspan="2">
 					<p  align="center">
 						<b><strong>Total</strong></b>
+					</p>
+				</td>
+			{% elif loop.index0 == (data|length - 4) and filters.show_party_wise_closing == 1 %}
+				<td width="16%" valign="top" colspan="2">
+					<p  align="center">
+						<b><strong> </strong></b>
 					</p>
 				</td>
 			{% elif loop.index0 == (data|length - 3) %}
@@ -2191,7 +2206,11 @@ def save_report(filters, data):
 							{% endif %}
 
 							{% if entry.voucher_no == "Closing" %}
-								<strong>{{ entry.voucher_no }}</strong> <br>[{{ entry.party }}]
+								<strong>{{ entry.voucher_no }}</strong> <br>[{{ entry.party_name }}]
+                            {% elif entry.voucher_no == "Party Closing" %}
+                                <strong>Party Closing</strong> <br>[{{ entry.party }}]
+                            {% elif entry.voucher_no == "Total" %}
+                                <strong>Total</strong>
 							{% else %}
 								[{{ entry.voucher_no_trim if entry.voucher_no_trim else '' }}]
 							{% endif %}
@@ -2362,3 +2381,63 @@ def save_report(filters, data):
         "status": "success",
         "file_url": shareable_link
     }
+
+
+
+from numbers import Number
+from datetime import datetime, date
+
+def get_date(val):
+    if isinstance(val, date):
+        return val
+    if isinstance(val, str) and val:
+        return datetime.strptime(val, "%Y-%m-%d").date()
+    return date.min
+
+
+from numbers import Number
+
+def group_by_reference_docname(data):
+    grouped = {}
+    first_index = {}
+
+    # First pass → group values
+    for i, row in enumerate(data):
+        ref = row.get("reference_docname")
+
+        if not ref:
+            continue
+
+        if ref not in grouped:
+            primary_customer_name = frappe.db.get_value("Primary Customer Payment", {"name": ref}, "primary_customer") or ""
+            new_row = row.copy()
+            new_row["voucher_no"] = ref
+            new_row["voucher_type"] = "Primary Customer Payment"
+            new_row["party"] = primary_customer_name
+            grouped[ref] = new_row
+            first_index[ref] = i
+        else:
+            existing = grouped[ref]
+
+            for key, value in row.items():
+                if isinstance(value, Number):
+                    existing[key] = existing.get(key, 0) + value
+
+    # Second pass → rebuild list
+    result = []
+    skipped_refs = set()
+
+    for i, row in enumerate(data):
+        ref = row.get("reference_docname")
+
+        if ref and ref in grouped:
+            # only place grouped row at first occurrence
+            if ref not in skipped_refs and first_index[ref] == i:
+                result.append(grouped[ref])
+                skipped_refs.add(ref)
+            # skip other rows of same reference_docname
+            continue
+
+        result.append(row)
+
+    return result

@@ -124,152 +124,75 @@ frappe.ui.form.on('Primary Customer Payment', {
 		}
 		frm.trigger('get_primary_customer')
 	},
-	// get_primary_customer:function(frm){
-	// var company_currency = frm.doc.company? frappe.get_doc(":Company", frm.doc.company).default_currency: "";
-
-	// 	var args = {
-	// 		"posting_date": frm.doc.posting_date,
-	// 		"company": frm.doc.company,
-	// 		"party_type": 'Customer',
-	// 		"payment_type": frm.doc.payment_type,
-	// 		"party_account": frm.doc.payment_type=="Receive" ? frm.doc.paid_from : frm.doc.paid_to,
-	// 		"cost_center": frm.doc.cost_center,
-	// 		"primary_customer": frm.doc.primary_customer
-	// 	}
-	// 	frappe.call({
-	// 		//method: 'erpnext.accounts.doctype.payment_entry.payment_entry.get_outstanding_reference_documents',
-	// 		// get primary customer 
-	// 		method: 'ceramic.ceramic.doctype.primary_customer_payment.primary_customer_payment.get_primary_customer_reference_documents',
-	// 		args: {
-	// 			args:args
-	// 		},
-	// 		callback: function(r, rt) {
-	// 			if(r.message) {
-	// 				var total_positive_outstanding = 0;
-	// 				var total_negative_outstanding = 0;
-					
-	// 				// iterate loop over the invoices
-	// 				$.each(r.message, function (i, d) {
-	// 					var c = frm.add_child("references");
-	// 					c.reference_doctype = d.voucher_type;
-	// 					c.reference_name = d.voucher_no;
-	// 					c.due_date = d.due_date;
-	// 					c.customer = d.party;
-	// 					c.total_amount = d.invoice_amount;
-	// 					c.outstanding_amount = d.diff_amt;
-	// 					c.bill_no = d.bill_no;
-	// 					frm.refresh_field('references')
-	// 					if(!in_list(["Sales Order", "Purchase Order", "Expense Claim", "Fees"], d.voucher_type)) {
-	// 						if(flt(d.outstanding_amount) > 0)
-	// 							total_positive_outstanding += flt(d.outstanding_amount);
-	// 						else
-	// 							total_negative_outstanding += Math.abs(flt(d.outstanding_amount));
-	// 					}
-
-	// 					var party_account_currency = frm.doc.payment_type=="Receive" ?
-	// 						frm.doc.paid_from_account_currency : frm.doc.paid_to_account_currency;
-
-	// 					if(party_account_currency != company_currency) {
-	// 						c.exchange_rate = d.exchange_rate;
-	// 					} else {
-	// 						c.exchange_rate = 1;
-	// 					}
-	// 					if (in_list(['Sales Invoice', 'Purchase Invoice', "Expense Claim", "Fees"], d.reference_doctype)){
-	// 						c.due_date = d.due_date;
-	// 					}
-	// 				})
-	// 				if(frm.doc.payment_type=="Receive" && frm.doc.primary_customer)
-	// 				{
-	// 					if(total_positive_outstanding > total_negative_outstanding)
-	// 						if (!frm.doc.paid_amount)
-	// 							frm.set_value("paid_amount",
-	// 								total_positive_outstanding - total_negative_outstanding);
-	// 				} else if (
-	// 					total_negative_outstanding &&
-	// 					total_positive_outstanding < total_negative_outstanding
-	// 				) {
-	// 					if (!frm.doc.received_amount)
-	// 						frm.set_value("received_amount",
-	// 							total_negative_outstanding - total_positive_outstanding);
-	// 				}
-	// 			}
-
-	// 			frm.events.allocate_party_amount_against_ref_docs(frm,
-	// 				(frm.doc.payment_type=="Receive" ? frm.doc.paid_amount : frm.doc.received_amount));
-	// 			}
-	// 	});					
-	// },
+	
 	get_primary_customer: function(frm) {
-    if (!frm.doc.company) {
-        frappe.throw(__('Please select company'));
-    }
+		if (!frm.doc.company) {
+			frappe.throw(__('Please select company'));
+		}
 
-    var args = {
-        posting_date: frm.doc.posting_date,
-        company: frm.doc.company,
-        party_type: 'Customer',
-        payment_type: frm.doc.payment_type,
-        party_account: frm.doc.payment_type=="Receive" ? frm.doc.paid_from : frm.doc.paid_to,
-        cost_center: frm.doc.cost_center,
-        primary_customer: frm.doc.primary_customer
-    };
+		var args = {
+			posting_date: frm.doc.posting_date,
+			company: frm.doc.company,
+			party_type: 'Customer',
+			payment_type: frm.doc.payment_type,
+			party_account: frm.doc.payment_type=="Receive" ? frm.doc.paid_from : frm.doc.paid_to,
+			cost_center: frm.doc.cost_center,
+			primary_customer: frm.doc.primary_customer
+		};
 
-    frappe.call({
-        method: 'ceramic.ceramic.doctype.primary_customer_payment.primary_customer_payment.get_primary_customer_reference_documents',
-        args: { args: args },
-        callback: function(r) {
-            if (r.message) {
-                frappe.msgprint(__(
-                    "Found {0} customers under primary customer {1}<br>Total {2} outstanding invoices found for {0} customers",
-                    [r.message.customers_count, frm.doc.primary_customer, r.message.invoices_count]
-                ));
+		frappe.call({
+			method: 'ceramic.ceramic.doctype.primary_customer_payment.primary_customer_payment.get_primary_customer_reference_documents',
+			args: { args: args },
+			callback: function(r) {
+				if (r.message) {
+					frappe.msgprint(__(
+						"Found {0} customers under primary customer {1}<br>Total {2} outstanding invoices found for {0} customers",
+						[r.message.customers_count, frm.doc.primary_customer, r.message.invoices_count]
+					));
 
-                frm.clear_table("references");  // clear old rows
-                var total_positive_outstanding = 0;
-                var total_negative_outstanding = 0;
+					frm.clear_table("references");
+					var total_positive_outstanding = 0;
+					var total_negative_outstanding = 0;
 
-                // Add each invoice to child table
-                $.each(r.message.invoices, function(i, d) {
-                    let row = frm.add_child("references");
-                    row.reference_doctype = d.voucher_type;
-                    row.reference_name = d.voucher_no;
-                    row.due_date = d.due_date;
-                    row.customer = d.party;
-                    row.total_amount = d.invoice_amount;
-                    row.outstanding_amount = d.diff_amt;  // use diff_amt as actual outstanding
-                    row.bill_no = d.bill_no || "";
-                    row.allocated_amount = 0;
-                    row.unallocated_amount = 0;
-					row.real_difference_amount = d.real_difference_amount;
+					$.each(r.message.invoices, function(i, d) {
+						let row = frm.add_child("references");
+						row.reference_doctype = d.voucher_type;
+						row.reference_name = d.voucher_no;
+						row.due_date = d.due_date;
+						row.customer = d.party;
+						row.total_amount = d.invoice_amount;
+						row.outstanding_amount = d.outstanding_amount;
+						row.bill_no = d.bill_no || "";
+						row.allocated_amount = 0;
+						row.unallocated_amount = 0;
+						row.real_difference_amount = d.real_difference_amount || 0;
 
-                    if (flt(d.outstanding_amount) > 0)
-                        total_positive_outstanding += flt(d.outstanding_amount);
-                    else
-                        total_negative_outstanding += Math.abs(flt(d.outstanding_amount));
-                });
+						if (flt(d.outstanding_amount) > 0)
+							total_positive_outstanding += flt(d.outstanding_amount);
+						else
+							total_negative_outstanding += Math.abs(flt(d.outstanding_amount));
+					});
 
-                frm.refresh_field("references");
+					frm.refresh_field("references");
 
-                // Auto set Paid/Received amount if not entered
-                if (frm.doc.payment_type=="Receive" && frm.doc.primary_customer) {
-                    if (total_positive_outstanding > total_negative_outstanding && !frm.doc.paid_amount) {
-                        frm.set_value("paid_amount", total_positive_outstanding - total_negative_outstanding);
-                    }
-                } else if (total_negative_outstanding && total_positive_outstanding < total_negative_outstanding) {
-                    if (!frm.doc.received_amount) {
-                        frm.set_value("received_amount", total_negative_outstanding - total_positive_outstanding);
-                    }
-                }
+					if (frm.doc.payment_type=="Receive" && frm.doc.primary_customer) {
+						if (total_positive_outstanding > total_negative_outstanding && !frm.doc.paid_amount) {
+							frm.set_value("paid_amount", total_positive_outstanding - total_negative_outstanding);
+						}
+					} else if (total_negative_outstanding && total_positive_outstanding < total_negative_outstanding) {
+						if (!frm.doc.received_amount) {
+							frm.set_value("received_amount", total_negative_outstanding - total_positive_outstanding);
+						}
+					}
 
-                // Allocate amounts
-                frm.events.allocate_party_amount_against_ref_docs(
-                    frm,
-                    (frm.doc.payment_type=="Receive" ? frm.doc.paid_amount : frm.doc.received_amount)
-                );
-            }
-        }
-    });
-},
+					frm.events.allocate_party_amount_against_ref_docs(
+						frm,
+						(frm.doc.payment_type=="Receive" ? frm.doc.paid_amount : frm.doc.received_amount)
+					);
+				}
+			}
+		});
+	},
 
 	// set Account paid_to and set account currency and account balance 
 	paid_to: function(frm) {
@@ -295,45 +218,38 @@ frappe.ui.form.on('Primary Customer Payment', {
 	// set account details like account currency and account balance
 	set_account_currency_and_balance: function(frm, account, currency_field,
 		balance_field, callback_function) {
-	if (frm.doc.posting_date && account) {
-		frappe.call({
-			method: 'ceramic.ceramic.doctype.primary_customer_payment.primary_customer_payment.get_account_details',
-			args: {
-				"account": account,
-				"date": frm.doc.posting_date,
-				"cost_center": frm.doc.cost_center
-			},
-			callback: function(r, rt) {
-				if(r.message) {
-					frappe.run_serially([
-						() => frm.set_value(currency_field, r.message['account_currency']),
-						() => {
-							frm.set_value(balance_field, r.message['account_balance']);
+		if (frm.doc.posting_date && account) {
+			frappe.call({
+				method: 'ceramic.ceramic.doctype.primary_customer_payment.primary_customer_payment.get_account_details',
+				args: {
+					"account": account,
+					"date": frm.doc.posting_date,
+					"cost_center": frm.doc.cost_center
+				},
+				callback: function(r, rt) {
+					if(r.message) {
+						frappe.run_serially([
+							() => frm.set_value(currency_field, r.message['account_currency']),
+							() => {
+								frm.set_value(balance_field, r.message['account_balance']);
 
-							if(frm.doc.payment_type=="Receive" && currency_field=="paid_to_account_currency") {
-								if (frm.doc.mode_of_payment !="Cash"){
-									frm.toggle_reqd(["reference_no", "reference_date"],(r.message['account_type'] == "Bank" ? 1 : 0));
+								if(frm.doc.payment_type=="Receive" && currency_field=="paid_to_account_currency") {
+									if (frm.doc.mode_of_payment !="Cash"){
+										frm.toggle_reqd(["reference_no", "reference_date"],(r.message['account_type'] == "Bank" ? 1 : 0));
+									}
+									if(!frm.doc.received_amount && frm.doc.paid_amount)
+										frm.events.paid_amount(frm);
 								}
-								if(!frm.doc.received_amount && frm.doc.paid_amount)
-									frm.events.paid_amount(frm);
+							},
+							() => {
+								if(callback_function) callback_function(frm);
+								frm.events.hide_unhide_fields(frm);
 							}
-							// } else if(frm.doc.payment_type=="Pay" && currency_field=="paid_from_account_currency") {
-							// 	frm.toggle_reqd(["reference_no", "reference_date"],
-							// 		(r.message['account_type'] == "Bank" ? 1 : 0));
-							// 	if(!frm.doc.paid_amount && frm.doc.received_amount)
-							// 		frm.events.received_amount(frm);
-							// }
-						},
-						() => {
-							if(callback_function) callback_function(frm);
-
-							frm.events.hide_unhide_fields(frm);
-						}
-					]);
+						]);
+					}
 				}
-			}
-		});
-	}
+			});
+		}
 	},
 
 	allocate_party_amount_against_ref_docs: function(frm, paid_amount) {
@@ -342,7 +258,6 @@ frappe.ui.form.on('Primary Customer Payment', {
 		var total_deductions = frappe.utils.sum($.map(frm.doc.deductions || [],
 			function(d) { return flt(d.amount) }));
 	
-		//paid_amount = frm.doc.paid_amount
 		paid_amount -= total_deductions;
 
 		$.each(frm.doc.references || [], function(i, row) {
@@ -354,13 +269,12 @@ frappe.ui.form.on('Primary Customer Payment', {
 
 		var allocated_negative_outstanding = 0;
 		if (frm.doc.payment_type=="Receive" && frm.doc.primary_customer) {
-				if(total_positive_outstanding_including_order > paid_amount) {
-					var remaining_outstanding = total_positive_outstanding_including_order - paid_amount;
-					allocated_negative_outstanding = total_negative_outstanding < remaining_outstanding ?
-						total_negative_outstanding : remaining_outstanding;
+			if(total_positive_outstanding_including_order > paid_amount) {
+				var remaining_outstanding = total_positive_outstanding_including_order - paid_amount;
+				allocated_negative_outstanding = total_negative_outstanding < remaining_outstanding ?
+					total_negative_outstanding : remaining_outstanding;
 			}
-
-			var allocated_positive_outstanding =  paid_amount + allocated_negative_outstanding;
+			var allocated_positive_outstanding = paid_amount + allocated_negative_outstanding;
 		} else if (in_list(["Customer", "Supplier"], frm.doc.primary_customer)) {
 			if(paid_amount > total_negative_outstanding) {
 				if(total_negative_outstanding == 0) {
@@ -381,15 +295,21 @@ frappe.ui.form.on('Primary Customer Payment', {
 		}
 
 		$.each(frm.doc.references || [], function(i, row) {
-			row.allocated_amount = 0 //If allocate payment amount checkbox is unchecked, set zero to allocate amount
+			row.allocated_amount = 0
 			if(frappe.flags.allocate_payment_amount != 0){
 				if(row.outstanding_amount > 0 && allocated_positive_outstanding > 0) {
-					if(row.outstanding_amount >= allocated_positive_outstanding) {
+					// Calculate maximum allowed allocation based on real_difference_amount
+					var max_allowed = row.real_difference_amount > 0 ? row.real_difference_amount : row.outstanding_amount;
+					
+					// Take the minimum of: outstanding_amount, max_allowed, and available amount
+					var proposed_allocation = Math.min(row.outstanding_amount, max_allowed);
+					
+					if(proposed_allocation >= allocated_positive_outstanding) {
 						row.allocated_amount = allocated_positive_outstanding;
 					} else {
-						row.allocated_amount = row.outstanding_amount;
+						row.allocated_amount = proposed_allocation;
 					}
-
+					
 					allocated_positive_outstanding -= flt(row.allocated_amount);
 				} else if (row.outstanding_amount < 0 && allocated_negative_outstanding) {
 					if(Math.abs(row.outstanding_amount) >= allocated_negative_outstanding)
@@ -411,11 +331,9 @@ frappe.ui.form.on('Primary Customer Payment', {
 		$.each(frm.doc.references || [], function(i, row) {
 			if (row.allocated_amount) {
 				total_allocated_amount += flt(row.allocated_amount);
-				
 			}
 		});
 		frm.set_value("total_allocated_amount", Math.abs(total_allocated_amount));
-
 		frm.events.set_unallocated_amount(frm);
 	},
 
@@ -438,7 +356,6 @@ frappe.ui.form.on('Primary Customer Payment', {
 
 	set_difference_amount: function(frm) {
 		var difference_amount = 0;
-
 		var party_amount = flt(frm.doc.total_allocated_amount) + flt(frm.doc.unallocated_amount);
 
 		if(frm.doc.payment_type == "Receive") {
@@ -449,7 +366,6 @@ frappe.ui.form.on('Primary Customer Payment', {
 			function(d) { return flt(d.amount) }));
 
 		frm.set_value("difference_amount", difference_amount - total_deductions);
-
 		frm.events.hide_unhide_fields(frm);
 	},
 
@@ -478,6 +394,7 @@ frappe.ui.form.on('Primary Customer Payment', {
 			$.each(frm.doc.vouchers || [], _validate);
 		}
 	},
+	
 	hide_unhide_fields: function(frm) {
 		var company_currency = frm.doc.company? frappe.get_doc(":Company", frm.doc.company).default_currency: "";
 
@@ -511,6 +428,7 @@ frappe.ui.form.on('Primary Customer Payment', {
 		
 		frm.refresh_fields();
 	},
+	
 	paid_amount: function(frm) {
 		frm.set_value("base_paid_amount", flt(frm.doc.paid_amount) * flt(frm.doc.source_exchange_rate));
 		frm.trigger("reset_received_amount");
@@ -638,8 +556,14 @@ frappe.ui.form.on('Primary Customer Payment Reference', {
 							frappe.model.set_value(cdt, cdn, field, value);
 						})
 
-						let allocated_amount = frm.doc.unallocated_amount > row.outstanding_amount ?
-							row.outstanding_amount : frm.doc.unallocated_amount;
+						let max_allowed = row.real_difference_amount > 0 ? row.real_difference_amount : row.outstanding_amount;
+						let allocated_amount = frm.doc.unallocated_amount > max_allowed ?
+							max_allowed : frm.doc.unallocated_amount;
+						
+						// Ensure allocated amount doesn't exceed outstanding_amount
+						if(allocated_amount > row.outstanding_amount) {
+							allocated_amount = row.outstanding_amount;
+						}
 
 						frappe.model.set_value(cdt, cdn, 'allocated_amount', allocated_amount);
 						frm.refresh_fields();
