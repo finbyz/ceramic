@@ -91,5 +91,10 @@ frappe.query_reports["Quick Party Ledger Ceramic"] = {
 		// 	"fieldname": "show_party_wise_closing",
 		// 	"fieldtype": "Check"
 		// },
-	]
+	],
+	onload: function(report) {
+		// Apply salesperson filter restrictions
+		SalespersonFilterUtils.applyOnload(report); 
+	},
+	
 };

@@ -17,8 +17,41 @@ def execute(filters=None):
 		"party_type": "Customer",
 		"naming_by": ["Selling Settings", "cust_master_name"],
 	}
+	user = frappe.session.user
 
-	return AccountsReceivablePrimaryCustomer(filters).run(args)
+	# Step 1: Get Sales Person of logged-in user
+	sales_person = frappe.db.get_value(
+		"User Permission",
+		{
+			"user": user,
+			"allow": "Sales Person"
+		},
+		"for_value",
+
+	)
+
+	# if sales_person:
+	# 	filters["sales_head"] = sales_person
+
+	# Step 2: Get Customers linked via Sales Team
+	customer_names = []
+	if sales_person:
+		customer_names = list(set(frappe.get_all(
+			"Sales Team",
+			filters={
+				"parenttype": "Customer",
+				"sales_person": sales_person
+			},
+			pluck="parent"
+		)))
+
+	# Step 3: Apply filter
+	if customer_names:
+		filters["customer"] = customer_names
+		
+	data = AccountsReceivablePrimaryCustomer(filters).run(args)
+	# frappe.throw(str(data[:10]))
+	return data
 
 
 class AccountsReceivablePrimaryCustomer(ReceivablePayableReport):

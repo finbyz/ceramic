@@ -121,6 +121,10 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 		},	
 	],
 	onload: function(report){
+
+		// Apply salesperson filter restrictions
+     	SalespersonFilterUtils.applyOnload(report); 
+
 		report.page.add_inner_button(__("Save Report"), function () {
 			const button = report.page.inner_toolbar.find(`button:contains("${__("Save Report")}")`);
 			
@@ -256,7 +260,8 @@ frappe.query_reports["Party Ledger Ceramic"] = {
 				}
 			}
 		})
-	}
+	},
+	
 };
 
 function whatsapp_dialog(report){

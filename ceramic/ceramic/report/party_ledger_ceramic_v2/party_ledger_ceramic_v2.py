@@ -18,10 +18,42 @@ from erpnext import get_company_currency
 from frappe.utils import nowdate
 from frappe.utils import getdate, cint, flt, add_to_date
 
+from ceramic.api import get_salesperson_permissions
+from ceramic.salesperson_permission import validate_party_for_salesperson
+
+def _enforce_salesperson_access(filters: dict):
+    #  Reuse your existing function — no duplicate DB query
+    permissions = get_salesperson_permissions()
+
+    if not permissions:
+        return  # Unrestricted user — let through
+
+    allowed_sps = [p["for_value"] for p in permissions]
+    party = filters.get("party") or filters.get("primary_customer")
+
+    if not party:
+        return
+        
+
+    is_valid = validate_party_for_salesperson(
+        party=party,
+        salespersons=json.dumps(allowed_sps),
+    )
+
+    if not is_valid:
+        frappe.throw(
+            msg=f"You don't have permission to view data for <b>{party}</b>.",
+            title="Access Denied",
+            exc=frappe.PermissionError,
+        )
+
 
 def execute(filters=None):
     if not filters:
         return [], []
+
+    _enforce_salesperson_access(filters)
+
 
     account_details = {}
     validate_filters(filters, account_details)
@@ -272,7 +304,7 @@ def process_data(filters, res):
             "{filters.get("party")[0] if filters.get("party") else ""}",
             "{filters.company}",
             "{filters.to_date}",
-            {flt(total['total_balance'])}
+            {flt(closing_total['total_balance'])}
         )'>
         Create Journal Entry
         </button>
@@ -2441,3 +2473,5 @@ def group_by_reference_docname(data):
         result.append(row)
 
     return result
+
+

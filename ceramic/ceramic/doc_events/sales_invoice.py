@@ -35,6 +35,7 @@ def update_gl_entry(self):
 
 def before_submit(self, method):
     validate_taxes_and_charges(self)
+    validate_si_ref_qty(self)
     
 
 def before_validate(self, method):
@@ -315,7 +316,7 @@ def validate_sales_team_company(self):
             "parenttype": "Customer",
             "parent": self.customer
         },
-        fields=["company"]
+        fields=["company","sales_person","regional_sales_manager"]
     )
 
     # If no sales team rows exist
@@ -326,16 +327,23 @@ def validate_sales_team_company(self):
 
     # 3️⃣ Check if invoice company exists in customer sales_team
     allowed_companies = [row.company for row in sales_team if row.company]
+    allowed_sales_head = [row.sales_person for row in sales_team if row.sales_person]
+    allowed_regional_sales_manager = [row.regional_sales_manager for row in sales_team if row.regional_sales_manager]
 
-    if self.company not in allowed_companies:
-        frappe.throw(
-            f"""
-            You are not allowed to submit this Sales Invoice.<br><br>
-            <b>Company:</b> {self.company}<br>
-            <b>Customer:</b> {self.customer}<br><br>
-            Please add Sales Team detail in Customer.
-            """
-        )
+    frappe.log_error("  ",str(allowed_companies))
+    frappe.log_error("  ",str(allowed_sales_head))
+    frappe.log_error("  ",str(allowed_regional_sales_manager))
+
+    if self.company not in allowed_companies  or self.sales_head not in allowed_sales_head or self.regional_sales_manager not in allowed_regional_sales_manager:
+        # frappe.throw(
+        #     f"""
+        #     You are not allowed to submit this Sales Invoice.<br><br>
+        #     <b>Company:</b> {self.company}<br>
+        #     <b>Customer:</b> {self.customer}<br><br>
+        #     Please add Sales Team detail in Customer.
+        #     """
+        # )
+        frappe.throw("Sales Teams details not matching with Customer and Sales Invoice, please check")
 
 
 def before_update_after_submit(self, method):
@@ -1977,3 +1985,10 @@ def force_delete_invoice(invoice_name):
     except Exception as e:
         frappe.log_error(message=str(e), title="Force Delete Invoice Error")
         return f"❌ Error: {frappe.get_traceback()}"
+
+
+
+def validate_si_ref_qty(self):
+    if  self.submit_invoice_without_matching_qty != 1 and self.authority == "Unauthorized":
+        if self.total_qty != self.total_si_qty:
+            frappe.throw("Total Qty must be equal to Total SI Qty for linked Sales Invoice.")

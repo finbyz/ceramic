@@ -996,3 +996,21 @@ def serve_html_file(filename):
 		return Response(html_content, mimetype="text/html")
 	except FileNotFoundError:
 		frappe.throw("HTML file not found", frappe.DoesNotExistError)
+
+
+
+@frappe.whitelist()
+def get_salesperson_permissions():
+    user = frappe.session.user
+	# frappe.log_error(f"Session user: {user}", "get_salesperson_permissions")
+
+    permissions = frappe.get_all(
+        "User Permission",
+        filters={
+            "user": user,
+            "allow": "Sales Person"
+        },
+        fields=["for_value"]
+    )
+
+    return permissions

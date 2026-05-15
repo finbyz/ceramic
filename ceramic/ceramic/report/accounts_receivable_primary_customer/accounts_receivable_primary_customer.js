@@ -2,15 +2,16 @@
 // License: GNU General Public License v3. See license.txt
 
 frappe.query_reports["Accounts Receivable Primary Customer"] = {
+	 
 	"filters": [
 		{
-			"fieldname":"company",
+			"fieldname": "company",
 			"label": __("Company"),
 			"fieldtype": "MultiSelectList",
 			"default": [frappe.defaults.get_user_default("Company")],
 			"get_data": function (text) {
 				return frappe.db.get_link_options('Company', text, {
-					authority : 'Unauthorized'
+					authority: 'Unauthorized'
 				})
 			},
 			"change": function () {
@@ -18,54 +19,54 @@ frappe.query_reports["Accounts Receivable Primary Customer"] = {
 			}
 		},
 		{
-			"fieldname":"ageing_based_on",
+			"fieldname": "ageing_based_on",
 			"label": __("Ageing Based On"),
 			"fieldtype": "Select",
 			"options": 'Posting Date\nDue Date',
 			"default": "Posting Date"
 		},
 		{
-			"fieldname":"report_date",
+			"fieldname": "report_date",
 			"label": __("As on Date"),
 			"fieldtype": "Date",
 			"default": frappe.datetime.get_today()
 		},
 		{
-			"fieldname":"range1",
+			"fieldname": "range1",
 			"label": __("Ageing Range 1"),
 			"fieldtype": "Int",
 			"default": "30",
 			"reqd": 1
 		},
 		{
-			"fieldname":"range2",
+			"fieldname": "range2",
 			"label": __("Ageing Range 2"),
 			"fieldtype": "Int",
 			"default": "60",
 			"reqd": 1
 		},
 		{
-			"fieldname":"range3",
+			"fieldname": "range3",
 			"label": __("Ageing Range 3"),
 			"fieldtype": "Int",
 			"default": "90",
 			"reqd": 1
 		},
 		{
-			"fieldname":"range4",
+			"fieldname": "range4",
 			"label": __("Ageing Range 4"),
 			"fieldtype": "Int",
 			"default": "120",
 			"reqd": 1
 		},
 		{
-			"fieldname":"finance_book",
+			"fieldname": "finance_book",
 			"label": __("Finance Book"),
 			"fieldtype": "Link",
 			"options": "Finance Book"
 		},
 		{
-			"fieldname":"cost_center",
+			"fieldname": "cost_center",
 			"label": __("Cost Center"),
 			"fieldtype": "Link",
 			"options": "Cost Center",
@@ -79,10 +80,12 @@ frappe.query_reports["Accounts Receivable Primary Customer"] = {
 			}
 		},
 		{
-			"fieldname":"customer",
+			"fieldname": "customer",
 			"label": __("Customer"),
 			"fieldtype": "Link",
 			"options": "Customer",
+
+
 			// on_change: () => {
 			// 	var customer = frappe.query_report.get_filter_value('customer');
 			// 	// var company = frappe.query_report.get_filter_value('company');
@@ -105,19 +108,19 @@ frappe.query_reports["Accounts Receivable Primary Customer"] = {
 			// }
 		},
 		{
-			"fieldname":"customer_group",
+			"fieldname": "customer_group",
 			"label": __("Customer Group"),
 			"fieldtype": "Link",
 			"options": "Customer Group"
 		},
 		{
-			"fieldname":"territory",
+			"fieldname": "territory",
 			"label": __("Territory"),
 			"fieldtype": "Link",
 			"options": "Territory"
 		},
 		{
-			"fieldname":"primary_customer",
+			"fieldname": "primary_customer",
 			"label": __("Primary Customer"),
 			"fieldtype": "Link",
 			"options": "Customer",
@@ -129,45 +132,83 @@ frappe.query_reports["Accounts Receivable Primary Customer"] = {
 
 		},
 		{
-			"fieldname":"sales_person",
+			"fieldname": "sales_person",
 			"label": __("Sales Head"),
 			"fieldtype": "Link",
 			"options": "Sales Person"
 		},
 		{
-			"fieldname":"regional_sales_manager",
+			"fieldname": "regional_sales_manager",
 			"label": __("RSM"),
 			"fieldtype": "Link",
 			"options": "Sales Person"
 		},
 		{
-			"fieldname":"based_on_payment_terms",
+			"fieldname": "based_on_payment_terms",
 			"label": __("Based On Payment Terms"),
 			"fieldtype": "Check",
 		},
 		{
-			"fieldname":"ceramic",
+			"fieldname": "ceramic",
 			"label": __("Ceramic"),
 			"fieldtype": "Check",
 		},
 		{
-			"fieldname":"dont_show_auth_data",
+			"fieldname": "dont_show_auth_data",
 			"label": __("Dont Show Auth Data"),
 			"fieldtype": "Check",
-			"default":1
+			"default": 1
 		}
 	],
 
-	onload: function(report) {
-		report.page.add_inner_button(__("Accounts Receivable Ceramic"), function() {
+	onload: function (report) {
+		report.page.add_inner_button(__("Accounts Receivable Ceramic"), function () {
 			var filters = report.get_values();
 			frappe.set_route('query-report', 'Accounts Receivable Ceramic', { company: filters.company });
 		});
+
+		
+
+        frappe.call({
+            method: "ceramic.api.get_salesperson_permissions",
+            callback: function(r) {
+                const permissions = r.message || [];
+				console.log("permissions",permissions)
+                
+                if (permissions.length > 0) {
+                    const allowed_sps = permissions.map(p => p.for_value);
+                    
+                    report._allowed_salespersons = allowed_sps;
+                    report._is_salesperson_restricted = true;
+
+                    const customer_filter = report.get_filter("customer");
+					
+                    if (customer_filter) {
+            
+                        customer_filter.df.get_query = function() {
+                            return {
+                                query: "ceramic.salesperson_permission.get_parties_for_salesperson",
+                                filters: { salespersons: allowed_sps },
+                            };
+                        };
+                        customer_filter.refresh();
+                    }
+
+
+                } else {
+                    report._is_salesperson_restricted = false;
+                }
+            },
+        });
+        frappe.query_report.refresh();
+    
+
+		// SalespersonFilterUtils.applyOnload(report);
 	}
 }
 
 erpnext.dimension_filters.forEach((dimension) => {
-	frappe.query_reports["Accounts Receivable Summary"].filters.splice(9, 0 ,{
+	frappe.query_reports["Accounts Receivable Summary"].filters.splice(9, 0, {
 		"fieldname": dimension["fieldname"],
 		"label": __(dimension["label"]),
 		"fieldtype": "Link",
@@ -197,7 +238,7 @@ function get_payment_remark_details(filters) {
 // 		if(params.length===1 && $.isArray(params[0])) {
 // 			params = params[0];
 // 		}
-		
+
 // 		var route = $.map(params, function(a) {
 // 			if($.isPlainObject(a)) {
 // 				frappe.route_options = a;
@@ -227,12 +268,12 @@ function get_payment_remark_details(filters) {
 // }
 
 function view_receivable_report(primary_customer, company) {
-	
-	window.open(window.location.href.split('app')[0] + "app/query-report/Party Ledger Ceramic" + "?" + "company="+company + "&" + "primary_customer=" + primary_customer,"_blank")
+
+	window.open(window.location.href.split('app')[0] + "app/query-report/Party Ledger Ceramic" + "?" + "company=" + company + "&" + "primary_customer=" + primary_customer, "_blank")
 }
 
 function view_quick_ledger(primary_customer, company) {
-	
+
 	// frappe.set_finbyz_route("query-report", "Party Ledger Ceramic", {
 	// 	"company": company,
 	// 	"primary_customer": primary_customer,
@@ -240,7 +281,7 @@ function view_quick_ledger(primary_customer, company) {
 	// frappe.set_finbyz_route("query-report", "Party Ledger Ceramic",{
 	// 	"company": company, "primary_customer": primary_customer
 	// });
-	window.open(window.location.href.split('app')[0] + "app/query-report/Quick Party Ledger Ceramic" + "?" + "company="+company + "&" + "party=" + primary_customer,"_blank")
+	window.open(window.location.href.split('app')[0] + "app/query-report/Quick Party Ledger Ceramic" + "?" + "company=" + company + "&" + "party=" + primary_customer, "_blank")
 }
 
 
@@ -249,69 +290,69 @@ function view_quick_ledger(primary_customer, company) {
 // }
 
 function new_remark(primary_customer) {
-    frappe.ui.form.make_quick_entry(
-        "Payment Followup Remarks",
-        function(doc) {
-            frappe.show_alert({
-                message: "Remark Added Successfully",
-                indicator: "green"
-            });
-        },
-        null, // init_callback
-        {
-            doctype: "Payment Followup Remarks", // ✅ THIS WAS MISSING
-            customer: primary_customer,
-            company: frappe.defaults.get_user_default("Company"),
-            follow_up_by: frappe.session.user_fullname
-        }
-    );
+	frappe.ui.form.make_quick_entry(
+		"Payment Followup Remarks",
+		function (doc) {
+			frappe.show_alert({
+				message: "Remark Added Successfully",
+				indicator: "green"
+			});
+		},
+		null, // init_callback
+		{
+			doctype: "Payment Followup Remarks", // ✅ THIS WAS MISSING
+			customer: primary_customer,
+			company: frappe.defaults.get_user_default("Company"),
+			follow_up_by: frappe.session.user_fullname
+		}
+	);
 }
 
 function view_remark(primary_customer) {
-    // Get the selected company values from your report filter
-    var companies = frappe.query_report.get_filter_value('company');
-    
-    // Log for debugging
-    console.log("Selected companies:", companies);
-    
-    frappe.call({
-        method: "ceramic.api.get_payment_remark",
-        args: {
-            primary_customer: primary_customer,
-            companies: companies
-        },
-        callback: function (r) {
-            if (r.message) {
-                frappe.msgprint({
-                    message: r.message,
-                    title: "Payment Remarks : " + primary_customer,
-                    wide: true,
-                });
-            } else {
-                frappe.msgprint({
-                    message: "No remarks found for this customer with the selected companies.",
-                    title: "Payment Remarks : " + primary_customer,
-                    indicator: "orange"
-                });
-            }
-        },
-        error: function (r) {
-            frappe.msgprint({
-                message: "Error fetching remarks: " + r.message,
-                title: "Error",
-                indicator: "red"
-            });
-        }
-    })
+	// Get the selected company values from your report filter
+	var companies = frappe.query_report.get_filter_value('company');
+
+	// Log for debugging
+	console.log("Selected companies:", companies);
+
+	frappe.call({
+		method: "ceramic.api.get_payment_remark",
+		args: {
+			primary_customer: primary_customer,
+			companies: companies
+		},
+		callback: function (r) {
+			if (r.message) {
+				frappe.msgprint({
+					message: r.message,
+					title: "Payment Remarks : " + primary_customer,
+					wide: true,
+				});
+			} else {
+				frappe.msgprint({
+					message: "No remarks found for this customer with the selected companies.",
+					title: "Payment Remarks : " + primary_customer,
+					indicator: "orange"
+				});
+			}
+		},
+		error: function (r) {
+			frappe.msgprint({
+				message: "Error fetching remarks: " + r.message,
+				title: "Error",
+				indicator: "red"
+			});
+		}
+	})
 }
 
 new_doc = function (doctype, opts, init_callback) {
 	return new Promise(resolve => {
-		if(opts && $.isPlainObject(opts)) {
+		if (opts && $.isPlainObject(opts)) {
 			frappe.route_options = opts;
 		}
-		frappe.model.with_doctype(doctype, function() {
-			frappe.ui.form.make_quick_entry(doctype, () => {}, init_callback, null, true)
+		frappe.model.with_doctype(doctype, function () {
+			frappe.ui.form.make_quick_entry(doctype, () => { }, init_callback, null, true)
 				.then(() => resolve());
 		});
 	});

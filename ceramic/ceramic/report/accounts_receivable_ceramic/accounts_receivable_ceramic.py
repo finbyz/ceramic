@@ -78,7 +78,9 @@ class ReceivablePayableReport(object):
                 row.billed_credit_note = row.credit_note
                 
                 if row.reference_doc and (frappe.db.exists("Sales Invoice",{"name":row.reference_doc}) or frappe.db.exists("Purchase Invoice",{"name":row.reference_doc}) or frappe.db.exists("Payment Entry",{"name":row.reference_doc})):
-                    row_data = self.data_map[row.reference_doc]
+                    row_data = self.data_map.get(row.reference_doc)
+                    if not row_data:
+                        continue  # or handle properly
                     row.invoiced = row_data.invoiced
                     row.paid = row_data.paid
                     row.outstanding = row_data.outstanding	
@@ -662,7 +664,12 @@ class ReceivablePayableReport(object):
         }
         party_field = scrub(self.filters.party_type)
         if self.filters.get(party_field):
-            filters.update({party_field: self.filters.get(party_field)})
+            party_val = self.filters.get(party_field)
+
+            if isinstance(party_val, list):
+                filters.update({party_field: ["in", party_val]})
+            else:
+                filters.update({party_field: party_val})
         self.return_entries = frappe._dict(
             frappe.get_all(doctype, filters, ['name', 'return_against'], as_list=1)
         )
@@ -809,8 +816,14 @@ class ReceivablePayableReport(object):
             values.append(self.filters.finance_book)
 
         if self.filters.get(party_type_field):
-            conditions.append("gle.party=%s")
-            values.append(self.filters.get(party_type_field))
+            party_values = self.filters.get(party_type_field)
+
+            if isinstance(party_values, list):
+                conditions.append(f"gle.party in ({', '.join(['%s'] * len(party_values))})")
+                values.extend(party_values)
+            else:
+                conditions.append("gle.party = %s")
+                values.append(party_values)
     
 
         # get GL with "receivable" or "payable" account_type
