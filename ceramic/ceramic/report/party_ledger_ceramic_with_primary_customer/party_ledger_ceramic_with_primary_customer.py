@@ -1144,6 +1144,7 @@ def save_report(filters, data):
             if name and name.strip() and name.strip() not in added:
                 parties.append(name.strip())
                 added.add(name.strip())
+    frappe.log_error("",str(parties))
 
     # 3️⃣ Create final joined string (optional)
     party_list = "<br>".join(parties)

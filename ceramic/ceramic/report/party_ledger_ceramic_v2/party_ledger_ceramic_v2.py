@@ -2474,4 +2474,3 @@ def group_by_reference_docname(data):
 
     return result
 
-

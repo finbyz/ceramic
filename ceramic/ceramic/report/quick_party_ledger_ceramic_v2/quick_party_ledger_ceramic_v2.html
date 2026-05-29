@@ -1,0 +1,353 @@
+<style>
+	@media print {
+		@page {
+			size: portrait;
+		}
+		.print-format {
+			zoom: 70%;
+			transform-origin: top;
+			padding-top: 0px !important;
+		}
+	}
+	table, td, th {
+		border: 2px solid black;
+	}
+	.tbspace>tbody>tr>td {
+		padding: 0 2px 0 2px !important;
+		margin: 0 !important;
+		border-spacing: 0 !important;
+	}
+	tbody tr:nth-child(even) {
+		background-color: rgb(247, 246, 248);
+	}
+	.print-format {
+		padding: 5px !important;
+	}
+	span {
+		font-weight: bold;
+		font-size: 12px
+	}
+	.print-format.landscape {
+		font-size: 9.0pt !important;
+	}
+</style>
+
+<h2 class="text-center">{%= __("Statement of Account") %}</h2>
+<h4 class="text-center">
+	{% if (filters.party) { %}
+	{%= filters.party %}
+	{% } %}
+</h4>
+
+<h5 class="text-center">
+	{% if (filters.ignore_acc_tally_date) { %}
+	{%= frappe.datetime.str_to_user(filters.from_date) %}
+	{% } else { %}
+	{%= frappe.datetime.str_to_user(data[0].posting_date) %}
+	{% } %}
+	{%= __("to") %}
+	{%= frappe.datetime.str_to_user(filters.to_date) %}
+</h5>
+<hr>
+
+<table border="2px" cellspacing="0" cellpadding="0" width="100%">
+	<thead>
+		<tr>
+			<th width="55%" colspan="2" valign="top"></th>
+			{% if filters.party_type == "Customer" %}
+			<th width="22%" valign="top">
+				{% else %}
+			<th width="13%" valign="top">
+				{% endif %}
+				<p style="font-size: 14px;" align="center">
+					<b><strong>Debit ({{ data[0].currency }})</strong></b>
+				</p>
+			</th>
+			{% if filters.party_type == "Supplier" %}
+			<th width="22%" valign="top">
+				{% else %}
+			<th width="13%" valign="top">
+				{% endif %}
+				<p style="font-size: 14px;" align="center">
+					<b><strong>Credit ({{data[0].currency}})</strong></b>
+				</p>
+			</th>
+			<th width="15%" valign="top">
+				<p style="font-size: 14px;" align="center">
+					<strong>Balance ({{data[0].currency}})</strong>
+				</p>
+			</th>
+		</tr>
+		<tr>
+			<th valign="top">
+				<p style="font-size: 16px;font-weight:bold" align="center">
+					<b><strong>Date</strong></b>
+				</p>
+			</th>
+			<th valign="top">
+				<p style="font-size: 14px;" align="center">
+					<b><strong>Voucher Type</strong></b>
+				</p>
+			</th>
+			<th valign="top"><p><strong></strong></p></th>
+			<th valign="top"><p><strong></strong></p></th>
+			<th valign="top"><p><strong></strong></p></th>
+		</tr>
+	</thead>
+	<tbody>
+
+		{% var totalBalanceIndex = -1; %}
+		{% var closingIndex = -1; %}
+		{% var diffIndex = -1; %}
+		{% for(var j=0; j<data.length; j++){ %}
+			{% if(data[j].party == "Total Balance" && !data[j].voucher_type){ %}
+				{% totalBalanceIndex = j; %}
+			{% } %}
+			{% if(data[j].party == "Closing" && !data[j].voucher_type){ %}
+				{% closingIndex = j; %}
+			{% } %}
+			{% if(data[j].party == "Difference BTW Opening AND Closing"){ %}
+				{% diffIndex = j; %}
+			{% } %}
+		{% } %}
+
+		{% for(var i=0, l=data.length; i<l; i++){ %}
+
+			{% var entry = data[i]; %}
+			{% var show_in_credit = (entry.voucher_type == "Sales Invoice" && entry.total_debit == 0); %}
+
+			{% var isOpening = (i == 0); %}
+			{% var isTotalBalance = (totalBalanceIndex !== -1 && i == totalBalanceIndex); %}
+			{% var isClosing = (closingIndex !== -1 && i == closingIndex); %}
+			{% var isDiffRow = (entry.party == "Difference BTW Opening AND Closing"); %}
+			{% var isEmptyNoVoucher = (!entry.voucher_type && !entry.party && !entry.posting_date && i > 0); %}
+			{% var isAfterTotal = (totalBalanceIndex !== -1 && i > totalBalanceIndex && !isClosing); %}
+
+			{% if(isDiffRow){ continue; } %}
+			{% if(isEmptyNoVoucher){ continue; } %}
+			{% if(isAfterTotal && !isClosing){ continue; } %}
+
+			{% if(isClosing){ %}
+			{% var closingBalanceValue = entry.balance; %}
+			<tr>
+				<td width="16%" valign="top" colspan="2">
+					<p style="font-size: 14px;" align="center">
+						<b><strong>Closing Balance</strong></b>
+					</p>
+				</td>
+				<td width="8%" valign="top"></td>
+				<td width="12%" valign="top"></td>
+				<td width="5%" valign="top">
+					<div style="font-size: 16px; text-align:right;">
+						<strong>{{ frappe.format(closingBalanceValue, {'fieldtype': 'Float','precision': 2}) }}</strong>
+					</div>
+				</td>
+			</tr>
+			{% continue; %}
+			{% } %}
+
+			<tr>
+				{% if(isOpening){ %}
+				<td width="16%" valign="top" colspan="2">
+					<p style="font-size: 14px;font-weight:bold" align="center">
+						<strong>Opening Balance</strong>
+					</p>
+				</td>
+
+				{% } else if(isTotalBalance){ %}
+				<td width="16%" valign="top" colspan="2">
+					<p style="font-size: 14px;" align="center">
+						<b><strong>Total Balance</strong></b>
+					</p>
+				</td>
+
+				{% } else { %}
+				<td width="6%">
+					<p style="font-size: 16px;">
+						<strong>{{ frappe.format(entry.posting_date, {'fieldtype': 'Date'}) }}</strong>
+					</p>
+				</td>
+				<td width="16%" valign="top">
+					{% if(entry.voucher_no != "Closing (Opening + Total)"){ %}
+					<p style="font-size: 16px;">
+						{% if(entry.voucher_type == "Payment Entry" || entry.voucher_type == "Primary Customer Payment"){ %}
+						<strong> Payment </strong>
+						{% } else if(entry.voucher_type == "Journal Entry"){ %}
+						<strong> Cr/Db-Note </strong>
+						{% } else if(entry.is_return == 1){ %}
+						<strong> RateChange </strong>
+						{% } else if(entry.voucher_type == "Sales Invoice"){ %}
+						<strong> Sales </strong>
+						{% } else if(entry.voucher_type == "Purchase Invoice"){ %}
+						<strong> Purchase </strong>
+						{% } %}
+						{% if(entry.voucher_no == "Total Balance"){ %}
+						<strong>{{ entry.voucher_no }}</strong> <br>[{{ entry.party }}]
+						{% } else { %}
+						[{{ entry.voucher_no_trim }}]
+						{% } %}
+						{% if((entry.billed_credit || entry.billed_debit) && (entry.voucher_type == "Payment Entry" || entry.voucher_type == "Journal Entry" || entry.voucher_type == "Primary Customer Payment") || (entry.voucher_type == "Sales Invoice" || entry.voucher_type == "Purchase Invoice")){ %}
+						<br> [{{ entry.party }}]
+						{% } %}
+						{% if(entry.voucher_type == "Journal Entry" && entry.remark){ %}
+						<br> [{{ entry.remark }}]
+						{% } %}
+					</p>
+					{% } %}
+				</td>
+				{% } %}
+
+				<td width="8%" valign="top">
+					{% if(!isOpening && !isTotalBalance){ %}
+						{% if(show_in_credit){ %}
+						<p align="right"></p>
+						{% } else if(entry.voucher_type == 'Payment Entry' || entry.voucher_type == 'Journal Entry'){ %}
+							{% if(entry.billed_debit){ %}
+							<p style="font-weight:bold"><span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold"> {{ frappe.format(entry.billed_debit, {'fieldtype': 'Float','precision': 2}) }}</span></p>
+							{% } %}
+							{% if(entry.cash_debit){ %}
+							<p style="font-weight:bold"><span style="float:left !important">Other:</span> <span style="float:left !important;font-weight:bold">{{ frappe.format(entry.cash_debit, {'fieldtype': 'Float','precision': 2}) }}</span></p>
+							{% } %}
+						{% } else { %}
+							{% if(entry.billed_debit || entry.cash_debit){ %}
+							<p><strong style="font-size:16px;"><span style="float:left !important;font-weight:bold">{{ frappe.format(entry.total_debit, {'fieldtype': 'Float','precision': 2}) }}</span></strong></p>
+							{% if(entry.qty != 0 && entry.qty && entry.voucher_type == 'Sales Invoice'){ %}
+							<p><strong><span style="float:left !important;font-weight:bold">Qty:</span> <span style="text-align: right !important;font-weight:bold"> {{ frappe.format(entry.qty, {'fieldtype': 'Float','precision': 2}) }}</span></strong></p>
+							{% if(filters.print_with_item == 1){ %}
+							{{ entry.si_details }}
+							{% } %}
+							{% } %}
+							{% if(entry.voucher_no == 'Total'){ %}
+							<p><strong><span style="float:left !important;font-weight:bold">Qty:</span> <span style="text-align: right !important;font-weight:bold">{{ frappe.format(entry.qty, {'fieldtype': 'Float','precision': 2}) }}</span></strong></p>
+							{% } %}
+							<p><strong><span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold"> {{ frappe.format(entry.billed_debit, {'fieldtype': 'Float','precision': 2}) }}</span></strong></p>
+							<p><strong><span style="float:left !important;font-weight:bold">Other:</span> <span style="float:left !important;font-weight:bold">{{ frappe.format(entry.cash_debit, {'fieldtype': 'Float','precision': 2}) }}</span></strong></p>
+							{% } %}
+						{% } %}
+					{% } else if(isTotalBalance){ %}
+						{% var diffEntry = (diffIndex !== -1) ? data[diffIndex] : entry; %}
+						<p><strong style="font-size:16px;">{{ frappe.format(diffEntry.total_debit, {'fieldtype': 'Float','precision': 2}) }}</strong></p>
+						<p><strong><span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold"> {{ frappe.format(diffEntry.billed_debit, {'fieldtype': 'Float','precision': 2}) }}</span></strong></p>
+						<p><strong><span style="float:left !important;font-weight:bold">Other:</span> <span style="float:left !important;font-weight:bold">{{ frappe.format(diffEntry.cash_debit, {'fieldtype': 'Float','precision': 2}) }}</span></strong></p>
+					{% } %}
+				</td>
+
+				<td width="12%" valign="top">
+					{% if(!isOpening && !isTotalBalance){ %}
+						{% if(show_in_credit){ %}
+						<div style="font-size:16px;font-weight:bold;text-align:right;"><strong>{{ frappe.format(entry.total_credit, {'fieldtype': 'Float','precision': 2}) }}</strong></div>
+						{% } else if(entry.voucher_type == 'Payment Entry' || entry.voucher_type == 'Journal Entry'){ %}
+							{% if(entry.cash_credit){ %}
+							<div style="font-size:16px;font-weight:bold;text-align:right;"><strong>{{ frappe.format(entry.cash_credit, {'fieldtype': 'Float','precision': 2}) }}</strong></div>
+							<div style="text-align:right;">{% if(entry.pe_ref){ %}[Bill]{% } else { %}[Other]{% } %}</div>
+							{% } %}
+							{% if(entry.billed_credit){ %}
+							<p style="font-size:12px !important;font-weight:bold;"><span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold;font-size:12px"> {{ frappe.format(entry.billed_credit, {'fieldtype': 'Float','precision': 2}) }}</span></p>
+							{% } %}
+						{% } else if(entry.voucher_type == "Primary Customer Payment"){ %}
+						<div style="font-size:16px;font-weight:bold;text-align:right;"><strong>Other:{{ frappe.format(entry.total_credit, {'fieldtype': 'Float','precision': 2}) }}</strong></div>
+						{% } else { %}
+							{% if(entry.billed_credit || entry.cash_credit){ %}
+							<div style="font-size:16px;font-weight:bold;text-align:right;"><strong>{{ frappe.format(entry.total_credit, {'fieldtype': 'Float','precision': 2}) }}</strong></div>
+							{% if(entry.qty != 0 && entry.qty && entry.voucher_type == 'Purchase Invoice'){ %}
+							<p><span style="float:left !important;font-weight:bold">Qty:</span> <span style="text-align: right !important;font-weight:bold">{{ frappe.format(entry.qty, {'fieldtype': 'Float','precision': 2}) }}</span></p>
+							{% if(filters.print_with_item == 1){ %}
+							{{ entry.pi_details }}
+							{% } %}
+							{% } %}
+							<p><span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold"> {{ frappe.format(entry.billed_credit, {'fieldtype': 'Float','precision': 2}) }}</span></p>
+							<p><span style="float:left !important;font-weight:bold">Other:</span> <span style="float:left !important;font-weight:bold">{{ frappe.format(entry.cash_credit, {'fieldtype': 'Float','precision': 2}) }}</span></p>
+							{% } %}
+						{% } %}
+					{% } else if(isTotalBalance){ %}
+						{% var diffEntry = (diffIndex !== -1) ? data[diffIndex] : entry; %}
+						<div style="font-size:16px;font-weight:bold;text-align:right;"><strong>{{ frappe.format(diffEntry.total_credit, {'fieldtype': 'Float','precision': 2}) }}</strong></div>
+						<p><span style="float:left !important;font-weight:bold">Bill:</span> <span style="float:left !important;font-weight:bold"> {{ frappe.format(diffEntry.billed_credit, {'fieldtype': 'Float','precision': 2}) }}</span></p>
+						<p><span style="float:left !important;font-weight:bold">Other:</span> <span style="float:left !important;font-weight:bold">{{ frappe.format(diffEntry.cash_credit, {'fieldtype': 'Float','precision': 2}) }}</span></p>
+					{% } %}
+				</td>
+
+				<td width="5%" valign="top">
+					{% if(entry.party != "Total Balance"){ %}
+					<div style="font-size: 16px; text-align:right;">
+						<strong>{{ frappe.format(entry.total_balance, {'fieldtype': 'Float','precision': 2}) }}</strong>
+					</div>
+					{% } %}
+				</td>
+			</tr>
+		{% } %}
+
+	</tbody>
+</table>
+<br>
+
+{% var expandedParties = []; %}
+{% for(var x=0; x < data.length; x++){ %}
+	{% if(data[x].__expanded_list__ && data[x].__expanded_list__.length){ %}
+	{% expandedParties = data[x].__expanded_list__; %}
+	{% } %}
+{% } %}
+
+{% if(filters.show_party_wise_closing){ %}
+
+{% var hasOutstandingRows = false; %}
+{% for(var k=0; k < data.length; k++){ %}
+	{% if(data[k].voucher_type){ continue; } %}
+	{% if(!data[k].party){ continue; } %}
+	{% var isCash = (data[k].party == "Cash Balance"); %}
+	{% var isClosing = (data[k].party == "Closing"); %}
+	{% var isParty = (expandedParties.indexOf(data[k].party) !== -1); %}
+	{% if(isCash || isClosing || isParty){ hasOutstandingRows = true; } %}
+{% } %}
+
+{% if(hasOutstandingRows){ %}
+<table border="2px" cellspacing="0" cellpadding="0" width="100%">
+	<tr>
+		<td colspan="2" align="center" style="padding:10px;">
+			<p style="font-size:14px;" align="center">
+				<b><strong>Outstanding Balances</strong></b>
+			</p>
+		</td>
+	</tr>
+	<tr>
+		<td style="padding:6px 10px;">
+			<p style="font-size:14px;" align="center">
+				<b><strong>Party</strong></b>
+			</p>
+		</td>
+		<td style="padding:6px 10px;" align="right">
+			<p style="font-size:14px;" align="center">
+				<b><strong>Outstanding Balance</strong></b>
+			</p>
+		</td>
+	</tr>
+	{% for(var k=0; k < data.length; k++){ %}
+		{% if(data[k].voucher_type){ continue; } %}
+		{% if(!data[k].party){ continue; } %}
+		{% var isCash = (data[k].party == "Cash Balance"); %}
+		{% var isClosing = (data[k].party == "Closing"); %}
+		{% var isParty = (expandedParties.indexOf(data[k].party) !== -1); %}
+		{% if(!isCash && !isClosing && !isParty){ continue; } %}
+		<tr {% if(isClosing){ %}style="border-top:2px solid #333;" {% } %}>
+			<td width="80%" valign="top" style="padding:6px 10px;">
+				<p style="font-size:16px;">
+					{% if(isClosing){ %}
+					<strong>Total Balance</strong>
+					{% } else { %}
+					<strong>{{ data[k].party }}</strong>
+					{% } %}
+				</p>
+			</td>
+			<td width="20%" valign="top" align="right" style="padding:6px 10px;">
+				<div style="font-size:16px;">
+					<strong>{{ frappe.format(data[k].balance, {'fieldtype':'Float','precision':2}) }}</strong>
+				</div>
+			</td>
+		</tr>
+	{% } %}
+</table>
+{% } %}
+
+{% } %}
+
+<p class="text-right text-muted">Printed On {%= frappe.datetime.str_to_user(frappe.datetime.get_datetime_as_string()) %}</p>
