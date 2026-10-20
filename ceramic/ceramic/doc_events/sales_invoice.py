@@ -15,7 +15,7 @@ from frappe.model.naming import make_autoname
 from erpnext.accounts.utils import get_fiscal_year
 from frappe.utils import nowdate
 import datetime
-from erpnext.stock.doctype.serial_no.serial_no import get_delivery_note_serial_no
+# from erpnext.stock.doctype.serial_no.serial_no import get_delivery_note_serial_no
 from erpnext.accounts.doctype.sales_invoice.sales_invoice import get_received_items,validate_inter_company_transaction,get_inter_company_details,update_address,update_taxes,set_purchase_references
 
 
