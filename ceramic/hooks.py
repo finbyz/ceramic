@@ -12,8 +12,8 @@ import erpnext.crm.utils
 from ceramic.stock_ledger_override import validate_negative_qty_in_future_sle
 from erpnext.stock import stock_ledger
 from ceramic.ceramic.doc_events.stock_ledger_entry import validate_item
-from ceramic.ceramic.doc_events.rename_doc import rename_doc as ceramic_rename_doc
-from frappe.model import rename_doc as frappe_rename_doc
+# from ceramic.ceramic.doc_events.rename_doc import rename_doc as ceramic_rename_doc
+# from frappe.model import rename_doc as frappe_rename_doc
 from ceramic.ceramic.doc_events.sales_invoice import tcs_deduction
 from erpnext.accounts.doctype.sales_taxes_and_charges_template import sales_taxes_and_charges_template
 from ceramic.api import validate_for_tax_category
@@ -93,7 +93,7 @@ sales_taxes_and_charges_template.validate_for_tax_category = validate_for_tax_ca
 # finbyzerp override tcs function
 sales_invoice.tcs_deduction = tcs_deduction
 
-frappe_rename_doc.rename_doc = ceramic_rename_doc
+# frappe_rename_doc.rename_doc = ceramic_rename_doc
 
 StockLedgerEntry.validate_item = validate_item
 
