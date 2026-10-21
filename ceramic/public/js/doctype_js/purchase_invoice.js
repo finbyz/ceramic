@@ -1,3 +1,5 @@
+//NewV16: In Frappe v16, top-level this.frm and cur_frm.fields_dict are undefined at script evaluation time causing TypeError. Queries moved to form setup hook.
+/*
 cur_frm.fields_dict.taxes_and_charges.get_query = function(doc) {
 	return {
 		filters: {
@@ -19,13 +21,38 @@ this.frm.cscript.onload = function (frm) {
 			}
 		});
 }
+*/
 frappe.ui.form.on('Purchase Invoice', {
+	//NewV16: Setup field queries using standard frm.set_query in setup hook
+	setup: function(frm) {
+		frm.set_query("taxes_and_charges", function(doc) {
+			return {
+				filters: {
+					"company": doc.company
+				}
+			};
+		});
+		frm.set_query("item_code", "items", function (doc) {
+			return {
+				query: "erpnext.controllers.queries.item_query",
+				filters: [
+					['is_purchase_item', '=', 1],
+				]
+			};
+		});
+	},
 	validate: function(frm){
 		if (frm.doc.amended_from && frm.doc.__islocal && frm.doc.docstatus == 0){
 			frm.set_value("pi_ref", null);
 		}
-		if (cur_frm.doc.company && frm.doc.__islocal){
-			frappe.db.get_value("Company", cur_frm.doc.company, 'company_series',(r) => {
+		//NewV16: Use frm instead of cur_frm
+		// if (cur_frm.doc.company && frm.doc.__islocal){
+		// 	frappe.db.get_value("Company", cur_frm.doc.company, 'company_series',(r) => {
+		// 		frm.set_value('company_series', r.company_series);
+		// 	});
+		// }
+		if (frm.doc.company && frm.doc.__islocal){
+			frappe.db.get_value("Company", frm.doc.company, 'company_series',(r) => {
 				frm.set_value('company_series', r.company_series);
 			});
 		}

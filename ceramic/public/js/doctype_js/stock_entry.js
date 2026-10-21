@@ -1,3 +1,5 @@
+//NewV16: In Frappe v16, top-level this.frm and cur_frm.fields_dict are undefined at script evaluation time causing TypeError. Queries moved to form setup hook below.
+/*
 cur_frm.fields_dict.from_warehouse.get_query = function (doc) {
 	return {
 		filters: {
@@ -71,7 +73,52 @@ this.frm.cscript.onload = function (frm) {
 	// 	}
 	// });
 }
+*/
+
 frappe.ui.form.on('Stock Entry', {
+	//NewV16: Setup field queries using standard frm.set_query in setup hook
+	setup: function(frm) {
+		frm.set_query("from_warehouse", function (doc) {
+			return {
+				filters: {
+					"company": doc.company
+				}
+			};
+		});
+		frm.set_query("to_warehouse", function (doc) {
+			return {
+				filters: {
+					"company": doc.company
+				}
+			};
+		});
+		frm.set_query("s_warehouse", "items", function (doc) {
+			return {
+				filters: {
+					"company": doc.company,
+				}
+			};
+		});
+		frm.set_query("t_warehouse", "items", function (doc) {
+			return {
+				filters: {
+					"company": doc.company,
+				}
+			};
+		});
+		frm.set_query("batch_no", "items", function (doc, cdt, cdn) {
+			let d = locals[cdt][cdn];
+			if (d && d.item_code && d.s_warehouse) {
+				return {
+					query: "ceramic.query.get_batch_no",
+					filters: {
+						'item_code': d.item_code,
+						'warehouse': d.s_warehouse
+					}
+				};
+			}
+		});
+	},
 	refresh: function (frm) {
 		frm.set_df_property("company", "read_only", (!frm.doc.__islocal || frm.doc.amended_from) ? 1 : 0);
 	},

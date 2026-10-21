@@ -8,7 +8,9 @@ from frappe.model.document import Document
 from frappe import _
 from frappe.utils import nowdate, flt, cint
 from erpnext.stock.utils import get_incoming_rate
-from erpnext.stock.get_item_details import get_bin_details, get_default_cost_center, get_conversion_factor, get_reserved_qty_for_so
+#NewV16: 'get_reserved_qty_for_so' was removed from erpnext.stock.get_item_details in v16 and is unused here
+# from erpnext.stock.get_item_details import get_bin_details, get_default_cost_center, get_conversion_factor, get_reserved_qty_for_so
+from erpnext.stock.get_item_details import get_bin_details, get_default_cost_center, get_conversion_factor
 from erpnext.setup.doctype.item_group.item_group import get_item_group_defaults
 from erpnext.setup.doctype.brand.brand import get_brand_defaults
 from six import string_types

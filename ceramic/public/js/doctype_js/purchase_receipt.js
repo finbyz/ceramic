@@ -1,3 +1,5 @@
+//NewV16: Overwriting standard PurchaseReceiptController breaks ERPNext v16 form rendering, and top-level this.frm.cscript.onload / cur_frm.fields_dict throw TypeError because this and cur_frm are not initialized when the script loads. All custom queries moved to form setup hook below.
+/*
 cur_frm.fields_dict.taxes_and_charges.get_query = function(doc) {
 	return {
 		filters: {
@@ -114,7 +116,27 @@ this.frm.cscript.onload = function (frm) {
 		}
 	});
 }
+*/
+
 frappe.ui.form.on('Purchase Receipt', {
+	//NewV16: Setup field queries using standard frm.set_query in setup hook
+	setup: function(frm) {
+		frm.set_query("taxes_and_charges", function(doc) {
+			return {
+				filters: {
+					"company": doc.company
+				}
+			};
+		});
+		frm.set_query("item_code", "items", function (doc) {
+			return {
+				query: "erpnext.controllers.queries.item_query",
+				filters: [
+					['is_purchase_item', '=', 1],
+				]
+			};
+		});
+	},
 	refresh: function(frm) {
 		if (frm.doc.__islocal){
 			frm.trigger('naming_series');

@@ -1,3 +1,5 @@
+//NewV16: In Frappe v16, accessing cur_frm at file load time causes TypeError because cur_frm is not yet ready. Queries moved to form setup hook.
+/*
 cur_frm.fields_dict.customer.get_query = function (doc) {
   return {
     filters: {
@@ -18,6 +20,7 @@ cur_frm.set_query("customer_address", function () {
     filters: { link_doctype: "Customer", link_name: cur_frm.doc.customer },
   };
 });
+*/
 // erpnext.utils.update_child_items = function (opts) {
 //   const frm = opts.frm;
 //   const cannot_add_row =
@@ -661,6 +664,8 @@ erpnext.utils.update_child_items = function (opts) {
   });
 };
 
+//NewV16: Overwriting standard SalesOrderController breaks ERPNext v16 form rendering, and top-level this.frm.cscript.onload / cur_frm.fields_dict throw TypeError because this and cur_frm are not initialized when the script loads. All custom queries and buttons moved to form setup/refresh hooks below, and legacy code is commented out.
+/*
 erpnext.selling.SalesOrderController = class SalesOrderController extends (
   erpnext.selling.SellingController
 ) {
@@ -1234,7 +1239,61 @@ cur_frm.set_query("company", function () {
     },
   };
 });
+*/
+
 frappe.ui.form.on("Sales Order", {
+  //NewV16: Setup field queries using standard frm.set_query API inside form setup hook
+  setup: function (frm) {
+    frm.set_query("customer", function () {
+      return {
+        query: "erpnext.controllers.queries.customer_query",
+        filters: { disabled: 0 },
+      };
+    });
+    frm.set_query("shipping_address_name", function (doc) {
+      return {
+        query: "frappe.contacts.doctype.address.address.address_query",
+        filters: { link_doctype: "Customer", link_name: frm.doc.customer },
+      };
+    });
+    frm.set_query("customer_address", function (doc) {
+      return {
+        query: "frappe.contacts.doctype.address.address.address_query",
+        filters: { link_doctype: "Customer", link_name: frm.doc.customer },
+      };
+    });
+    frm.set_query("item_code", "items", function (doc) {
+      return {
+        query: "erpnext.controllers.queries.item_query",
+        filters: [["is_sales_item", "=", 1]],
+      };
+    });
+    frm.set_query("primary_customer", function (doc) {
+      return {
+        query: "erpnext.controllers.queries.customer_query",
+        filters: { is_primary_customer: 1 },
+      };
+    });
+    frm.set_query("item_series", "items", function (doc) {
+      return {
+        filters: {
+          authority: "Authorized",
+        },
+      };
+    });
+    frm.set_query("company", function () {
+      return {
+        filters: {
+          authority: "Unauthorized",
+        },
+      };
+    });
+    frm.set_query("company_", "sales_team", function (doc) {
+      return {
+        filters: [["authority", "in", ["Authorized"]]],
+      };
+    });
+  },
   update_item_group_rate: function (frm) {
     const c = frm;
     // frm.add_custom_button(__('Update Item group Price'), function (frm,opts) {
@@ -1652,10 +1711,14 @@ frappe.ui.form.on("Sales Order", {
     if (frm.doc.__islocal) {
       frm.trigger("set_bank_account");
     }
+    //NewV16: Use frm instead of cur_frm to prevent undefined reference errors
     if (frm.doc.per_delivered > 0) {
-      cur_frm.set_df_property("tax_category", "allow_on_submit", 0);
-      cur_frm.set_df_property("tax_paid", "allow_on_submit", 0);
-      cur_frm.set_df_property("taxes_and_charges", "allow_on_submit", 0);
+      // cur_frm.set_df_property("tax_category", "allow_on_submit", 0);
+      // cur_frm.set_df_property("tax_paid", "allow_on_submit", 0);
+      // cur_frm.set_df_property("taxes_and_charges", "allow_on_submit", 0);
+      frm.set_df_property("tax_category", "allow_on_submit", 0);
+      frm.set_df_property("tax_paid", "allow_on_submit", 0);
+      frm.set_df_property("taxes_and_charges", "allow_on_submit", 0);
     }
     if (frm.doc.docstatus == 1 && frm.doc.workflow_state != "Approved") {
       frm.add_custom_button(__("Change Customer"), function () {
@@ -2185,6 +2248,8 @@ frappe.ui.form.on("Sales Order Item", {
   },
 });
 
+//NewV16: Top-level cur_frm.fields_dict query moved to setup hook above
+/*
 cur_frm.fields_dict.sales_team.grid.get_field("company_").get_query = function (
   doc
 ) {
@@ -2192,6 +2257,7 @@ cur_frm.fields_dict.sales_team.grid.get_field("company_").get_query = function (
     filters: [["authority", "in", ["Authorized"]]],
   };
 };
+*/
 
 frappe.ui.form.on("Sales Order", {
   unpick_all(frm) {
@@ -2216,6 +2282,20 @@ frappe.ui.form.on("Sales Order", {
           () => make_delivery_note_based_on_delivery_date(frm),
           __("Create")
         );
+      }
+    }
+    //NewV16: Custom buttons from legacy SalesOrderController moved to standard refresh hook
+    if (frm.doc.docstatus === 1) {
+      if (frm.doc.per_delivered === 0) {
+        frm.add_custom_button(__("Unpick All"), () => frm.events.unpick_all(frm));
+      }
+      if (frm.doc.per_picked !== 100) {
+        frm.add_custom_button(__("Pick List"), function () {
+          frappe.model.open_mapped_doc({
+            method: "ceramic.ceramic.doc_events.sales_order.make_pick_list",
+            frm: frm,
+          });
+        }, __("Create"));
       }
     }
   },

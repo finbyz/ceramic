@@ -1,12 +1,69 @@
-import frappe
-from frappe.utils import flt, cint
 import json
+import frappe
+from frappe.utils import add_days, cint, flt
 
-from erpnext.stock.get_item_details import get_party_item_code, set_valuation_rate, update_party_blanket_order, get_price_list_rate, get_pos_profile_item_details, get_bin_details, get_gross_profit, get_batch_qty, get_so_reservation_for_item, get_serial_no, process_args, validate_item_details, get_basic_details, get_item_tax_template, get_item_tax_map
+#NewV16: 'get_so_reservation_for_item' and 'process_args' were removed from erpnext.stock.get_item_details in v16; removed from import and added missing 'add_days', 'get_default_bom'
+# from erpnext.stock.get_item_details import get_party_item_code, set_valuation_rate, update_party_blanket_order, get_price_list_rate, get_pos_profile_item_details, get_bin_details, get_gross_profit, get_batch_qty, get_so_reservation_for_item, get_serial_no, process_args, validate_item_details, get_basic_details, get_item_tax_template, get_item_tax_map
+from erpnext.stock.get_item_details import (
+    get_basic_details,
+    get_batch_qty,
+    get_bin_details,
+    get_default_bom,
+    get_gross_profit,
+    get_item_tax_map,
+    get_item_tax_template,
+    get_party_item_code,
+    get_pos_profile_item_details,
+    get_price_list_rate,
+    get_serial_no,
+    set_valuation_rate,
+    update_party_blanket_order,
+    validate_item_details,
+)
 from erpnext.accounts.doctype.pricing_rule.pricing_rule import get_pricing_rule_for_item
 
 from ceramic.ceramic.override.stock.batch import get_batch_no
 from six import string_types, iteritems
+
+
+#NewV16: 'process_args' was removed from erpnext.stock.get_item_details in v16, defined locally to parse incoming arguments
+def process_args(args):
+    if isinstance(args, str):
+        args = json.loads(args)
+
+    args = frappe._dict(args)
+
+    if not args.get("price_list"):
+        args.price_list = args.get("selling_price_list") or args.get("buying_price_list")
+
+    if not args.get("item_code") and args.get("barcode"):
+        from erpnext.stock.get_item_details import get_item_code
+
+        args.item_code = get_item_code(barcode=args.barcode)
+    elif not args.get("item_code") and args.get("serial_no"):
+        from erpnext.stock.get_item_details import get_item_code
+
+        args.item_code = get_item_code(serial_no=args.serial_no)
+
+    return args
+
+
+#NewV16: 'get_so_reservation_for_item' was removed from erpnext.stock.get_item_details in v16, defined locally for serial reservation lookup
+def get_so_reservation_for_item(args):
+    reserved_so = None
+    if args.get("against_sales_order"):
+        reserved_so = args.get("against_sales_order")
+    elif args.get("against_sales_invoice"):
+        sales_order = frappe.db.get_value(
+            "Sales Invoice Item",
+            {"parent": args.get("against_sales_invoice"), "item_code": args.get("item_code")},
+            "sales_order",
+        )
+        if sales_order:
+            reserved_so = sales_order
+
+    return reserved_so
+
 
 
 @frappe.whitelist()

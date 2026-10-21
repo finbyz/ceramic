@@ -42,9 +42,10 @@ from erpnext.controllers.taxes_and_totals import calculate_taxes_and_totals
 from erpnext.stock.doctype.stock_ledger_entry.stock_ledger_entry import StockLedgerEntry
 from erpnext.stock.doctype.delivery_note.delivery_note import DeliveryNote
 
-from finbyzerp.finbyzerp.doctype.bank_statement_transaction_entry.bank_statement_transaction_entry import BankStatementTransactionEntry
-BankStatementTransactionEntry.create_payment_entry = create_payment_entry
-BankStatementTransactionEntry.populate_matching_invoices = populate_matching_invoices
+#NewV16: BankStatementTransactionEntry doctype was removed in finbyzerp v16; commented out to avoid ModuleNotFoundError
+# from finbyzerp.finbyzerp.doctype.bank_statement_transaction_entry.bank_statement_transaction_entry import BankStatementTransactionEntry
+# BankStatementTransactionEntry.create_payment_entry = create_payment_entry
+# BankStatementTransactionEntry.populate_matching_invoices = populate_matching_invoices
 
 
 Customer.load_dashboard_info = override_load_dashboard_info
@@ -116,9 +117,8 @@ app_logo_url = "/files/millennium-icon.png"
 # Includes in <head>
 # ------------------
 
-# include js, css files in header of desk.html
-# app_include_css = ["ceramic.bundle.css"]
-app_include_js = ["ceramic.bundle.js"]
+#NewV16: 'ceramic.bundle.js' contains legacy v12 UI overrides (page.js, navbar.html, control.js, taxes_and_totals.js) that break Frappe v16 Desk rendering; commented out to fix blank view
+# app_include_js = ["ceramic.bundle.js"]
 
 # include js, css files in header of web template
 # web_include_css = "/assets/ceramic/css/ceramic.css"
@@ -313,7 +313,8 @@ doctype_js = {
     "Quotation": "public/js/doctype_js/quotation.js",
     "Customer": "public/js/doctype_js/customer.js",
     "User": "public/js/doctype_js/user.js",
-    "Bank Statement Transaction Entry": "public/js/doctype_js/bank_statement_transaction_entry.js",
+#NewV16: 'Bank Statement Transaction Entry' doctype was removed in ERPNext v13+ and does not exist in v16
+    # "Bank Statement Transaction Entry": "public/js/doctype_js/bank_statement_transaction_entry.js",
     "Contact": "public/js/doctype_js/contact.js",
     "Contract": "public/js/doctype_js/contract.js",
 }

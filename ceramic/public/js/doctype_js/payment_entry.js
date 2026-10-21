@@ -1,6 +1,8 @@
 //import {allocate_party_amount_against_ref_docs} from 'erpnext.accounts.doctype.payment_entry.payment_entry.js'
 //frappe.require("erpnext/erpnext/accounts/doctype/payment_entry/payment_entry.js");
 
+//NewV16: In Frappe v16, top-level this.frm is undefined at script evaluation time causing TypeError. Party query moved to form setup hook.
+/*
 this.frm.cscript.onload = function (frm) {	
 	this.frm.set_query("party", function (doc) {
 		if (doc.party_type == "Customer" || doc.party_type == "Supplier") {
@@ -12,8 +14,21 @@ this.frm.cscript.onload = function (frm) {
 		};
 	});
 }
+*/
 
 frappe.ui.form.on('Payment Entry', {
+	//NewV16: Setup field queries using standard frm.set_query in setup hook
+	setup: function(frm) {
+		frm.set_query("party", function (doc) {
+			if (doc.party_type == "Customer" || doc.party_type == "Supplier") {
+				return {
+					filters: {
+						"disabled": 0
+					}
+				};
+			}
+		});
+	},
 	onload: function(frm){
 		if (frappe.user_roles.includes('Accounts Manager')) {
             cur_frm.set_df_property("reference_no", "allow_on_submit", 1);

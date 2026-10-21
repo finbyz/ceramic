@@ -9,6 +9,8 @@
 // 	}
 // };
 
+//NewV16: In Frappe v16, top-level this.frm and cur_frm.fields_dict are undefined at script evaluation time causing TypeError. Queries moved to form setup hook below.
+/*
 cur_frm.fields_dict.company.get_query = function (doc) {
 	return {
 		filters: {
@@ -64,7 +66,62 @@ this.frm.cscript.onload = function (frm) {
 		return { query: "ceramic.controllers.queries.new_customer_query" }
 	});
 }
+*/
+
 frappe.ui.form.on('Primary Customer Payment', {
+	//NewV16: Setup field queries using standard frm.set_query in setup hook
+	setup: function(frm) {
+		frm.set_query("company", function (doc) {
+			return {
+				filters: {
+					"authority": "Unauthorized"
+				}
+			};
+		});
+		frm.set_query("paid_from", function (doc) {
+			return {
+				filters: {
+					"company": doc.company,
+					"is_group": 0,
+					"account_type": 'Payable'
+				}
+			};
+		});
+		frm.set_query("paid_to", function (doc) {
+			return {
+				filters:[
+					["company", '=', doc.company],
+					["is_group", '=', 0],
+					['account_type', 'in', ['Bank', 'Cash']]
+				]
+			};
+		});
+		frm.set_query("mode_of_payment", function (doc) {
+			return {
+				filters: [
+					["authority", '!=', "Authorized"]
+				]
+			};
+		});
+		frm.set_query("cost_center", "deductions", function(doc, cdt, cdn) {
+			return {
+				filters: [
+					["company", '=', doc.company]
+				]
+			};
+		});
+		frm.set_query("account", "deductions", function(doc, cdt, cdn) {
+			return {
+				filters: [
+					["company", '=', doc.company],
+					["is_group", '=', 0]
+				]
+			};
+		});
+		frm.set_query("primary_customer", function (doc) {
+			return { query: "ceramic.controllers.queries.new_customer_query" };
+		});
+	},
 	 refresh: function(frm) {
 		frm.events.hide_unhide_fields(frm);
 		//frm.trigger('mode_of_payment')

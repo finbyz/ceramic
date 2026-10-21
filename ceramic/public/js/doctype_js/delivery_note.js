@@ -1,3 +1,5 @@
+//NewV16: Overwriting standard DeliveryNoteController breaks ERPNext v16 form rendering, and top-level this.frm.cscript.onload / cur_frm.fields_dict throw TypeError because this and cur_frm are not initialized when the script loads. All custom queries moved to form setup hook below.
+/*
 cur_frm.fields_dict.items.grid.get_field("item_code").get_query = function(doc,cdt,cdn) {
 	let d = locals[cdt][cdn];
 	if(cur_frm.doc.authority == "Authorized"){
@@ -259,7 +261,75 @@ cur_frm.fields_dict.items.grid.get_field("item_series").get_query = function (do
 		}
 	}
 }
+*/
+
 frappe.ui.form.on('Delivery Note', {
+	//NewV16: Setup field queries using standard frm.set_query in setup hook
+	setup: function(frm) {
+		frm.set_query("customer_address", function () {
+			return {
+				query: "frappe.contacts.doctype.address.address.address_query",
+				filters: { link_doctype: "Customer", link_name: frm.doc.customer }
+			};
+		});
+		frm.set_query("batch_no", "items", function (doc, cdt, cdn) {
+			let d = locals[cdt][cdn];
+			if (d && d.item_code && d.warehouse) {
+				return {
+					query: "ceramic.query.get_batch_no",
+					filters: {
+						'item_code': d.item_code,
+						'company': doc.company,
+						'warehouse': d.warehouse
+					}
+				};
+			}
+		});
+		frm.set_query("item_code", "items", function (doc) {
+			let filters = [['is_sales_item', '=', 1]];
+			if (doc.authority == "Authorized") {
+				filters.push(['item_series', 'not in', [null, '']]);
+			} else if (doc.authority) {
+				filters.push(['item_series', 'in', [null, '']]);
+			}
+			return {
+				query: "erpnext.controllers.queries.item_query",
+				filters: filters
+			};
+		});
+		frm.set_query("warehouse", "items", function (doc, cdt, cdn) {
+			let d = locals[cdt][cdn];
+			if (d && d.batch_no) {
+				return {
+					query: "ceramic.query.get_warehouse",
+					filters: {
+						'batch_no': d.batch_no,
+						'item_code': d.item_code
+					}
+				};
+			}
+		});
+		frm.set_query("customer", function (doc) {
+			return {
+				query: "erpnext.controllers.queries.customer_query",
+				filters: { disabled: 0 }
+			};
+		});
+		frm.set_query("invoice_company", function (doc) {
+			return {
+				filters: {
+					authority: 'Authorized'
+				}
+			};
+		});
+		frm.set_query("item_series", "items", function (doc) {
+			return {
+				filters: {
+					authority: 'Authorized'
+				}
+			};
+		});
+	},
 	onload: function (frm) {
 		frm.ignore_doctypes_on_cancel_all = ["Sales Invoice", "Purchase Invoice"];
 		if (frm.doc__islocal) {

@@ -1,3 +1,5 @@
+//NewV16: Overwriting standard SalesInvoiceController breaks ERPNext v16 form rendering, and top-level this.frm.cscript.onload / cur_frm.fields_dict throw TypeError because this and cur_frm are not initialized when the script loads. All custom queries have been moved to the form setup handler below, and old code is commented out.
+/*
 erpnext.accounts.SalesInvoiceController = class SalesInvoiceController extends erpnext.selling.SellingController {
     refresh(doc, dt, dn) {
         const me = this;
@@ -164,7 +166,55 @@ cur_frm.fields_dict.set_warehouse.get_query = function(doc) {
         }
     }
 };
+*/
+
 frappe.ui.form.on('Sales Invoice', {
+    //NewV16: Setup field queries using standard frm.set_query API inside form setup hook
+    setup: function(frm) {
+        frm.set_query("item_code", "items", function(doc) {
+            return {
+                query: "erpnext.controllers.queries.item_query",
+                filters: [
+                    ['is_sales_item', '=', 1],
+                    ['authority', 'in', ['', doc.authority]]
+                ]
+            };
+        });
+        frm.set_query("customer", function(doc) {
+            return {
+                query: "erpnext.controllers.queries.customer_query",
+                filters: {
+                    "disabled": 0
+                }
+            };
+        });
+        frm.set_query("shipping_address_name", function() {
+            return {
+                query: "frappe.contacts.doctype.address.address.address_query",
+                filters: { link_doctype: "Customer" }
+            };
+        });
+        frm.set_query("customer_address", function() {
+            return {
+                query: "frappe.contacts.doctype.address.address.address_query",
+                filters: { link_doctype: "Customer" }
+            };
+        });
+        frm.set_query("warehouse", "items", function(doc) {
+            return {
+                filters: {
+                    "company": doc.company,
+                }
+            };
+        });
+        frm.set_query("set_warehouse", function(doc) {
+            return {
+                filters: {
+                    "company": doc.company
+                }
+            };
+        });
+    },
    
     refresh: function(frm) {
 		if (frm.doc.authority == "Unauthorized" && frm.doc.docstatus == 1){
@@ -226,8 +276,16 @@ frappe.ui.form.on('Sales Invoice', {
         // if (frm.doc.amended_from && frm.doc.__islocal && frm.doc.docstatus == 0){
         // 	frm.set_value("si_ref", "");
         // }
-        if (cur_frm.doc.company) {
-            frappe.db.get_value("Company", cur_frm.doc.company, 'company_series', (r) => {
+        //NewV16: Use frm parameter instead of global cur_frm to prevent undefined reference errors
+        // if (cur_frm.doc.company) {
+        //     frappe.db.get_value("Company", cur_frm.doc.company, 'company_series', (r) => {
+        //         if(frm.doc.company_series != r.company_series){
+        //             frm.set_value('company_series', r.company_series);
+        //         }
+        //     });
+        // }
+        if (frm.doc.company) {
+            frappe.db.get_value("Company", frm.doc.company, 'company_series', (r) => {
                 if(frm.doc.company_series != r.company_series){
                     frm.set_value('company_series', r.company_series);
                 }
@@ -240,7 +298,8 @@ frappe.ui.form.on('Sales Invoice', {
 
         // user roles
         // if (frappe.user_roles.includes('Company Admin')) {
-            cur_frm.set_df_property("primary_customer", "allow_on_submit", 1);
+            // cur_frm.set_df_property("primary_customer", "allow_on_submit", 1);
+            frm.set_df_property("primary_customer", "allow_on_submit", 1);
         // } else {
         //     cur_frm.set_df_property("primary_customer", "allow_on_submit", 0);
         // }

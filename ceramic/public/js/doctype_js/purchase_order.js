@@ -1,3 +1,5 @@
+//NewV16: Overwriting standard PurchaseOrderController breaks ERPNext v16 form rendering, and top-level this.frm.cscript.onload / cur_frm.fields_dict throw TypeError because this and cur_frm are not initialized when the script loads. All custom queries moved to form setup hook below.
+/*
 erpnext.buying.PurchaseOrderController = class PurchaseOrderController extends erpnext.buying.BuyingController {
 	calculate_taxes() {
 		var me = this;
@@ -125,7 +127,27 @@ this.frm.cscript.onload = function (frm) {
 		}
 	});
 }
+*/
+
 frappe.ui.form.on('Purchase Order', {
+	//NewV16: Setup field queries using standard frm.set_query in setup hook
+	setup: function(frm) {
+		frm.set_query("taxes_and_charges", function(doc) {
+			return {
+				filters: {
+					"company": doc.company
+				}
+			};
+		});
+		frm.set_query("item_code", "items", function (doc) {
+			return {
+				query: "erpnext.controllers.queries.item_query",
+				filters: [
+					['is_purchase_item', '=', 1],
+				]
+			};
+		});
+	},
 	transaction_date:function(frm){
 		frm.doc.schedule_date = frm.doc.transaction_date
 		frm.refresh()
@@ -150,16 +172,22 @@ frappe.ui.form.on('Purchase Order', {
 		})
 		
 	},
-	make_purchase_invoice: function() {
+	make_purchase_invoice: function(frm) {
 		frappe.model.open_mapped_doc({
 			method: "ceramic.ceramic.doc_events.purchase_order.make_purchase_invoice",
-			frm: cur_frm
+			frm: frm || cur_frm
 		})
 	},
 	refresh: function(frm){
 		if (frm.doc.__islocal){
-			if (cur_frm.doc.company){
-				frappe.db.get_value("Company", cur_frm.doc.company, 'company_series',(r) => {
+			//NewV16: Use frm instead of cur_frm
+			// if (cur_frm.doc.company){
+			// 	frappe.db.get_value("Company", cur_frm.doc.company, 'company_series',(r) => {
+			// 		frm.set_value('company_series', r.company_series);
+			// 	});
+			// }
+			if (frm.doc.company){
+				frappe.db.get_value("Company", frm.doc.company, 'company_series',(r) => {
 					frm.set_value('company_series', r.company_series);
 				});
 			}
