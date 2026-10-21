@@ -14,4 +14,4 @@ dynamic = ["version"]          # ← now inside [project]
 frappe = ">=16.0.0,<17.0.0"
 
 [tool.flit.module]
-name = "dfp_external_storage"
+name = "ceramic"
