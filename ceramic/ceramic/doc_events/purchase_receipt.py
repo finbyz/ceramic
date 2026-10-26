@@ -9,7 +9,10 @@ from erpnext.accounts.party import get_party_account
 
 def before_validate(self, method):
 	for item in self.items:
-		item.discounted_amount = item.discounted_rate * item.real_qty
+		#NewV16: Safely access discounted_rate and real_qty using .get() to prevent AttributeError when fields are None or absent
+		# item.discounted_amount = item.discounted_rate * item.real_qty
+		# item.discounted_net_amount = item.discounted_amount
+		item.discounted_amount = flt(item.get("discounted_rate") or 0.0) * flt(item.get("real_qty") or 0.0)
 		item.discounted_net_amount = item.discounted_amount
 
 def get_invoiced_qty_map(purchase_receipt):

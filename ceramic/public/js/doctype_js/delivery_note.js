@@ -227,8 +227,12 @@ this.frm.cscript.onload = function (frm) {
 			}
 		}
 	});
+	//NewV16: In Frappe v16, customer_query is in ceramic.controllers.queries
+	// this.frm.set_query("customer", function (doc) {
+	// 	return { query: "erpnext.controllers.queries.customer_query" }
+	// });
 	this.frm.set_query("customer", function (doc) {
-		return { query: "erpnext.controllers.queries.customer_query" }
+		return { query: "ceramic.controllers.queries.customer_query" }
 	});
 }
 // cur_frm.fields_dict.taxes_and_charges.get_query = function (doc) {
@@ -309,9 +313,16 @@ frappe.ui.form.on('Delivery Note', {
 				};
 			}
 		});
+		//NewV16: In Frappe v16, customer_query is in ceramic.controllers.queries
+		// frm.set_query("customer", function (doc) {
+		// 	return {
+		// 		query: "erpnext.controllers.queries.customer_query",
+		// 		filters: { disabled: 0 }
+		// 	};
+		// });
 		frm.set_query("customer", function (doc) {
 			return {
-				query: "erpnext.controllers.queries.customer_query",
+				query: "ceramic.controllers.queries.customer_query",
 				filters: { disabled: 0 }
 			};
 		});

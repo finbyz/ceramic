@@ -1200,11 +1200,18 @@ this.frm.cscript.onload = function (frm) {
     };
   });
 
+  //NewV16: In Frappe v16, customer_query is provided by ceramic.controllers.queries.customer_query
+  // this.frm.set_query("customer", function (doc) {
+  //   return { query: "erpnext.controllers.queries.customer_query" };
+  // });
+  // this.frm.set_query("primary_customer", function (doc) {
+  //   return { query: "erpnext.controllers.queries.customer_query" };
+  // });
   this.frm.set_query("customer", function (doc) {
-    return { query: "erpnext.controllers.queries.customer_query" };
+    return { query: "ceramic.controllers.queries.customer_query" };
   });
   this.frm.set_query("primary_customer", function (doc) {
-    return { query: "erpnext.controllers.queries.customer_query" };
+    return { query: "ceramic.controllers.queries.customer_query" };
   });
 };
 cur_frm.fields_dict.taxes_and_charges.fet_query = function (doc) {
@@ -1244,9 +1251,16 @@ cur_frm.set_query("company", function () {
 frappe.ui.form.on("Sales Order", {
   //NewV16: Setup field queries using standard frm.set_query API inside form setup hook
   setup: function (frm) {
+    //NewV16: In Frappe v16, customer_query is in ceramic.controllers.queries
+    // frm.set_query("customer", function () {
+    //   return {
+    //     query: "erpnext.controllers.queries.customer_query",
+    //     filters: { disabled: 0 },
+    //   };
+    // });
     frm.set_query("customer", function () {
       return {
-        query: "erpnext.controllers.queries.customer_query",
+        query: "ceramic.controllers.queries.customer_query",
         filters: { disabled: 0 },
       };
     });
@@ -1268,9 +1282,16 @@ frappe.ui.form.on("Sales Order", {
         filters: [["is_sales_item", "=", 1]],
       };
     });
+    //NewV16: In Frappe v16, customer_query is in ceramic.controllers.queries
+    // frm.set_query("primary_customer", function (doc) {
+    //   return {
+    //     query: "erpnext.controllers.queries.customer_query",
+    //     filters: { is_primary_customer: 1 },
+    //   };
+    // });
     frm.set_query("primary_customer", function (doc) {
       return {
-        query: "erpnext.controllers.queries.customer_query",
+        query: "ceramic.controllers.queries.customer_query",
         filters: { is_primary_customer: 1 },
       };
     });
@@ -1810,6 +1831,7 @@ frappe.ui.form.on("Sales Order", {
           frm.set_value("primary_customer", r.message.primary_customer);
         });
 
+      //NewV16: promotional_scheme_applicable synced to DB schema; fetch from Customer to Sales Order
       frappe.db
         .get_value(
           "Customer",
@@ -1817,10 +1839,12 @@ frappe.ui.form.on("Sales Order", {
           "promotional_scheme_applicable"
         )
         .then(function (r) {
-          frm.set_value(
-            "promotional_scheme_applicable",
-            r.message.promotional_scheme_applicable
-          );
+          if (r && r.message) {
+            frm.set_value(
+              "promotional_scheme_applicable",
+              r.message.promotional_scheme_applicable
+            );
+          }
         });
       // if (!frm.doc.primary_customer) {
       //   setTimeout(function () {

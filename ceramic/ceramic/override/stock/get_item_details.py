@@ -107,8 +107,11 @@ def get_item_details(args, doc=None, for_validate=False, overwrite_warehouse=Tru
         args['transaction_date'] = doc.get('transaction_date')
 
     get_item_tax_template(args, item, out)
-    out["item_tax_rate"] = get_item_tax_map(args.company, args.get("item_tax_template") if out.get("item_tax_template") is None
-                                            else out.get("item_tax_template"), as_json=True)
+    #NewV16: In ERPNext v16, get_item_tax_map requires keyword-only arguments doc=..., tax_template=...
+    # out["item_tax_rate"] = get_item_tax_map(args.company, args.get("item_tax_template") if out.get("item_tax_template") is None
+    #                                         else out.get("item_tax_template"), as_json=True)
+    _tax_tmpl = args.get("item_tax_template") if out.get("item_tax_template") is None else out.get("item_tax_template")
+    out["item_tax_rate"] = get_item_tax_map(doc=doc or args, tax_template=_tax_tmpl, as_json=True)
 
     get_party_item_code(args, item, out)
 

@@ -9,10 +9,19 @@ from erpnext.stock.doctype.item.item import get_item_defaults
 from erpnext.setup.doctype.item_group.item_group import get_item_group_defaults
 
 
+#NewV16: Safely access discounted_rate and real_qty using .get() to prevent AttributeError when custom fields do not exist or are null
+# def before_validate(self, method):
+# 	for item in self.items:
+# 		item.discounted_amount = (item.discounted_rate or 0.0) * (item.real_qty or 0.0)
+# 		item.discounted_net_amount = item.discounted_amount
 def before_validate(self, method):
 	for item in self.items:
-		item.discounted_amount = (item.discounted_rate or 0.0) * (item.real_qty or 0.0)
-		item.discounted_net_amount = item.discounted_amount
+		discounted_rate = flt(item.get("discounted_rate") or 0.0)
+		real_qty = flt(item.get("real_qty") or 0.0)
+		if hasattr(item, "discounted_amount") or "discounted_amount" in item.as_dict():
+			item.discounted_amount = discounted_rate * real_qty
+		if hasattr(item, "discounted_net_amount") or "discounted_net_amount" in item.as_dict():
+			item.discounted_net_amount = flt(item.get("discounted_amount") or 0.0)
 	
 def on_submit(self, method):
 	check_rate_qty(self)

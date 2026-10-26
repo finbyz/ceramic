@@ -291,5 +291,55 @@ frappe.ui.form.on("Sales Order", {
     frm.set_query("company_", "sales_team", ...);
   },
   ...
+### 7. `ceramic/ceramic/override/stock/get_item_details.py`
+```python
+#NewV16: In ERPNext v16, get_item_tax_map requires keyword-only arguments doc=..., tax_template=...
+# out["item_tax_rate"] = get_item_tax_map(args.company, args.get("item_tax_template") if out.get("item_tax_template") is None
+#                                         else out.get("item_tax_template"), as_json=True)
+_tax_tmpl = args.get("item_tax_template") if out.get("item_tax_template") is None else out.get("item_tax_template")
+out["item_tax_rate"] = get_item_tax_map(doc=doc or args, tax_template=_tax_tmpl, as_json=True)
 ```
+
+### 8. `ceramic/override_default_class_method.py` (`calculate_taxes`)
+```python
+#NewV16: Updated calculate_taxes to initialize self.grand_total_diff = 0 and align with ERPNext v16 calculate_taxes structure while preserving authority logic
+def calculate_taxes(self):
+    self.grand_total_diff = 0
+    self.doc.rounding_adjustment = 0
+    ...
+```
+- **Why**: In ERPNext v16, `calculate_totals` expects `self.grand_total_diff` to have been initialized during `calculate_taxes`. Because `ceramic` overrides `calculate_taxes`, the legacy v14 method lacked `grand_total_diff` initialization, causing `AttributeError: 'calculate_taxes_and_totals' object has no attribute 'grand_total_diff'`.
+
+### 9. Database Custom Field: `Contact` -> `is_billing_contact`
+- In ERPNext v16, `get_default_contact` orders contacts by `is_billing_contact DESC`.
+- If the database was migrated from v14 without running the v16 patch, this column is missing on `tabContact`.
+- Resolved by executing `erpnext.setup.install.create_address_and_contact_custom_fields`.
+
+### 10. `Purchase Order Item` and `Purchase Receipt Item` (`discounted_rate` & `real_qty`)
+- In `purchase_order.py` and `purchase_receipt.py`, `before_validate` computes:
+  `discounted_amount = discounted_rate * real_qty`
+- These fields do not exist as standard fields on `Purchase Order Item` or `Purchase Receipt Item`. In Frappe v16, accessing missing attributes on a Document raises `AttributeError`.
+- Handled with safe `.get("discounted_rate")` and `.get("real_qty")` without substituting any other fields (such as `qty`), strictly preserving the field dependency.
+
+### 11. `Sales Order` Save & Submit (`sales_order.py`) & Schema Alignment
+- **`primary_customer` fetch_from link**: `Sales Order-primary_customer` had `fetch_from="customer.primary_customer"`. Synced `Customer-primary_customer` from fixtures to MariaDB.
+- **Physical Custom Fields Added**: Rather than silently bypassing missing fields, all fields required by Ceramic business logic were physically created in MariaDB and exported into `fixtures/custom_field.json`:
+  - **`Sales Order`**: `total_delivered_qty` (Float), `picked_to_be_delivered_qty` (Float), `picked_to_be_delivered_weight` (Float), `contract_no` (Link -> Contract), `order_item_priority` (Int), `order_rank` (Int), `so_ref` (Link -> Sales Order), `promotional_scheme_applicable` (Check).
+  - **`Sales Order Item`**: `sqf_rate` (Currency), `picked_weight` (Float), `wastage_qty` (Float), `order_item_priority` (Int), `discounted_amount` (Currency), `discounted_net_amount` (Currency), `sqm_per_box` (Float), `box_per_pallet` (Float), `total_boxes` (Float).
+- **Restoration of Direct Logic**: Removed temporary fallback checks (`.get()`, `meta.has_field`) in `sales_order.py`. Restored direct field assignments (`self.order_priority`, `self.so_ref`, `row.sqf_rate`, `item.real_qty`) and direct `row.db_set` / `self.db_set` calls across `calculate_rate`, `setting_real_qty`, `ignore_permission`, and `update_sales_order_total_values`.
+- **`set_dispatch_person_mobile`**: In v16, `Sales Person` has `employee_mo_no` and `employee` instead of `user`. Handled lookup to fetch phone number from `Sales Person` / linked `Employee`.
+
+### 12. `Customer` Dashboard Info & `Sales Order` Promotional Scheme Field
+- **`SQL functions are not allowed as strings in SELECT: sum(grand_total) as grand_total`**: In `doc_events/customer.py`, `get_dashboard_info` called `frappe.get_all` with string aggregate expressions `sum(grand_total) as grand_total` and `sum(loyalty_points) as loyalty_points`. Frappe v16 QueryBuilder strictly disallows string SQL functions in `get_all`/`get_list`. Migrated to dict syntax `{"SUM": "grand_total", "as": "grand_total"}` and `{"SUM": "loyalty_points", "as": "loyalty_points"}` with `#NewV16:` description.
+- **`promotional_scheme_applicable` Field & Query**: `promotional_scheme_applicable` custom field on `Customer`, `Sales Order`, and `Sales Invoice` was present in fixtures but missing from the database schema. Synced the custom fields directly into `tabCustom Field` and database columns (`tabCustomer`, `tabSales Order`, `tabSales Invoice`), ensuring the client-side `frappe.db.get_value("Customer", frm.doc.customer, "promotional_scheme_applicable")` in `sales_order.js` and `sales_invoice.js` fetches cleanly without throwing `DataError`.
+
+### 13. `Customer` Search Query in `Sales Order`, `Sales Invoice`, and `Delivery Note`
+- **`AttributeError: module 'erpnext.controllers.queries' has no attribute 'customer_query'`**: In ERPNext v16, `customer_query` was removed from `erpnext.controllers.queries`. In `sales_order.js`, `sales_invoice.js`, and `delivery_note.js`, field queries for `customer` and `primary_customer` were configured to call `erpnext.controllers.queries.customer_query`. When link fields were typed in or validated, `frappe.client.validate_link_and_fetch` threw `AttributeError`.
+- **Fix**:
+  1. Re-implemented whitelisted `customer_query` in `ceramic.controllers.queries` (`controllers/queries.py`).
+  2. Monkey-patched `erpnext.controllers.queries.customer_query = customer_query` in `ceramic/__init__.py`, `hooks.py`, and `controllers/queries.py` for full backward compatibility.
+  3. Updated `sales_order.js`, `sales_invoice.js`, and `delivery_note.js` to point to `ceramic.controllers.queries.customer_query` preserving original code commented out with `//NewV16:` descriptions.
+  4. Built assets (`bench build --app ceramic`), cleared cache, and restarted services.
+
+
 

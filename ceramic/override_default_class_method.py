@@ -287,8 +287,10 @@ def get_current_tax_amount(self, item, tax, item_tax_map):
 			self.doc.get("taxes")[cint(tax.row_id) - 1].grand_total_for_current_item
 	elif tax.charge_type == "On Item Quantity":
 		current_tax_amount = tax_rate * item.stock_qty
-
-	self.set_item_wise_tax(item, tax, tax_rate, current_tax_amount)
+  
+	
+	# DM Changes Start: Added current_net_amount parameter to set_item_wise_tax method
+	self.set_item_wise_tax(item, tax, tax_rate, current_tax_amount,current_net_amount=item.net_amount, )
 
 	return current_tax_amount
 
@@ -337,27 +339,95 @@ def determine_exclusive_rate(self):
 
 			self._set_in_company_currency(item, ["net_rate", "net_amount"])
 
+#NewV16: Updated calculate_taxes to initialize self.grand_total_diff and align with ERPNext v16 calculate_taxes structure while preserving authority logic
+# def calculate_taxes(self):
+# 	self.doc.rounding_adjustment = 0
+# 	# maintain actual tax rate based on idx
+# 	actual_tax_dict = dict([[tax.idx, flt(tax.tax_amount, tax.precision("tax_amount"))]
+# 		for tax in self.doc.get("taxes") if tax.charge_type == "Actual"])
+# 
+# 	for n, item in enumerate(self.doc.get("items")):
+# 		item_tax_map = self._load_item_tax_rate(item.item_tax_rate)
+# 		for i, tax in enumerate(self.doc.get("taxes")):
+# 			# tax_amount represents the amount of tax for the current step
+# 			current_tax_amount = self.get_current_tax_amount(item, tax, item_tax_map)
+# 
+# 			# Adjust divisional loss to the last item
+# 			if tax.charge_type == "Actual":
+# 				actual_tax_dict[tax.idx] -= current_tax_amount
+# 				if n == len(self.doc.get("items")) - 1:
+# 					current_tax_amount += actual_tax_dict[tax.idx]
+# 
+# 			# accumulate tax amount into tax.tax_amount
+# 			if tax.charge_type != "Actual" and \
+# 				not (self.discount_amount_applied and self.doc.apply_discount_on=="Grand Total"):
+# 					tax.tax_amount += current_tax_amount
+# 
+# 			# store tax_amount for current item as it will be used for
+# 			# charge type = 'On Previous Row Amount'
+# 			tax.tax_amount_for_current_item = current_tax_amount
+# 
+# 			# set tax after discount
+# 			tax.tax_amount_after_discount_amount += current_tax_amount
+# 
+# 			current_tax_amount = self.get_tax_amount_if_for_valuation_or_deduction(current_tax_amount, tax)
+# 
+# 			# note: grand_total_for_current_item contains the contribution of
+# 			# item's amount, previously applied tax and the current tax on that item
+# 			if i==0:
+# 				# Finbyz Changes Start
+# 				if self.doc.authority == "Unauthorized":
+# 					tax.grand_total_for_current_item = flt(item.discounted_net_amount + current_tax_amount)
+# 				# Finbuz Changes End
+# 				else:
+# 					tax.grand_total_for_current_item = flt(item.net_amount + current_tax_amount)
+# 			else:
+# 				tax.grand_total_for_current_item = \
+# 					flt(self.doc.get("taxes")[i-1].grand_total_for_current_item + current_tax_amount)
+# 
+# 			# set precision in the last item iteration
+# 			if n == len(self.doc.get("items")) - 1:
+# 				self.round_off_totals(tax)
+# 				self.set_cumulative_total(i, tax)
+# 
+# 				self._set_in_company_currency(tax,
+# 					["total", "tax_amount", "tax_amount_after_discount_amount"])
+# 
+# 				# adjust Discount Amount loss in last tax iteration
+# 				if i == (len(self.doc.get("taxes")) - 1) and self.discount_amount_applied \
+# 					and self.doc.discount_amount and self.doc.apply_discount_on == "Grand Total":
+# 						self.doc.rounding_adjustment = flt(self.doc.grand_total
+# 							- flt(self.doc.discount_amount) - tax.total,
+# 							self.doc.precision("rounding_adjustment"))
+
 def calculate_taxes(self):
+	self.grand_total_diff = 0
 	self.doc.rounding_adjustment = 0
+
+	doc = self.doc
+	if not doc.get("taxes"):
+		return
+
 	# maintain actual tax rate based on idx
 	actual_tax_dict = dict([[tax.idx, flt(tax.tax_amount, tax.precision("tax_amount"))]
-		for tax in self.doc.get("taxes") if tax.charge_type == "Actual"])
+		for tax in doc.get("taxes") if tax.charge_type == "Actual"])
 
-	for n, item in enumerate(self.doc.get("items")):
+	items = getattr(self, "_items", None) or doc.get("items")
+	for n, item in enumerate(items):
 		item_tax_map = self._load_item_tax_rate(item.item_tax_rate)
-		for i, tax in enumerate(self.doc.get("taxes")):
+		for i, tax in enumerate(doc.get("taxes")):
 			# tax_amount represents the amount of tax for the current step
 			current_tax_amount = self.get_current_tax_amount(item, tax, item_tax_map)
 
 			# Adjust divisional loss to the last item
 			if tax.charge_type == "Actual":
 				actual_tax_dict[tax.idx] -= current_tax_amount
-				if n == len(self.doc.get("items")) - 1:
+				if n == len(items) - 1:
 					current_tax_amount += actual_tax_dict[tax.idx]
 
 			# accumulate tax amount into tax.tax_amount
 			if tax.charge_type != "Actual" and \
-				not (self.discount_amount_applied and self.doc.apply_discount_on=="Grand Total"):
+				not (self.discount_amount_applied and doc.apply_discount_on == "Grand Total"):
 					tax.tax_amount += current_tax_amount
 
 			# store tax_amount for current item as it will be used for
@@ -371,31 +441,53 @@ def calculate_taxes(self):
 
 			# note: grand_total_for_current_item contains the contribution of
 			# item's amount, previously applied tax and the current tax on that item
-			if i==0:
+			if i == 0:
 				# Finbyz Changes Start
-				if self.doc.authority == "Unauthorized":
+				if getattr(doc, "authority", None) == "Unauthorized":
 					tax.grand_total_for_current_item = flt(item.discounted_net_amount + current_tax_amount)
-				# Finbuz Changes End
+				# Finbyz Changes End
 				else:
 					tax.grand_total_for_current_item = flt(item.net_amount + current_tax_amount)
 			else:
 				tax.grand_total_for_current_item = \
-					flt(self.doc.get("taxes")[i-1].grand_total_for_current_item + current_tax_amount)
+					flt(doc.get("taxes")[i-1].grand_total_for_current_item + current_tax_amount)
 
-			# set precision in the last item iteration
-			if n == len(self.doc.get("items")) - 1:
-				self.round_off_totals(tax)
-				self.set_cumulative_total(i, tax)
+	discount_amount_applied = self.discount_amount_applied
+	if doc.apply_discount_on == "Grand Total" and (
+		discount_amount_applied or doc.discount_amount or doc.additional_discount_percentage
+	):
+		tax_amount_precision = doc.taxes[0].precision("tax_amount")
 
-				self._set_in_company_currency(tax,
-					["total", "tax_amount", "tax_amount_after_discount_amount"])
+		for i, tax in enumerate(doc.taxes):
+			if discount_amount_applied:
+				tax.tax_amount_after_discount_amount = flt(
+					tax.tax_amount_after_discount_amount, tax_amount_precision
+				)
 
-				# adjust Discount Amount loss in last tax iteration
-				if i == (len(self.doc.get("taxes")) - 1) and self.discount_amount_applied \
-					and self.doc.discount_amount and self.doc.apply_discount_on == "Grand Total":
-						self.doc.rounding_adjustment = flt(self.doc.grand_total
-							- flt(self.doc.discount_amount) - tax.total,
-							self.doc.precision("rounding_adjustment"))
+			self.set_cumulative_total(i, tax)
+
+		if not discount_amount_applied:
+			self.grand_total_for_distributing_discount = doc.taxes[-1].total
+		else:
+			self.grand_total_diff = flt(
+				self.grand_total_for_distributing_discount - doc.discount_amount - doc.taxes[-1].total,
+				doc.precision("grand_total"),
+			)
+
+	for i, tax in enumerate(doc.taxes):
+		self.round_off_totals(tax)
+		self._set_in_company_currency(
+			tax, ["tax_amount", "tax_amount_after_discount_amount", "net_amount"]
+		)
+
+		self.round_off_base_values(tax)
+		self.set_cumulative_total(i, tax)
+
+		self._set_in_company_currency(tax, ["total"])
+
+	if hasattr(self, "adjust_rounding_in_item_wise_tax_details"):
+		self.adjust_rounding_in_item_wise_tax_details()
+
 @frappe.whitelist()
 def get_transactions(self, arg=None):
 	doctypes = list(set(frappe.db.sql_list("""select parent

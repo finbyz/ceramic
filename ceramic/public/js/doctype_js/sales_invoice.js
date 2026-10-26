@@ -118,8 +118,12 @@ this.frm.cscript.onload = function(frm) {
             ]
         }
     });
+    //NewV16: In Frappe v16, customer_query is in ceramic.controllers.queries
+    // this.frm.set_query("customer", function(doc) {
+    //     return { query: "erpnext.controllers.queries.customer_query" }
+    // });
     this.frm.set_query("customer", function(doc) {
-        return { query: "erpnext.controllers.queries.customer_query" }
+        return { query: "ceramic.controllers.queries.customer_query" }
     });
 }
 
@@ -180,9 +184,18 @@ frappe.ui.form.on('Sales Invoice', {
                 ]
             };
         });
+        //NewV16: In Frappe v16, customer_query is in ceramic.controllers.queries
+        // frm.set_query("customer", function(doc) {
+        //     return {
+        //         query: "erpnext.controllers.queries.customer_query",
+        //         filters: {
+        //             "disabled": 0
+        //         }
+        //     };
+        // });
         frm.set_query("customer", function(doc) {
             return {
-                query: "erpnext.controllers.queries.customer_query",
+                query: "ceramic.controllers.queries.customer_query",
                 filters: {
                     "disabled": 0
                 }
@@ -1102,8 +1115,11 @@ frappe.ui.form.on('Sales Invoice', {
 			frappe.db.get_value("Customer", frm.doc.customer, 'old_customer').then(function(r) {
                 frm.set_value("old_customers", r.message.old_customer)
             })
+			//NewV16: promotional_scheme_applicable synced to DB schema; fetch from Customer to Sales Invoice
 			frappe.db.get_value("Customer", frm.doc.customer, 'promotional_scheme_applicable').then(function(r) {
-                frm.set_value("promotional_scheme_applicable", r.message.promotional_scheme_applicable)
+                if (r && r.message) {
+                    frm.set_value("promotional_scheme_applicable", r.message.promotional_scheme_applicable)
+                }
             })
 			// frappe.db.get_value("Customer", frm.doc.customer, 'submit_si_without_valid_contract').then(function(r) {
             //     frm.set_value("submit_si_without_valid_contract", r.message.submit_si_without_valid_contract)

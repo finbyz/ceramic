@@ -8,7 +8,8 @@ from frappe.model.utils import get_fetch_values
 from frappe.utils import flt
 from ceramic.ceramic.doc_events.sales_order import update_sales_order_total_values, calculate_rate, get_tax_template
 from ceramic.ceramic.doc_events.sales_invoice import validate_tax_template
-from erpnext.stock.doctype.serial_no.serial_no import get_delivery_note_serial_no
+# DM Changes
+# from erpnext.stock.doctype.serial_no.serial_no import get_delivery_note_serial_no
 from ceramic.api import company_authorization
 
 
@@ -42,7 +43,9 @@ def before_validate(self, method):
 	update_tax_paid_check_in_taxes(self)
 
 def get_address(self):
-	sync = frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled")
+    # Dm Changes
+	# sync = frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled")
+	sync = 0
 	if sync == "0":
 		if self.si_ref:
 			doc=frappe.get_doc("Sales Invoice",self.si_ref)
@@ -60,8 +63,10 @@ def validate(self, method):
 	if self._action == "submit":
 		validate_tax_template(self)
 	update_discounted_net_total(self)
-	calculate_totals(self)
-	remove_file_url(self)
+	calculate_totals(self) 
+	#dm changes
+	# remove_file_url(self)
+	
 	
 
 def validate_si_ref(self):
@@ -76,8 +81,9 @@ def validate_si_ref(self):
 		if customer != self.billing_customer:
 			frappe.throw("Please Select Correct Invoice, Wrong Customer Selected as Per Billing Customer.")
 
-		if primary_customer != self.customer and not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
-			frappe.throw("Please Select Correct Invoice, Wrong Primary Customer Selected.")
+		# dm changes
+		# if primary_customer != self.customer and not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+		# 	frappe.throw("Please Select Correct Invoice, Wrong Primary Customer Selected.")
 
 		if docstatus != 1:
 			frappe.throw("Please Select Correct Invoice, Selected Document is in Draft State.")
@@ -230,7 +236,7 @@ def before_submit(self, method):
 	if not self.final_weight:
 		frappe.throw(_('Final Weight is mandatory'), frappe.MandatoryError)
 	
-	validate_mobile_numbers(self, method)
+	# validate_mobile_numbers(self, method)
 	validate_taxes_and_charges(self)
 	validate_quantity(self, method)
 
@@ -295,14 +301,16 @@ def on_submit(self,method):
 		if item.against_sales_order:
 			update_sales_order_total_values(frappe.get_doc("Sales Order", item.against_sales_order))
 	validate_customer_sales_person(self)
-	validate_customer_link_contact(self)
+	#dm changes
+	# validate_customer_link_contact(self)
 	if self.si_ref:
 		frappe.db.set_value("Sales Invoice", self.si_ref, "verify_mobile_no", self.verify_mobile_no)
-	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):	
-		si_ref_validation(self)
-	sync = frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled")
-	if sync == "0":
-		change_rate_in_dn_and_so(self)
+	#dm changes
+	# if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):	
+	# 	si_ref_validation(self)
+	# sync = frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled")
+	# if sync == "0":
+	# 	change_rate_in_dn_and_so(self)
 	
 def validate_addresses(self):
 	if not self.shipping_address_name:
@@ -602,8 +610,9 @@ def create_invoice_test(source_name, target_doc=None):
 		target_doc.qty = to_make_invoice_qty_map[source_doc.name]
 
 		if source_doc.serial_no and source_parent.per_billed > 0:
-			target_doc.serial_no = get_delivery_note_serial_no(source_doc.item_code,
-				target_doc.qty, source_parent.name)
+			target_doc.serial_no = ""
+			# target_doc.serial_no = get_delivery_note_serial_no(source_doc.item_code,
+			# 	target_doc.qty, source_parent.name)
 
 	def get_pending_qty(item_row):
 		pending_qty = item_row.qty - invoiced_qty_map.get(item_row.name, 0)
@@ -886,15 +895,16 @@ def validate_customer_sales_person(self):
     #     frappe.throw(_('Mention a Sales Person in Customer {} for company {}').format(self.customer, self.company))
 
 
-def validate_customer_link_contact(self):
-	if not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
-	# doc = frappe.get_doc("Dynamic Link")
-		link = frappe.db.exists("Dynamic Link", {
-					"link_name": self.customer,
-					"parenttype":'Contact'
-				})
-		if not link:
-			frappe.throw("Mention a Contact in customer {}".format(self.customer))
+#dm changes
+# def validate_customer_link_contact(self):
+# 	if not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+# 	# doc = frappe.get_doc("Dynamic Link")
+# 		link = frappe.db.exists("Dynamic Link", {
+# 					"link_name": self.customer,
+# 					"parenttype":'Contact'
+# 				})
+# 		if not link:
+# 			frappe.throw("Mention a Contact in customer {}".format(self.customer))
 
 def change_rate_in_dn_and_so(self):
 	for row in self.items:
@@ -906,10 +916,10 @@ def change_rate_in_dn_and_so(self):
 			so_row.db_set("rate", 1)
 			so_row.db_set("sqf_rate", 0)
 
-def check_payment_terms(self):
-	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
-		if not self.payment_terms_template:
-			frappe.throw("Payment Terms Template is Mandatory.")
+# def check_payment_terms(self):
+# 	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+# 		if not self.payment_terms_template:
+# 			frappe.throw("Payment Terms Template is Mandatory.")
 
 def si_ref_validation(self):
 	si_date = frappe.db.get_value("Sales Invoice", self.si_ref, "posting_date")
@@ -920,10 +930,10 @@ def si_ref_validation(self):
 		else:
 			frappe.throw('Sales Invoice Date and Delivery Note Date must be a same.')
 	
-def remove_file_url(self):
-	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
-		for row in self.items:
-			row.image = None
+# def remove_file_url(self):
+# 	if frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+# 		for row in self.items:
+# 			row.image = None
 
 def link_dn_to_si_ref(self):
 	if self.si_ref:
@@ -962,23 +972,25 @@ def normalize_mobile_number(mobile):
 	# Remove non-numeric characters and leading zeros
 	return ''.join(filter(str.isdigit, mobile.lstrip('0')))
 
-def validate_mobile_numbers(self, method):
-	if not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
-	# Check if both fields have values
-		if self.contact_mobile and self.verify_mobile_no:
-			# Normalize mobile numbers
-			normalized_mobile_no = normalize_mobile_number(self.contact_mobile)
-			normalized_verify_mobile_no = normalize_mobile_number(self.verify_mobile_no)
+# Dm changes
 
-			# Check if the last 10 digits match
-			last_10_digits_mobile_no = normalized_mobile_no[-10:]
-			last_10_digits_verify_mobile_no = normalized_verify_mobile_no[-10:]
+# def validate_mobile_numbers(self, method):
+# 	if not frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+# 	# Check if both fields have values
+# 		if self.contact_mobile and self.verify_mobile_no:
+# 			# Normalize mobile numbers
+# 			normalized_mobile_no = normalize_mobile_number(self.contact_mobile)
+# 			normalized_verify_mobile_no = normalize_mobile_number(self.verify_mobile_no)
 
-			# Check if the last 10 digits match or if the numbers are exactly the same
-			if last_10_digits_mobile_no != last_10_digits_verify_mobile_no and \
-					not (normalized_mobile_no.startswith('0') and
-						normalized_verify_mobile_no == normalized_mobile_no[1:]):
-				if not self.submit_dn_without_matching_mobile_no:
-					frappe.throw(_("Last 10 digits of mobile numbers do not match. Please ensure they are the same."), title="Validation Error")	
-				else:
-					frappe.msgprint(_("Mobile numbers do not match. You have Submitted this Document without Matching Mobile Nos."))
+# 			# Check if the last 10 digits match
+# 			last_10_digits_mobile_no = normalized_mobile_no[-10:]
+# 			last_10_digits_verify_mobile_no = normalized_verify_mobile_no[-10:]
+
+# 			# Check if the last 10 digits match or if the numbers are exactly the same
+# 			if last_10_digits_mobile_no != last_10_digits_verify_mobile_no and \
+# 					not (normalized_mobile_no.startswith('0') and
+# 						normalized_verify_mobile_no == normalized_mobile_no[1:]):
+# 				if not self.submit_dn_without_matching_mobile_no:
+# 					frappe.throw(_("Last 10 digits of mobile numbers do not match. Please ensure they are the same."), title="Validation Error")	
+# 				else:
+# 					frappe.msgprint(_("Mobile numbers do not match. You have Submitted this Document without Matching Mobile Nos."))

@@ -50,6 +50,11 @@ from erpnext.stock.doctype.delivery_note.delivery_note import DeliveryNote
 
 Customer.load_dashboard_info = override_load_dashboard_info
 DeliveryNote.validate = delivery_validate
+
+#NewV16: In ERPNext v16, customer_query was removed from erpnext.controllers.queries; attach our whitelisted implementation to avoid AttributeError during link queries
+import erpnext.controllers.queries
+from ceramic.controllers.queries import customer_query
+erpnext.controllers.queries.customer_query = customer_query
 # import erpnext
 # from ceramic.ceramic.doc_events.sales_order import make_delivery_note as so_mk_dn
 # from ceramic.ceramic.doc_events.sales_order import make_pick_list as so_mk_pl

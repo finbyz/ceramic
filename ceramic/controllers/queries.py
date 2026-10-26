@@ -88,3 +88,54 @@ def new_customer_query(doctype, txt, searchfield, start, page_len, filters):
 			'start': start,
 			'page_len': page_len
 		})
+
+
+#NewV16: In ERPNext v16, customer_query was removed from erpnext.controllers.queries; re-implemented and monkey-patched for v16 desk link search compatibility
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def customer_query(doctype, txt, searchfield, start, page_len, filters, as_dict=False, **kwargs):
+	conditions = []
+	cust_master_name = frappe.defaults.get_user_default("cust_master_name")
+
+	if cust_master_name == "Customer Name":
+		fields = ["name", "customer_group", "territory"]
+	else:
+		fields = ["name", "customer_name", "customer_group", "territory"]
+
+	fields = get_fields("Customer", fields)
+
+	searchfields = frappe.get_meta("Customer").get_search_fields()
+	searchfields = [field for field in searchfields if field]
+	if searchfield and searchfield not in searchfields:
+		searchfields.append(searchfield)
+	scond = " or ".join([field + " like %(txt)s" for field in searchfields])
+
+	return frappe.db.sql(
+		"""select {fields} from `tabCustomer`
+		where docstatus < 2
+			and ({scond}) and disabled=0
+			{fcond} {mcond}
+		order by
+			(case when locate(%(_txt)s, name) > 0 then locate(%(_txt)s, name) else 99999 end),
+			(case when locate(%(_txt)s, customer_name) > 0 then locate(%(_txt)s, customer_name) else 99999 end),
+			idx desc,
+			name, customer_name
+		limit %(page_len)s offset %(start)s""".format(
+			**{
+				"fields": ", ".join(fields),
+				"scond": scond,
+				"mcond": get_match_cond(doctype),
+				"fcond": get_filters_cond(doctype, filters, conditions).replace("%", "%%"),
+			}
+		),
+		{
+			"txt": "%%%s%%" % txt,
+			"_txt": txt.replace("%", ""),
+			"start": start,
+			"page_len": page_len,
+		},
+		as_dict=as_dict,
+	)
+
+import erpnext.controllers.queries
+erpnext.controllers.queries.customer_query = customer_query

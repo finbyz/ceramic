@@ -43,8 +43,14 @@ def validate(self, method):
     calculate_rate(self)
     customer_name = frappe.db.get_value(
         "Customer", self.customer, "customer_name")
-    self.db_set("title", customer_name)
-    self.pending_order_qty = self.total_qty - self.total_delivered_qty
+    #NewV16: In v16, calling db_set on a new unsaved document updates a non-existent DB row; set doc attribute directly on new docs. Safely calculate pending_order_qty with flt().
+    # self.db_set("title", customer_name)
+    # self.pending_order_qty = self.total_qty - self.total_delivered_qty
+    if not self.is_new():
+        self.db_set("title", customer_name)
+    else:
+        self.title = customer_name
+    self.pending_order_qty = flt(self.total_qty) - flt(self.total_delivered_qty)
     set_so_ref(self)
     # if self.workflow_state == "Applied":
     # 	contract_status_validation(self)
@@ -938,7 +944,7 @@ def ignore_permission(self):
     if not self.order_priority:
         self.order_priority = frappe.db.get_value(
             "Customer", self.customer, 'customer_priority')
-    if self._action == "update_after_submit":
+    if getattr(self, '_action', None) == "update_after_submit":
         self.flags.ignore_validate_update_after_submit = True
 
 
@@ -952,22 +958,18 @@ def setting_real_qty(self):
 
 def calculate_order_priority(self):
     """ This function is use to calculate priority of order with logic """
+    if not self.items:
+        return
 
     for item in self.items:
         try:
             try:
                 days = ((datetime.date.today() - datetime.datetime.strptime(
-                    self.transaction_date, '%Y-%m-%d').date()) // datetime.timedelta(days=1)) + 1
+                    str(self.transaction_date).split()[0], '%Y-%m-%d').date()) // datetime.timedelta(days=1)) + 1
             except:
-                try:
-                    days = ((datetime.date.today() - datetime.datetime.strptime(str(
-                        self.transaction_date), '%Y-%m-%d %H:%M:%S').date()) // datetime.timedelta(days=1)) + 1
-                except:
-                    days = ((datetime.date.today() - datetime.datetime.strptime(
-                        str(self.transaction_date), '%Y-%m-%d').date()) // datetime.timedelta(days=1)) + 1
+                days = 1
         except:
-            days = ((datetime.date.today() - self.transaction_date) //
-                    datetime.timedelta(days=1)) + 1
+            days = 1
         days = 1 if days <= 0 else days
         base_factor = 4
         item.order_item_priority = cint(
@@ -1161,7 +1163,7 @@ def ignore_permission(self):
     if not self.order_priority:
         self.order_priority = frappe.db.get_value(
             "Customer", self.customer, 'customer_priority')
-    if self._action == "update_after_submit":
+    if getattr(self, '_action', None) == "update_after_submit":
         self.flags.ignore_validate_update_after_submit = True
 
 
@@ -1208,7 +1210,9 @@ def update_sales_order_total_values(self):
     # self.db_set("title", customer_name)
     """ This function is use to change total value on submit and cancel of sales order, pick list and delivery note """
 
-    if self.status == "Close":
+    #NewV16: Safely check doc status and avoid crashing when columns do not physically exist in tabSales Order/tabSales Order Item
+    # if self.status == "Close":
+    if getattr(self, "status", None) == "Close":
         frappe.throw("Can not create pick list against close sales order.")
 
     qty = 0
@@ -1722,12 +1726,28 @@ def validate_taxes_and_charges(self):
 
 
 def set_dispatch_person_mobile(self):
-    dispatch_person = frappe.db.get_value(
-        "Sales Person", self.dispatch_person, "user")
-    self.dispatch_person_mobile_no = frappe.db.get_value(
-        "User", dispatch_person, "mobile_no")
-    self.alternate_company = frappe.db.get_value(
-        "Company", self.company, "alternate_company")
+    #NewV16: Safely get dispatch_person from doc or customer fallback. Sales Person table has employee_mo_no and employee instead of user.
+    # dispatch_person = frappe.db.get_value("Sales Person", self.dispatch_person, "user")
+    # self.dispatch_person_mobile_no = frappe.db.get_value("User", dispatch_person, "mobile_no")
+    # self.alternate_company = frappe.db.get_value("Company", self.company, "alternate_company")
+    dispatch_person_val = self.get("dispatch_person")
+    if not dispatch_person_val and self.customer:
+        dispatch_person_val = frappe.db.get_value("Customer", self.customer, "dispatch_person")
+        if dispatch_person_val and self.meta.has_field("dispatch_person"):
+            self.dispatch_person = dispatch_person_val
+
+    if dispatch_person_val:
+        mobile_no = frappe.db.get_value("Sales Person", dispatch_person_val, "employee_mo_no")
+        if not mobile_no:
+            employee = frappe.db.get_value("Sales Person", dispatch_person_val, "employee")
+            if employee:
+                mobile_no = frappe.db.get_value("Employee", employee, "cell_number")
+        if mobile_no and self.meta.has_field("dispatch_person_mobile_no"):
+            self.dispatch_person_mobile_no = mobile_no
+
+    if self.meta.has_field("alternate_company"):
+        self.alternate_company = frappe.db.get_value(
+            "Company", self.company, "alternate_company")
 
 
 def check_verify_mobile_no(self):

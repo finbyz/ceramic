@@ -70,6 +70,16 @@ def get_dashboard_info(party_type, party, loyalty_program=None):
 		#customer_list_placeholder = ', '.join(f"'{i}'" for i in customer_list)
 		#frappe.msgprint(str(customer_list))
 		if l:
+			#NewV16: In Frappe v16, SQL functions in fields list must use dict syntax like {'SUM': 'grand_total', 'as': 'grand_total'} instead of string 'sum(grand_total) as grand_total'
+			# company_wise_grand_total = frappe.get_all(doctype,
+			# 	filters={
+			# 		'docstatus': 1,
+			# 		party_type.lower():('in', customer_list),
+			# 		'posting_date': ('between', [current_fiscal_year.year_start_date, current_fiscal_year.year_end_date])
+			# 		},
+			# 		group_by="company",
+			# 		fields=["company", "sum(grand_total) as grand_total", "sum(base_grand_total) as base_grand_total"]
+			# )
 			company_wise_grand_total = frappe.get_all(doctype,
 				filters={
 					'docstatus': 1,
@@ -77,8 +87,7 @@ def get_dashboard_info(party_type, party, loyalty_program=None):
 					'posting_date': ('between', [current_fiscal_year.year_start_date, current_fiscal_year.year_end_date])
 					},
 					group_by="company",
-					fields=["company", "sum(grand_total) as grand_total", "sum(base_grand_total) as base_grand_total"]
-				
+					fields=["company", {"SUM": "grand_total", "as": "grand_total"}, {"SUM": "base_grand_total", "as": "base_grand_total"}]
 			)
 					
 			# company_wise_grand_total = frappe.get_all(doctype,
@@ -91,6 +100,16 @@ def get_dashboard_info(party_type, party, loyalty_program=None):
 			# 		fields=["company", "sum(grand_total) as grand_total", "sum(base_grand_total) as base_grand_total"]
 			# 	)
 		else:
+			#NewV16: In Frappe v16, SQL functions in fields list must use dict syntax like {'SUM': 'grand_total', 'as': 'grand_total'} instead of string 'sum(grand_total) as grand_total'
+			# company_wise_grand_total = frappe.get_all(doctype,
+			# filters={
+			# 	'docstatus': 1,
+			# 	party_type.lower(): party,
+			# 	'posting_date': ('between', [current_fiscal_year.year_start_date, current_fiscal_year.year_end_date])
+			# 	},
+			# 	group_by="company",
+			# 	fields=["company", "sum(grand_total) as grand_total", "sum(base_grand_total) as base_grand_total"]
+			# )
 			company_wise_grand_total = frappe.get_all(doctype,
 			filters={
 				'docstatus': 1,
@@ -98,9 +117,19 @@ def get_dashboard_info(party_type, party, loyalty_program=None):
 				'posting_date': ('between', [current_fiscal_year.year_start_date, current_fiscal_year.year_end_date])
 				},
 				group_by="company",
-				fields=["company", "sum(grand_total) as grand_total", "sum(base_grand_total) as base_grand_total"]
+				fields=["company", {"SUM": "grand_total", "as": "grand_total"}, {"SUM": "base_grand_total", "as": "base_grand_total"}]
 			)
 	else:
+		#NewV16: In Frappe v16, SQL functions in fields list must use dict syntax like {'SUM': 'grand_total', 'as': 'grand_total'} instead of string 'sum(grand_total) as grand_total'
+		# company_wise_grand_total = frappe.get_all(doctype,
+		# 	filters={
+		# 		'docstatus': 1,
+		# 		party_type.lower(): party,
+		# 		'posting_date': ('between', [current_fiscal_year.year_start_date, current_fiscal_year.year_end_date])
+		# 		},
+		# 		group_by="company",
+		# 		fields=["company", "sum(grand_total) as grand_total", "sum(base_grand_total) as base_grand_total"]
+		# 	)
 		company_wise_grand_total = frappe.get_all(doctype,
 			filters={
 				'docstatus': 1,
@@ -108,19 +137,29 @@ def get_dashboard_info(party_type, party, loyalty_program=None):
 				'posting_date': ('between', [current_fiscal_year.year_start_date, current_fiscal_year.year_end_date])
 				},
 				group_by="company",
-				fields=["company", "sum(grand_total) as grand_total", "sum(base_grand_total) as base_grand_total"]
+				fields=["company", {"SUM": "grand_total", "as": "grand_total"}, {"SUM": "base_grand_total", "as": "base_grand_total"}]
 			)
 
 	loyalty_point_details = []
 
 	if party_type == "Customer":
+		#NewV16: In Frappe v16, SQL functions in fields list must use dict syntax like {'SUM': 'loyalty_points', 'as': 'loyalty_points'} instead of string 'sum(loyalty_points) as loyalty_points'
+		# loyalty_point_details = frappe._dict(frappe.get_all("Loyalty Point Entry",
+		# 	filters={
+		# 		'customer': party,
+		# 		'expiry_date': ('>=', getdate()),
+		# 		},
+		# 		group_by="company",
+		# 		fields=["company", "sum(loyalty_points) as loyalty_points"],
+		# 		as_list =1
+		# 	))
 		loyalty_point_details = frappe._dict(frappe.get_all("Loyalty Point Entry",
 			filters={
 				'customer': party,
 				'expiry_date': ('>=', getdate()),
 				},
 				group_by="company",
-				fields=["company", "sum(loyalty_points) as loyalty_points"],
+				fields=["company", {"SUM": "loyalty_points", "as": "loyalty_points"}],
 				as_list =1
 			))
 
