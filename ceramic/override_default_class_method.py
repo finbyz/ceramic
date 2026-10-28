@@ -202,37 +202,42 @@ def get_items_with_location_and_quantity(item_doc, item_location_map):
 	item_location_map[item_doc.item_code] = available_locations
 	return locations
 
-def set_item_locations(self):
-	items = self.aggregate_item_qty()
-	self.item_location_map = frappe._dict()
+#NewV16: Whitelisted set_item_locations with save=False and *args, **kwargs to align with ERPNext v16 PickList.set_item_locations RPC calls and prevent PermissionError
+# def set_item_locations(self):
+# 	items = self.aggregate_item_qty()
+# 	self.item_location_map = frappe._dict()
+# 
+# 	from_warehouses = None
+# 	if self.parent_warehouse:
+# 		from_warehouses = frappe.db.get_descendants('Warehouse', self.parent_warehouse)
+# 
+# 	# reset
+# 	self.delete_key('locations')
+# 	for item_doc in items:
+# 		item_code = item_doc.item_code
+# 
+# 		self.item_location_map.setdefault(item_code,
+# 			get_available_item_locations(item_code, from_warehouses, self.item_count_map.get(item_code)))
+# 
+# 		locations = get_items_with_location_and_quantity(item_doc, self.item_location_map)
+# 
+# 		item_doc.idx = None
+# 		item_doc.name = None
+# 
+# 		for row in locations:
+# 			row.update({
+# 				'picked_qty': row.stock_qty
+# 			})
+# 
+# 			location = item_doc.as_dict()
+# 			location.update(row)
+# 			self.append('locations', location)
+# 
+# def set_item_locations(self):
+# 	pass
 
-	from_warehouses = None
-	if self.parent_warehouse:
-		from_warehouses = frappe.db.get_descendants('Warehouse', self.parent_warehouse)
-
-	# reset
-	self.delete_key('locations')
-	for item_doc in items:
-		item_code = item_doc.item_code
-
-		self.item_location_map.setdefault(item_code,
-			get_available_item_locations(item_code, from_warehouses, self.item_count_map.get(item_code)))
-
-		locations = get_items_with_location_and_quantity(item_doc, self.item_location_map)
-
-		item_doc.idx = None
-		item_doc.name = None
-
-		for row in locations:
-			row.update({
-				'picked_qty': row.stock_qty
-			})
-
-			location = item_doc.as_dict()
-			location.update(row)
-			self.append('locations', location)
-
-def set_item_locations(self):
+@frappe.whitelist()
+def set_item_locations(self, save=False, *args, **kwargs):
 	pass
 
 def pick_list_before_submit(self):

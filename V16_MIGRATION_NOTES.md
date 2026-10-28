@@ -341,5 +341,12 @@ def calculate_taxes(self):
   3. Updated `sales_order.js`, `sales_invoice.js`, and `delivery_note.js` to point to `ceramic.controllers.queries.customer_query` preserving original code commented out with `//NewV16:` descriptions.
   4. Built assets (`bench build --app ceramic`), cleared cache, and restarted services.
 
+### 14. `Pick List` - `set_item_locations` Whitelist & Argument Compatibility
+- **`PermissionError: Function ceramic.override_default_class_method.set_item_locations is not whitelisted`**: In `ceramic/hooks.py`, `PickList.set_item_locations` was monkey-patched to `ceramic.override_default_class_method.set_item_locations`. When Pick List forms or RPC callers invoked `run_doc_method` on `set_item_locations`, Frappe checked `is_whitelisted(fn)`. Because the method was not decorated with `@frappe.whitelist()`, Frappe threw a `PermissionError`. Furthermore, ERPNext v16 calls `set_item_locations(save=...)`, so the function signature required `save=False, *args, **kwargs`.
+- **Fix**:
+  1. Decorated `set_item_locations` with `@frappe.whitelist()` in [override_default_class_method.py](file:///home/ubuntu/staging-v16-bench/apps/ceramic/ceramic/override_default_class_method.py).
+  2. Updated signature to `def set_item_locations(self, save=False, *args, **kwargs): pass`.
+  3. Cleaned up shadowed duplicate function definition.
+
 
 
