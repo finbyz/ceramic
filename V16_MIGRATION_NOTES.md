@@ -348,5 +348,13 @@ def calculate_taxes(self):
   2. Updated signature to `def set_item_locations(self, save=False, *args, **kwargs): pass`.
   3. Cleaned up shadowed duplicate function definition.
 
+### 15. `Stock Balance Groupwise` & `Item Groupwise Stock Balance` - `past.builtins.cmp` Removal
+- **`ModuleNotFoundError: No module named 'past'`**: In Python 3.14 / Frappe v16 environment, the legacy package `past` (from `future`) is not installed. Both `stock_balance_groupwise.py` and `item_groupwise_stock_balance.py` imported `from past.builtins import cmp` for item group tree sorting.
+- **Fix**:
+  1. Commented out `from past.builtins import cmp` with `#NewV16:`.
+  2. Defined native python comparison function `def cmp(a, b): return (a > b) - (a < b)`.
+  3. Verified report runs cleanly via `frappe.desk.query_report.run`.
+
+
 
 

@@ -8,7 +8,8 @@ from frappe.utils import flt, cint, getdate, now, date_diff
 from erpnext.stock.utils import add_additional_uom_columns
 from erpnext.stock.report.stock_ledger.stock_ledger import get_item_group_condition
 
-from erpnext.stock.report.stock_ageing.stock_ageing import get_fifo_queue, get_average_age
+#NewV16: In ERPNext v16, stock_ageing was refactored and get_fifo_queue was removed. These imports were unused.
+# from erpnext.stock.report.stock_ageing.stock_ageing import get_fifo_queue, get_average_age
 
 from six import iteritems
 
@@ -123,8 +124,9 @@ def get_stock_ledger_entries(filters, items):
 			sle.item_code, sle.posting_date, sum(sle.actual_qty) as actual_qty,
 			sle.company, sle.voucher_type, sle.qty_after_transaction, sle.stock_value_difference,
 			sle.item_code as name, sle.voucher_no
+		#NewV16: In MariaDB / ERPNext v16, 'posting_sort_index' was removed.
 		from
-			`tabStock Ledger Entry` sle force index (posting_sort_index)
+			`tabStock Ledger Entry` sle
 		where sle.is_cancelled = 0 and sle.docstatus < 2 %s %s
 		group by sle.item_code
 		""" % #nosec

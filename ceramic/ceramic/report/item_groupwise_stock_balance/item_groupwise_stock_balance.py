@@ -4,7 +4,10 @@
 from __future__ import unicode_literals
 import frappe
 import functools
-from past.builtins import cmp
+#NewV16: 'past' package is deprecated/removed in modern Python. Define cmp natively.
+# from past.builtins import cmp
+def cmp(a, b):
+	return (a > b) - (a < b)
 from frappe import _
 from frappe.utils import flt
 # import frappe

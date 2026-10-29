@@ -126,11 +126,11 @@ def update_payment_entries(self):
 
 def on_submit(self, method):
     """On Submit Custom Function for Payment Entry"""
-    if not self.dont_replicate and frappe.db.get_single_value("Data Sync Setting", "sync_enabled"):
+    if not self.dont_replicate:
         create_payment_entry(self)
     set_status(self)
     validation_for_pe(self,method)
-    # customer_credit_points(self, method)
+    customer_credit_points(self, method)
     
 def validation_for_pe(self,method):
     if self.authority == "Unauthorized" and self.party_type == "Customer" and self.primary_customer:
@@ -227,18 +227,17 @@ def create_payment_entry(self):
                         target_allocated_amount = target_doc.outstanding_amount
                     
                     target_doc.allocated_amount = target_allocated_amount
+            # if source_parent.payment_type == 'Receive':
+            #     if frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled"):
+            #         if source_doc.reference_doctype == 'Sales Invoice':
+            #             target_doc.reference_name = frappe.db.get_value("Sales Invoice", reference_name, 'si_ref')
+            #             target_doc.total_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'rounded_total') or frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'total')
+            #             target_doc.outstanding_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'outstanding_amount')
+            #             target_allocated_amount = min(target_doc.outstanding_amount - (frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'pay_amount_left')), source_doc.allocated_amount)
+            #             if target_allocated_amount > target_doc.outstanding_amount:
+            #                 target_allocated_amount = target_doc.outstanding_amount
 
-            if source_parent.payment_type == 'Receive':
-                if frappe.db.get_value("Data Sync Setting", "Data Sync Setting", "sync_enabled"):
-                    if source_doc.reference_doctype == 'Sales Invoice':
-                        target_doc.reference_name = frappe.db.get_value("Sales Invoice", reference_name, 'si_ref')
-                        target_doc.total_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'rounded_total') or frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'total')
-                        target_doc.outstanding_amount = frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'outstanding_amount')
-                        target_allocated_amount = min(target_doc.outstanding_amount - (frappe.db.get_value("Sales Invoice", target_doc.reference_name, 'pay_amount_left')), source_doc.allocated_amount)
-                        if target_allocated_amount > target_doc.outstanding_amount:
-                            target_allocated_amount = target_doc.outstanding_amount
-
-                        target_doc.allocated_amount = target_allocated_amount
+            #             target_doc.allocated_amount = target_allocated_amount
 
         fields = {
             "Payment Entry": {
