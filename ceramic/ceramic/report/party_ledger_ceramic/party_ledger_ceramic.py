@@ -18,15 +18,26 @@ from erpnext import get_company_currency
 # Whatsapp Import Start:
 from PIL import Image
 from io import BytesIO
-from selenium import webdriver
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support.ui import Select
-from selenium.webdriver.common.by import By
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.support import expected_conditions as EC
-# from selenium.webdriver.firefox.options import Options
-from selenium.webdriver.chrome.options import Options
-from selenium.common.exceptions import NoSuchElementException
+#NewV16: Wrap selenium in try-except so the report can execute even if selenium is not installed.
+try:
+	from selenium import webdriver
+	from selenium.webdriver.support.ui import WebDriverWait
+	from selenium.webdriver.support.ui import Select
+	from selenium.webdriver.common.by import By
+	from selenium.webdriver.common.keys import Keys
+	from selenium.webdriver.support import expected_conditions as EC
+	# from selenium.webdriver.firefox.options import Options
+	from selenium.webdriver.chrome.options import Options
+	from selenium.common.exceptions import NoSuchElementException
+except ImportError:
+	webdriver = None
+	WebDriverWait = None
+	Select = None
+	By = None
+	Keys = None
+	EC = None
+	Options = None
+	NoSuchElementException = Exception
 
 # Whatapp Import End
 

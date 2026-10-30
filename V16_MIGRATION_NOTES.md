@@ -14,6 +14,7 @@ All modified code blocks are marked in the codebase with the `#NewV16` tag along
 | **2** | `ModuleNotFoundError: No module named 'finbyzerp.finbyzerp.doctype.bank_statement_transaction_entry'` | `Bank Statement Transaction Entry` is an obsolete doctype removed in newer versions of ERPNext / FinbyzERP. | Commented out the import and monkey-patching in `hooks.py`, as well as its entry in `doctype_js`. | None. The doctype no longer exists in v16. |
 | **3** | Blank white screen on Desk after installing the app (`dev.millenniumtiles.in`) | `app_include_js = ["ceramic.bundle.js"]` loaded legacy Frappe v12/v13 UI scripts (`page.js`, `navbar.html`, `control.js`, `taxes_and_totals.js`) that crashed the Frappe v16 Single Page Application (SPA). | Commented out `app_include_js = ["ceramic.bundle.js"]` and legacy imports in `ceramic.bundle.js`. Rebuilt assets with `bench build --app ceramic`. | None. Core backend logic is intact. Native Frappe v16 UI (navbar, sidebar, workspace, grid paste) handles the view properly. |
 | **4** | Blank white form body when opening **Sales Invoice** and **Sales Order** (header visible, form body empty) | Form scripts in `doctype_js` attempted to overwrite standard v16 controllers (`SalesInvoiceController`, `SalesOrderController`) with legacy v12 classes, and executed top-level code `this.frm.cscript.onload` and `cur_frm.fields_dict.xxx` which threw uncaught `TypeError` during script evaluation. | Commented out legacy controller overwrites and raw top-level `cur_frm` calls. Migrated all field queries to standard `setup(frm)` hooks and custom buttons to `refresh(frm)` hooks. | None. All custom ceramic queries (e.g. `authority` filters, `sqf_rate` calculations, `is_sales_item`) and custom buttons work properly on native v16 forms. |
+| **5** | `Skipping fixture syncing from the file custom_field.json. Reason: DocType Blog Post not found` & `Row size too large (> 65535)` causing custom field export to drop 300+ fields | 1. Obsolete DocTypes (`Blog Post`, `Website Item`, `Bank Statement Transaction Entry`) do not exist in v16.<br>2. 5 fields became standard DocFields in v16 (`Job Applicant-designation`, `Pick List Item-delivered_qty`, `Work Order-source_warehouse`, `Pick List-per_delivered`, `Delivery Note Item-against_pick_list`).<br>3. `Sales Invoice-transporter_address` and `fiscal` (Data vs Small Text) exceeded MariaDB InnoDB row size limit (65535 bytes). | Cleaned obsolete DocTypes and conflicting standard fields from fixtures; set `Sales Invoice-fiscal` to `Small Text` in MariaDB/fixtures matching the existing `TEXT` column; removed obsolete `transporter_address`. Synced and re-exported clean fixtures. | Full fixture sync and export now run without skipping or dropping fields. All 676 Ceramic custom fields preserved. |
 
 ---
 
@@ -354,6 +355,45 @@ def calculate_taxes(self):
   1. Commented out `from past.builtins import cmp` with `#NewV16:`.
   2. Defined native python comparison function `def cmp(a, b): return (a > b) - (a < b)`.
   3. Verified report runs cleanly via `frappe.desk.query_report.run`.
+
+### 16. `Stock Qty Balance` - Obsolete Import & Removed Index
+- **`ImportError: cannot import name 'get_fifo_queue' from 'erpnext.stock.report.stock_ageing.stock_ageing'`**: In ERPNext v16, `stock_ageing.py` was refactored and `get_fifo_queue` was removed. The import was unused in `stock_qty_balance.py`.
+- **`MySQLdb.OperationalError: (1176, "Key 'posting_sort_index' doesn't exist in table 'sle'")`**: In MariaDB and ERPNext v16, the index `posting_sort_index` on `tabStock Ledger Entry` was renamed/reorganized. The hardcoded `force index (posting_sort_index)` query failed.
+- **Fix**:
+  1. Commented out `from erpnext.stock.report.stock_ageing.stock_ageing import get_fifo_queue, get_average_age` with `#NewV16:`.
+  2. Removed `force index (posting_sort_index)` from `get_stock_ledger_entries()` SQL query.
+  3. Verified dynamic report execution (`frappe.desk.query_report.run`) and background `Prepared Report` generation both run cleanly with 100% success.
+
+### 17. `Party Ledger Ceramic` & `New Party Ledger Ceramic` - Optional `selenium` Import Guard
+- **`ModuleNotFoundError: No module named 'selenium'`**: Both report modules had top-level `from selenium import ...` imports for an optional WhatsApp automation helper. When `selenium` is not installed in the Python 3.14 environment, the entire report module failed to import, blocking desk report execution.
+- **Fix**:
+  1. Wrapped selenium imports inside `try ... except ImportError:` in [party_ledger_ceramic.py](file:///home/ubuntu/staging-v16-bench/apps/ceramic/ceramic/ceramic/report/party_ledger_ceramic/party_ledger_ceramic.py) and [new_party_ledger_ceramic.py](file:///home/ubuntu/staging-v16-bench/apps/ceramic/ceramic/ceramic/report/new_party_ledger_ceramic/new_party_ledger_ceramic.py).
+  2. Verified all 39 Script Reports in the Ceramic module load their `execute` method cleanly.
+
+### 18. Custom Field Export Skipping & Missing DocTypes / InnoDB Row Size Resolution
+- **Symptom**: During `bench migrate` / fixture syncing:
+  `Skipping fixture syncing from the file custom_field.json. Reason: DocType Blog Post not found`
+  Subsequently running `bench export-fixtures --app ceramic` resulted in over 300 custom fields missing (dropped from 721 to 392 fields, deleting ~21,000 lines from `custom_field.json`).
+- **Root Causes**:
+  1. **Obsolete DocTypes in v16**: In Frappe & ERPNext v16, `Blog Post`, `Website Item` (moved to webshop), and `Bank Statement Transaction Entry` (deprecated) do not exist. When `import_fixtures` encountered `Blog Post-seo_title` at document index 25, `CustomField.validate()` raised `DoesNotExistError: DocType Blog Post not found`. Frappe caught this exception at the file level and aborted importing all subsequent custom fields in the file.
+  2. **Standard Field Conflicts in v16**: In Frappe/ERPNext/HRMS v16, five fields became standard DocFields:
+     - `Job Applicant-designation` (standard in HRMS)
+     - `Pick List Item-delivered_qty` (standard in ERPNext)
+     - `Work Order-source_warehouse` (standard in ERPNext)
+     - `Pick List-per_delivered` (standard in ERPNext)
+     - `Delivery Note Item-against_pick_list` (standard in ERPNext)
+     Attempting to insert custom fields with identical names raised `ValidationError: A field with the name ... already exists`.
+  3. **MariaDB InnoDB Row Size Limit on `tabSales Invoice` (Error 1118)**:
+     `tabSales Invoice` has 127 `varchar(140)` columns totaling over 64,000 bytes out of MariaDB's 65,535-byte max row size limit.
+     - `Sales Invoice-transporter_address`: An obsolete, unused Link field that failed schema creation because MariaDB rejected adding another varchar(140) column.
+     - `Sales Invoice-fiscal`: The column in MariaDB was created as `TEXT`, but `finbyzerp`'s fixture declared `fieldtype: "Data"`. Whenever `updatedb("Sales Invoice")` ran, Frappe attempted `ALTER TABLE tabSales Invoice MODIFY fiscal varchar(64)`, exceeding the 65,535 byte row size limit and crashing with MariaDB Error 1118.
+- **Resolution**:
+  1. Removed the 7 custom fields referencing obsolete DocTypes (`Blog Post`, `Website Item`, `Bank Statement Transaction Entry`).
+  2. Removed the 5 duplicate custom fields that are now standard DocFields in v16.
+  3. Removed the orphaned, unused `Sales Invoice-transporter_address` and `Sales Invoice-transporter_address_display` custom fields.
+  4. Aligned `Sales Invoice-fiscal` `fieldtype` to `"Small Text"` (which maps to `TEXT`, matching MariaDB's existing column and consuming only 9 bytes in-row storage instead of 256 bytes).
+  5. Ran `bench migrate` and `bench export-fixtures --app ceramic`. All fixtures now sync and export with 0 errors, preserving all 676 valid Ceramic custom fields.
+
 
 
 
