@@ -416,7 +416,7 @@
    "reqd": 1
   },
   {
-   "fetch_from": "item_group.item_name",
+   "fetch_from": "item_group.item_group_name",
    "fieldname": "item_group_name",
    "fieldtype": "Data",
    "label": "item_group_name",
@@ -441,7 +441,7 @@
  "image_field": "image",
  "is_submittable": 1,
  "links": [],
- "modified": "2026-10-31 14:05:26.811773",
+ "modified": "2026-11-02 16:55:48.635461",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Tile Item Creation Tool",
