@@ -112,9 +112,10 @@
   },
   {
    "default": "Box",
-   "fetch_from": "item_series.stock_uom",
+   "fetch_from": "item_group.uom",
    "fieldname": "uom",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "UOM",
    "options": "UOM",
    "reqd": 1
@@ -441,7 +442,7 @@
  "image_field": "image",
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-02 16:55:48.635461",
+ "modified": "2026-11-02 17:49:56.928499",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Tile Item Creation Tool",
