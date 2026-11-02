@@ -17,8 +17,10 @@ from ceramic.ceramic.doc_events.stock_ledger_entry import validate_item
 from ceramic.ceramic.doc_events.sales_invoice import tcs_deduction
 from erpnext.accounts.doctype.sales_taxes_and_charges_template import sales_taxes_and_charges_template
 from ceramic.api import validate_for_tax_category
-from ceramic.batch_creation import make_batches as my_make_batches
-from erpnext.controllers.stock_controller import StockController
+# NewV16: StockController.make_batches was removed in ERPNext v16; patch SerialBatchCreation.create_batch instead
+from ceramic.ceramic.override.stock.serial_batch_bundle import custom_create_batch
+from erpnext.stock.serial_batch_bundle import SerialBatchCreation
+SerialBatchCreation.create_batch = custom_create_batch
 from ceramic.api import toggle_two_factor_auth
 from frappe import twofactor
 from ceramic.api import _get_party_details as my_party_detail
@@ -91,7 +93,7 @@ party_detail = my_party_detail
 # Override (frappe/frappe/twofactor.py - toggle_two_factor_auth): to prevent all roles enabled for two factor authentication
 twofactor.toggle_two_factor_auth = toggle_two_factor_auth
 
-StockController.make_batches = my_make_batches
+# NewV16: StockController.make_batches removed in v16, replaced by SerialBatchCreation.create_batch above
 
 sales_taxes_and_charges_template.validate_for_tax_category = validate_for_tax_category
 
@@ -503,6 +505,7 @@ doc_events = {
     },
     "Batch": {
         "before_naming": "ceramic.ceramic.doc_events.batch.batch_before_name",
+        "before_validate": "ceramic.ceramic.doc_events.batch.batch_before_validate",
     },
     "Customer": {
         "before_save": "ceramic.ceramic.doc_events.customer.before_save",

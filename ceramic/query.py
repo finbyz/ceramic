@@ -123,6 +123,19 @@ def set_batches(self, warehouse_field):
 
 				batch_no = get_batch(row.as_dict())
 
+				if not batch_no:
+					batch_doc = frappe.get_doc({
+						'doctype': 'Batch',
+						'item': row.item_code,
+						'lot_no': row.lot_no,
+						'packing_type': row.get('packing_type'),
+						'supplier': getattr(self, 'supplier', None),
+						'reference_doctype': self.doctype,
+						'reference_name': self.name,
+					})
+					batch_doc.insert()
+					batch_no = batch_doc.name
+
 				if batch_no:
 					row.batch_no = batch_no
 

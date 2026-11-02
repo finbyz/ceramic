@@ -21,6 +21,7 @@
   "uom",
   "amended_from",
   "cover_image",
+  "sales_category",
   "item_detail_section",
   "item_series",
   "tile_body_composition",
@@ -428,12 +429,19 @@
    "fieldtype": "Select",
    "label": "Tile Product Category ",
    "options": "\nP0\nP1\nP2\nP3"
+  },
+  {
+   "default": "Newly Added",
+   "fieldname": "sales_category",
+   "fieldtype": "Select",
+   "label": "Sales Category",
+   "options": "Newly Added\nActive Stock\nRegular (Domestic)\nSpecial (Domestic)\nOEM\nExport Only\nDiscontinue"
   }
  ],
  "image_field": "image",
  "is_submittable": 1,
  "links": [],
- "modified": "2025-06-23 16:55:03.366673",
+ "modified": "2026-10-31 14:05:26.811773",
  "modified_by": "Administrator",
  "module": "Ceramic",
  "name": "Tile Item Creation Tool",
@@ -467,6 +475,7 @@
    "write": 1
   }
  ],
+ "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
