@@ -13,6 +13,7 @@ from frappe.utils.jinja import render_template
 from frappe.utils import getdate
 
 
+
 def get_fiscal(date):
 	fy = get_fiscal_year(date)[0]
 	fiscal = frappe.db.get_value("Fiscal Year", fy, "fiscal")
