@@ -666,6 +666,8 @@ def customer_credit_points_fetch(self):
     advance_discount = 0
     total_credit_points = 0
 
+    if not frappe.db.exists("DocType", "Customer Credit Points Setting"):
+        return
     settings = frappe.get_single("Customer Credit Points Setting")
 
     if self.apply_for_customer_credit_point == 1 or self.apply_for_advance_payment_discount == 1:

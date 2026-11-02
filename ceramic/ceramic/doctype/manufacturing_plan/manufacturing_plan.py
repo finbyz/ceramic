@@ -36,7 +36,6 @@ class ManufacturingPlan(Document):
             self.update_sequence_on_change()
 
     def before_delete(self):
-        frappe.throw("before_delete")
         try:
             frappe.log_error(
                 f"ManufacturingPlan.before_delete called for {self.name}", "MP Debug")
@@ -59,7 +58,6 @@ class ManufacturingPlan(Document):
 
     # Keep on_delete for completeness (may not be called in some flows)
     def on_delete(self):
-        frappe.throw("on_delete")
         try:
             frappe.log_error(
                 f"ManufacturingPlan.on_delete called for {self.name}", "MP Debug")

@@ -169,9 +169,13 @@ def create_payment_entry(self):
     def get_payment_entry(source_name, target_doc=None, ignore_permissions= True):
         def set_missing_values(source, target):
             target_company = frappe.db.get_value("Company", source.company, "alternate_company")
+            if not target_company:
+                return
             target.company = target_company
             target_company_abbr = frappe.db.get_value("Company", target_company, "abbr")
             source_company_abbr = frappe.db.get_value("Company", source.company, "abbr")
+            if not target_company_abbr or not source_company_abbr:
+                return
 
             target.set_posting_time = 1
             target.pe_ref = source.name
@@ -281,8 +285,9 @@ def create_payment_entry(self):
     
     # getting authority of company
     authority = frappe.db.get_value("Company", self.company, "authority")
+    alternate_company = frappe.db.get_value("Company", self.company, "alternate_company")
 
-    if authority == "Authorized":
+    if authority == "Authorized" and alternate_company:
         pe = get_payment_entry(self.name)
         pe.naming_series = 'A' + str(self.company_series) + pe.naming_series
         if self.mode_of_payment!="Cash":
@@ -850,6 +855,8 @@ def get_discount_percent(days_between, discount_slabs):
     return None  # No matching slab
 
 def customer_credit_points(doc, method):
+    if not frappe.db.exists("DocType", "Customer Credit Points Setting"):
+        return
     settings = frappe.get_single("Customer Credit Points Setting")
     if not settings.enable_credit_points_calculation:
         return
@@ -946,7 +953,7 @@ def customer_credit_points(doc, method):
 
 
 def reconcile_customer_credit_points(doc):
-    if doc.docstatus != 1:
+    if doc.docstatus != 1 or not frappe.db.exists("DocType", "Customer Credit Points Setting"):
         return
 
     settings = frappe.get_single("Customer Credit Points Setting")
@@ -1053,7 +1060,7 @@ def reconcile_customer_credit_points(doc):
             frappe.log_error(f"Error submitting reconciled CCP: {str(e)}")
 
 def unreconcile_customer_credit_points(doc):
-    if doc.docstatus != 1:
+    if doc.docstatus != 1 or not frappe.db.exists("DocType", "Customer Credit Points Setting"):
         return
 
     settings = frappe.get_single("Customer Credit Points Setting")

@@ -72,9 +72,12 @@ class TileItemCreationTool(Document):
     def create_items(self):
         categories = [item.tile_quality for item in self.tile_quality]
 
-        tile_size_code = '-' + frappe.db.get_value('Tile Size', self.tile_size, 'size_code')
-        tile_type_code = '-' + frappe.db.get_value('Tile Type', self.tile_type, 'type_code')
-        tile_surface_code = '-' + frappe.db.get_value('Tile Surface', self.tile_surface, 'surface_code')
+        size_code = frappe.db.get_value('Tile Size', self.tile_size, 'size_code')
+        tile_size_code = '-' + size_code if size_code else ''
+        type_code = frappe.db.get_value('Tile Type', self.tile_type, 'type_code')
+        tile_type_code = '-' + type_code if type_code else ''
+        surface_code = frappe.db.get_value('Tile Surface', self.tile_surface, 'surface_code')
+        tile_surface_code = '-' + surface_code if surface_code else ''
         item_group_code = frappe.db.get_value("Item Group", self.item_group, 'item_group_code')
         if item_group_code:
             item_group_code = '-' + item_group_code
@@ -89,7 +92,8 @@ class TileItemCreationTool(Document):
         if not self.is_item_series:
             for tile in self.tile_quality:
                 category = '-' + tile.tile_quality
-                tile_grade = '-' + frappe.db.get_value("Tile Quality", tile.tile_quality, 'tile_grade')
+                tg = frappe.db.get_value("Tile Quality", tile.tile_quality, 'tile_grade')
+                tile_grade = '-' + tg if tg else ''
                 if not frappe.db.exists("Item", {'item_code': self.item_design + tile_grade + item_group_code}):
                     item = frappe.new_doc("Item")
                 else:
@@ -105,6 +109,7 @@ class TileItemCreationTool(Document):
                 item.is_stock_item = self.maintain_stock
                 item.stock_uom = self.uom
                 item.tile_product_category = self.tile_product_category
+                item.gst_hsn_code = frappe.db.get_value("Item Group", self.item_group, "gst_hsn_code") or "010121"
 
                 item.is_tile = 1
                 item.tile_body_composition = self.tile_body_composition
@@ -167,7 +172,8 @@ class TileItemCreationTool(Document):
         else:
             for tile in self.tile_quality:
                 category = '-' + tile.tile_quality
-                tile_grade = '-' + frappe.db.get_value("Tile Quality", tile.tile_quality, 'tile_grade')
+                tg = frappe.db.get_value("Tile Quality", tile.tile_quality, 'tile_grade')
+                tile_grade = '-' + tg if tg else ''
                 item = frappe.new_doc("Item")
                 item.is_item_series = 1
                 item.item_code = self.item_design + tile_grade + item_group_code
@@ -176,6 +182,7 @@ class TileItemCreationTool(Document):
                 item.item_group = self.item_group
                 item.stock_uom = self.uom
                 item.tile_product_category = self.tile_product_category
+                item.gst_hsn_code = frappe.db.get_value("Item Group", self.item_group, "gst_hsn_code") or "010121"
 
                 item.is_tile = 1
                 item.tile_body_composition = self.tile_body_composition

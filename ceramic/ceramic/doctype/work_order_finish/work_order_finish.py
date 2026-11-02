@@ -6,7 +6,7 @@ from __future__ import unicode_literals
 import frappe
 from frappe.model.document import Document
 from frappe import _
-from frappe.utils import nowdate, flt, cint
+from frappe.utils import nowdate, nowtime, flt, cint
 from erpnext.stock.utils import get_incoming_rate
 #NewV16: 'get_reserved_qty_for_so' was removed from erpnext.stock.get_item_details in v16 and is unused here
 # from erpnext.stock.get_item_details import get_bin_details, get_default_cost_center, get_conversion_factor, get_reserved_qty_for_so
@@ -74,10 +74,11 @@ class WorkOrderFinish(Document):
 		})
 
 	def set_valuation_rate(self):
+		total_qty = flt(self.total_qty)
 		for row in self.items:
-			row.basic_rate = flt(self.total_outgoing_value)/ flt(self.total_qty)
-			row.basic_amount = flt(row.basic_rate)* flt(row.qty)
-			row.additional_cost = (flt(self.total_additional_cost) / flt(self.total_qty)) * row.qty
+			row.basic_rate = (flt(self.total_outgoing_value) / total_qty) if total_qty else 0.0
+			row.basic_amount = flt(row.basic_rate) * flt(row.qty)
+			row.additional_cost = ((flt(self.total_additional_cost) / total_qty) * row.qty) if total_qty else 0.0
 			row.amount = row.basic_amount + row.additional_cost
 			row.valuation_rate = row.amount * row.qty
 
@@ -110,6 +111,15 @@ class WorkOrderFinish(Document):
 
 		if self.items:
 			for row in self.items:
+				lot_no = getattr(row, "lot_no", None)
+				packing_type = getattr(row, "packing_type", None)
+				if row.batch_no:
+					lot_no = lot_no or frappe.db.get_value("Batch", row.batch_no, "lot_no")
+					packing_type = packing_type or frappe.db.get_value("Batch", row.batch_no, "packing_type")
+				elif frappe.db.get_value("Item", row.item_code, "has_batch_no"):
+					lot_no = lot_no or f"LOT-{self.name[-6:]}"
+					packing_type = packing_type or frappe.db.get_value("Packing Type", {}, "name") or "Standard"
+
 				se.append("items",{
 					'item_code': row.item_code,
 					't_warehouse': self.target_warehouse,
@@ -118,7 +128,11 @@ class WorkOrderFinish(Document):
 					'basic_amount': row.basic_amount,
 					'additional_cost': row.additional_cost,
 					'amount': row.amount,
-					'valuation_rate': row.valuation_rate
+					'valuation_rate': row.valuation_rate,
+					'is_finished_item': 1,
+					'batch_no': row.batch_no,
+					'lot_no': lot_no,
+					'packing_type': packing_type
 				})
 
 		if self.additional_cost:

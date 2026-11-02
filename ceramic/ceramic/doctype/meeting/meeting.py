@@ -36,11 +36,10 @@ class Meeting(Document):
 	def on_submit(self):
 		user_name = frappe.db.get_value("Employee",{"user_id":frappe.session.user},"employee_name")
 		url = get_url_to_form("Meeting", self.name)
-		# url = "http://erp.finbyz.in/desk#Form/Lead%20Meeting/" + self.name
-		if user_name:
-			discussed = "<strong><a href="+url+">"+self.name+"</a>: </strong>"+ user_name + " Met "+ str(self.contact_person) + " On "+ self.meeting_from +"<br>" + self.discussion.replace('\n', "<br>")
-		else:
-			discussed = "<strong><a href="+url+">"+self.name+"</a>: </strong>"+ frappe.session.user + " Met "+ str(self.contact_person)+ " On "+ self.meeting_from +"<br>" + self.discussion.replace('\n', "<br>")
+		meeting_from_str = str(self.meeting_from or "")
+		discussion_str = (self.discussion or "").replace('\n', "<br>")
+		speaker = user_name if user_name else frappe.session.user
+		discussed = "<strong><a href="+url+">"+self.name+"</a>: </strong>"+ speaker + " Met "+ str(self.contact_person or "") + " On "+ meeting_from_str +"<br>" + discussion_str
 
 		cm = frappe.new_doc("Comment")
 		cm.subject = self.name
