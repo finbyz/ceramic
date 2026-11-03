@@ -503,6 +503,10 @@ doc_events = {
     "Fiscal Year": {
         'before_save': 'ceramic.ceramic.doc_events.fiscal_year.before_save'
     },
+    "Stock Ledger Entry": {
+        "before_insert": "ceramic.ceramic.doc_events.stock_ledger_entry.before_insert",
+        "on_submit": "ceramic.ceramic.doc_events.stock_ledger_entry.on_submit_sle",
+    },
     "Batch": {
         "before_naming": "ceramic.ceramic.doc_events.batch.batch_before_name",
         "before_validate": "ceramic.ceramic.doc_events.batch.batch_before_validate",

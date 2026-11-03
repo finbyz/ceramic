@@ -298,23 +298,31 @@ def get_stock_ledger_entries(filters):
 		# order by item_code, warehouse""" %
 		# conditions, as_dict=1)
 		return frappe.db.sql("""
-			select sle.item_code, sle.warehouse, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, sle.posting_date, sum(actual_qty) as actual_qty
+			select 
+				sle.item_code, sle.warehouse, i.item_group, i.tile_quality, i.item_design, i.image as image, 
+				batch.lot_no, batch.packing_type, COALESCE(sabb.batch_no, sle.batch_no) as batch_no, 
+				sle.posting_date, sum(COALESCE(sabb.qty, sle.actual_qty)) as actual_qty
 			from `tabStock Ledger Entry` as sle 
 			JOIN `tabItem` as i on i.item_code = sle.item_code
-			JOIN `tabBatch` as batch on batch.name = sle.batch_no
-			where sle.is_cancelled = 0 and sle.docstatus < 2 and ifnull(sle.batch_no, '') != '' %s
-			group by sle.batch_no, sle.item_code, sle.warehouse
+			LEFT JOIN `tabSerial and Batch Entry` as sabb on sabb.parent = sle.serial_and_batch_bundle
+			JOIN `tabBatch` as batch on batch.name = COALESCE(sabb.batch_no, sle.batch_no)
+			where sle.is_cancelled = 0 and sle.docstatus < 2 and ifnull(COALESCE(sabb.batch_no, sle.batch_no), '') != '' %s
+			group by COALESCE(sabb.batch_no, sle.batch_no), sle.item_code, sle.warehouse
 			having sum(actual_qty) != 0
 			order by sle.item_code, sle.warehouse""" %
 			conditions, as_dict=1)
 	else:
 		return frappe.db.sql("""
-			select sle.item_code, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, sle.posting_date, sum(actual_qty) as actual_qty
+			select 
+				sle.item_code, i.item_group, i.tile_quality, i.item_design, i.image as image, 
+				batch.lot_no, batch.packing_type, COALESCE(sabb.batch_no, sle.batch_no) as batch_no, 
+				sle.posting_date, sum(COALESCE(sabb.qty, sle.actual_qty)) as actual_qty
 			from `tabStock Ledger Entry` as sle 
 			JOIN `tabItem` as i on i.item_code = sle.item_code
-			JOIN `tabBatch` as batch on batch.name = sle.batch_no
-			where sle.is_cancelled = 0 and sle.docstatus < 2 and ifnull(sle.batch_no, '') != '' %s
-			group by batch_no, item_code
+			LEFT JOIN `tabSerial and Batch Entry` as sabb on sabb.parent = sle.serial_and_batch_bundle
+			JOIN `tabBatch` as batch on batch.name = COALESCE(sabb.batch_no, sle.batch_no)
+			where sle.is_cancelled = 0 and sle.docstatus < 2 and ifnull(COALESCE(sabb.batch_no, sle.batch_no), '') != '' %s
+			group by COALESCE(sabb.batch_no, sle.batch_no), sle.item_code
 			having sum(actual_qty) != 0
 			order by i.item_group, sle.item_code""" %
 			conditions, as_dict=1)

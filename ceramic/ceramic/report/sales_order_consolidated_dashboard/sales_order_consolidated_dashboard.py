@@ -671,23 +671,32 @@ def get_stock_ledger_entries(filters):
     conditions = get_conditions(filters)
     if filters.get('warehouse'):
         return frappe.db.sql("""
-            select sle.item_code,sle.company, sle.warehouse, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, MIN(sle.posting_date) as posting_date, sum(actual_qty) as actual_qty,batch.other_comments
+            select 
+                sle.item_code, sle.company, sle.warehouse, i.item_group, i.tile_quality, i.item_design, i.image as image, 
+                batch.lot_no, batch.packing_type, COALESCE(sabb.batch_no, sle.batch_no) as batch_no, 
+                MIN(sle.posting_date) as posting_date, sum(COALESCE(sabb.qty, sle.actual_qty)) as actual_qty, batch.other_comments
             from `tabStock Ledger Entry` as sle 
             JOIN `tabItem` as i on i.item_code = sle.item_code
-            JOIN `tabBatch` as batch on batch.name = sle.batch_no
-            where sle.is_cancelled = 0 and sle.docstatus < 2 and ifnull(sle.batch_no, '') != '' %s
-            group by sle.batch_no, sle.item_code, sle.warehouse
+            LEFT JOIN `tabSerial and Batch Entry` as sabb on sabb.parent = sle.serial_and_batch_bundle
+            JOIN `tabBatch` as batch on batch.name = COALESCE(sabb.batch_no, sle.batch_no)
+            where sle.is_cancelled = 0 and sle.docstatus < 2 and ifnull(COALESCE(sabb.batch_no, sle.batch_no), '') != '' %s
+            group by COALESCE(sabb.batch_no, sle.batch_no), sle.item_code, sle.warehouse
             having sum(actual_qty) != 0
             order by sle.item_code, sle.warehouse""" %
                              conditions, as_dict=1)
     else:
         return frappe.db.sql("""
-            select sle.item_code, sle.company, i.item_group, i.tile_quality, i.item_design, i.image as image, batch.lot_no, batch.packing_type, sle.batch_no, MIN(sle.posting_date) as posting_date, sum(actual_qty) as actual_qty, batch.tile_qc_status_item as tile_qc_status, batch.other_comments,batch.mor,batch.location
+            select 
+                sle.item_code, sle.company, i.item_group, i.tile_quality, i.item_design, i.image as image, 
+                batch.lot_no, batch.packing_type, COALESCE(sabb.batch_no, sle.batch_no) as batch_no, 
+                MIN(sle.posting_date) as posting_date, sum(COALESCE(sabb.qty, sle.actual_qty)) as actual_qty, 
+                batch.tile_qc_status_item as tile_qc_status, batch.other_comments, batch.mor, batch.location
             from `tabStock Ledger Entry` as sle 
             JOIN `tabItem` as i on i.item_code = sle.item_code
-            JOIN `tabBatch` as batch on batch.name = sle.batch_no
-            where sle.is_cancelled = 0 and sle.docstatus < 2 and ifnull(sle.batch_no, '') != '' %s
-            group by batch_no, item_code
+            LEFT JOIN `tabSerial and Batch Entry` as sabb on sabb.parent = sle.serial_and_batch_bundle
+            JOIN `tabBatch` as batch on batch.name = COALESCE(sabb.batch_no, sle.batch_no)
+            where sle.is_cancelled = 0 and sle.docstatus < 2 and ifnull(COALESCE(sabb.batch_no, sle.batch_no), '') != '' %s
+            group by COALESCE(sabb.batch_no, sle.batch_no), sle.item_code
             having sum(actual_qty) != 0
             order by i.item_group, sle.item_code""" %
                              conditions, as_dict=1)
