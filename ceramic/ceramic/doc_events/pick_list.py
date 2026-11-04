@@ -226,7 +226,7 @@ def update_sales_order(self, method):
 				
 				so.db_set('total_picked_qty', total_picked_qty)
 				so.db_set('total_picked_weight', total_picked_weight)
-	
+
 def update_status_sales_order(self):
 	sales_order_list = list(set([item.sales_order for item in self.locations if item.sales_order]))
 

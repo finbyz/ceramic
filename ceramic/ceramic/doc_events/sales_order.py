@@ -932,9 +932,22 @@ def delete_sales_order(self):
 
 
 def update_order_rank(self):
-    order_rank = frappe.db.sql(
-        f"select order_rank, ABS(order_item_priority - {self.order_item_priority}) as difference from `tabSales Order` WHERE status not in ('Completed', 'Draft', 'Cancelled') AND order_rank > 0 HAVING difference > 0 order by difference LIMIT 1;")[0][0] or 0
-    self.db_set('order_rank', order_rank)
+    result = frappe.db.sql(
+        """
+        SELECT order_rank, ABS(order_item_priority - %(priority)s) AS difference
+        FROM `tabSales Order`
+        WHERE status NOT IN ('Completed', 'Draft', 'Cancelled')
+            AND order_rank > 0
+            AND name != %(name)s
+        HAVING difference > 0
+        ORDER BY difference
+        LIMIT 1
+        """,
+        {"priority": self.order_item_priority or 0, "name": self.name},
+    )
+
+    order_rank = (result[0][0] if result else 0) or 0
+    self.db_set("order_rank", order_rank)
 
 
 def ignore_permission(self):

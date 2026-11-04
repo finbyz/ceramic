@@ -58,7 +58,7 @@ frappe.ui.form.on('Pick List', {
 		frm.set_df_property("company", "read_only", (!frm.doc.__islocal || frm.doc.amended_from) ? 1 : 0);
 	},
 	onload: function(frm){
-		if (frm.doc.docstatus == 0){
+		if (frm.doc.docstatus == 0 && frm.is_new()) {
 			frm.trigger('get_so_items')
 		}
 	},
@@ -97,6 +97,15 @@ frappe.ui.form.on('Pick List', {
 				});
 			},
 		]);
+	},
+	parent_warehouse: function(frm) {
+		if (!frm.doc.parent_warehouse) return;
+
+		(frm.doc.locations || []).forEach(function(row) {
+			frappe.model.set_value(row.doctype, row.name, "warehouse", frm.doc.parent_warehouse);
+		});
+
+		frm.refresh_field("locations");
 	},
 	update_items: function(frm){
 		frappe.run_serially([
@@ -184,6 +193,7 @@ frappe.ui.form.on('Pick List', {
 							frappe.model.set_value(d.doctype, d.name, 'order_item_priority', item.order_item_priority);
 							frappe.model.set_value(d.doctype, d.name, 'order_rank', item.order_rank);
 							frappe.model.set_value(d.doctype, d.name, 'so_delivered_without_pick', item.delivered_without_pick);
+							frappe.model.set_value(d.doctype, d.name, 'warehouse', frm.doc.parent_warehouse);
 						}
 					});
 					frm.refresh_field('locations');
