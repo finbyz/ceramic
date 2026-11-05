@@ -1829,7 +1829,7 @@ frappe.ui.form.on("Sales Order", {
         if (!frm.doc.customer || !frm.doc.company) return;
 
         frappe.db.get_doc('Customer', frm.doc.customer).then(cust => {
-            // find the row whose company matches the Sales Order company
+            // 1. Try to find a sales_team row matching the Sales Order company
             const match = (cust.sales_team || []).find(r => r.company === frm.doc.company);
 
             if (match) {
@@ -1837,10 +1837,10 @@ frappe.ui.form.on("Sales Order", {
                 frm.set_value('regional_sales_manager', match.regional_sales_manager);
                 frm.set_value('dispatch_person', match.dispatch_person);
             } else {
-                // no matching company: clear the fields
-                frm.set_value('sales_head', '');
-                frm.set_value('regional_sales_manager', '');
-                frm.set_value('dispatch_person', '');
+                // 2. No matching company: fall back to the Customer's own fields
+                frm.set_value('sales_head', cust.sales_head || '');
+                frm.set_value('regional_sales_manager', cust.sales_representative || '');
+                frm.set_value('dispatch_person', cust.dispatch_person || '');
             }
         });
     }, 500);

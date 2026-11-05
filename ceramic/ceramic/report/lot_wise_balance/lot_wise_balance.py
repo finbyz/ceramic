@@ -136,12 +136,35 @@ def execute(filters=None):
 
                         data.append(row)
 
+    production_prices = {}
     for row in data:
-        if row['item_code'] and filters.get('warehouse'):
+        if row.get('item_code') and filters.get('warehouse'):
+            item_grp = row.get('item_group') or ""
+            if item_grp not in production_prices:
+                production_prices[item_grp] = frappe.db.get_value("Item Group", item_grp, 'production_price') or 0.0
+            prod_price = production_prices[item_grp]
+            company = row.get('company') or filters.get('company') or ""
+            item_code = row.get('item_code') or ""
+            balance_qty = flt(row.get('balance_qty'), float_precision)
+            warehouse = row.get('warehouse') or ""
+            batch_no = row.get('batch_no') or ""
+            lot_no = row.get('lot_no') or ""
+            packing_type = row.get('packing_type') or ""
+
             row['new_qty'] = """
                     <button style='margin-left:5px;border:none;color: #fff; background-color: #5e64ff; padding: 3px 5px;border-radius: 5px;' 
-                        type='button' company='{}' item-code='{}' item-group='{}' balance_qty='{}' warehouse='{}' buying_unit_price='{}' batch_no='{}' lot_no='{}' packing_type='{}'
-                        onClick='new_qty_details(this.getAttribute("company"),this.getAttribute("item-code"),this.getAttribute("item-group"),this.getAttribute("balance_qty"),this.getAttribute("warehouse"),this.getAttribute("buying_unit_price"),this.getAttribute("batch_no"),this.getAttribute("lot_no"),this.getAttribute("packing_type"))'>Change Qty</button>""".format(row['company'], row['item_code'], row['item_group'], row['balance_qty'], row['warehouse'], frappe.db.get_value("Item Group", row['item_group'], 'production_price'), row['batch_no'], row['lot_no'], row['packing_type'])
+                        type='button' company='{company}' item-code='{item_code}' item-group='{item_group}' balance_qty='{balance_qty}' warehouse='{warehouse}' buying_unit_price='{buying_unit_price}' batch_no='{batch_no}' lot_no='{lot_no}' packing_type='{packing_type}'
+                        onClick='new_qty_details(this.getAttribute("company"),this.getAttribute("item-code"),this.getAttribute("item-group"),this.getAttribute("balance_qty"),this.getAttribute("warehouse"),this.getAttribute("buying_unit_price"),this.getAttribute("batch_no"),this.getAttribute("lot_no"),this.getAttribute("packing_type"))'>Change Qty</button>""".format(
+                company=frappe.utils.escape_html(str(company)),
+                item_code=frappe.utils.escape_html(str(item_code)),
+                item_group=frappe.utils.escape_html(str(item_grp)),
+                balance_qty=balance_qty,
+                warehouse=frappe.utils.escape_html(str(warehouse)),
+                buying_unit_price=prod_price,
+                batch_no=frappe.utils.escape_html(str(batch_no)),
+                lot_no=frappe.utils.escape_html(str(lot_no)),
+                packing_type=frappe.utils.escape_html(str(packing_type))
+            )
     # frappe.msgprint(str(data))
     return columns, data
 
@@ -560,12 +583,13 @@ def get_picked_conditions(filters):
     return conditions
 
 @frappe.whitelist()
-def create_stock_entry(company, warehouse, item_code, balance_qty, buying_unit_price, new_qty, date, time, batch_no, lot_no, packing_type):
+def create_stock_entry(company, warehouse, item_code, balance_qty, buying_unit_price, new_qty, date=None, time=None, batch_no=None, lot_no=None, packing_type=None):
 
     if float(new_qty) < 0:
         frappe.throw("Please Don't Enter Negative Qty")
 
     abbr = frappe.db.get_value('Company', company, 'abbr')
+    cost_center = frappe.get_cached_value('Company', company, "cost_center") or f"Main - {abbr}"
     se = None
 
     # 🔻 Material Issue
@@ -575,8 +599,10 @@ def create_stock_entry(company, warehouse, item_code, balance_qty, buying_unit_p
         se = frappe.new_doc("Stock Entry")
         se.company = company
         se.stock_entry_type = "Material Issue"
-        se.posting_date = frappe.utils.nowdate()
-        se.posting_time = frappe.utils.nowtime()
+        se.purpose = "Material Issue"
+        se.set_posting_time = 1
+        se.posting_date = date or frappe.utils.nowdate()
+        se.posting_time = time or frappe.utils.nowtime()
         se.from_warehouse = warehouse
 
         se.append("items", {
@@ -586,7 +612,7 @@ def create_stock_entry(company, warehouse, item_code, balance_qty, buying_unit_p
             "batch_no": batch_no,
             "lot_no": lot_no,
             "packing_type": packing_type,
-            "cost_center": f"Main - {abbr}"
+            "cost_center": cost_center
         })
 
     # 🔺 Material Receipt
@@ -596,19 +622,23 @@ def create_stock_entry(company, warehouse, item_code, balance_qty, buying_unit_p
         se = frappe.new_doc("Stock Entry")
         se.company = company
         se.stock_entry_type = "Material Receipt"
+        se.purpose = "Material Receipt"
         se.set_posting_time = 1
         se.posting_date = date or frappe.utils.nowdate()
         se.posting_time = time or frappe.utils.nowtime()
+        se.to_warehouse = warehouse
+
+        rate = flt(buying_unit_price) if buying_unit_price not in (None, "", "None") else 0.0
 
         se.append("items", {
             "item_code": item_code,
             "t_warehouse": warehouse,
             "qty": se_qty,
-            "basic_rate": buying_unit_price,
+            "basic_rate": rate,
             "batch_no": batch_no,
             "lot_no": lot_no,
             "packing_type": packing_type,
-            "cost_center": f"Main - {abbr}"
+            "cost_center": cost_center
         })
 
     else:

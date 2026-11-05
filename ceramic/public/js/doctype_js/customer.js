@@ -193,7 +193,7 @@ frappe.ui.form.on('Customer', {
 cur_frm.fields_dict.sales_team.grid.get_field("company_").get_query = function(doc) {
     return {
 		"filters": {
-            "authority":"Authorized"
+            "authority":"Unauthorized"
         }
 	};
 };
