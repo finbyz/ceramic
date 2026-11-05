@@ -20,6 +20,11 @@ def validate(self, method):
 		if item.qty < 0:
 			frappe.throw(f"Row: {item.idx} Quantity can not be negative.")
 
+		if not item.conversion_factor:
+			item.conversion_factor = 1.0
+		if not item.stock_qty:
+			item.stock_qty = flt(item.qty) * flt(item.conversion_factor)
+
 		ig = frappe.db.get_value("Item",item.item_code,'item_group')
 		if ig != item.item_group:
 			item.item_group = ig
@@ -60,10 +65,14 @@ import json
 def update_item_so_qty(self):
 	from ceramic.update_item import update_child_qty_rate
 	for item in self.locations:
-		doc = frappe.get_doc("Sales Order Item", item.sales_order_item)
+		if not item.sales_order or not item.sales_order_item or not flt(item.so_qty):
+			continue
 		parent_doc = frappe.get_doc("Sales Order", item.sales_order)
-		data = []
+		so_item = next((r for r in parent_doc.items if r.name == item.sales_order_item), None)
+		if not so_item or flt(so_item.qty) == flt(item.so_qty):
+			continue
 
+		data = []
 		for row in parent_doc.items:
 			if row.name != item.sales_order_item:
 				data.append({
@@ -86,7 +95,7 @@ def update_item_so_qty(self):
 					'real_qty': item.so_real_qty
 				})
 
-		update_child_qty_rate("Sales Order", json.dumps(data), doc.parent)
+		update_child_qty_rate("Sales Order", json.dumps(data), parent_doc.name)
 
 def on_cancel(self, method):
 	update_sales_order(self, "cancel")
@@ -106,8 +115,16 @@ def validate_item_qty(self):
 
 def remove_items_without_batch_no(self):
 	if self.locations:
-		locations = [item for item in self.locations if item.batch_no]
-		self.locations = locations
+		items_with_batch = {item.sales_order_item or item.item_code for item in self.locations if item.batch_no}
+		if not items_with_batch:
+			return
+		valid_locations = []
+		for item in self.locations:
+			key = item.sales_order_item or item.item_code
+			if not item.batch_no and key in items_with_batch:
+				continue
+			valid_locations.append(item)
+		self.locations = valid_locations
 
 def update_delivered_percent(self):
 	qty = 0
@@ -151,17 +168,27 @@ def update_available_qty(self):
 			frappe.throw(_(f"Remaining Qty Cannot be less than 0 ({i.remaining}) for item {i.item_code} and lot {i.lot_no}"))
 	
 def update_remaining_qty(self):
-	sales_order_item_list = list(set([row.sales_order_item for row in self.locations]))
+	sales_order_item_list = list(set([row.sales_order_item for row in self.locations if row.sales_order_item]))
 
 	for sales_order_item in sales_order_item_list:
+		so_qty, so_picked_qty, so_delivered_without_pick = frappe.db.get_value(
+			"Sales Order Item", sales_order_item, ["qty", "picked_qty", "delivered_without_pick"]
+		) or (0, 0, 0)
+
+		# If this document is already submitted (e.g. updating after submit), exclude this document's quantity
+		if self.docstatus == 1:
+			this_doc_qty = sum(flt(item.qty) for item in self.locations if item.sales_order_item == sales_order_item)
+			so_picked_qty = max(0, flt(so_picked_qty) - this_doc_qty)
+
 		qty = 0
 		for item in self.locations:
 			if sales_order_item == item.sales_order_item:
 				qty += flt(item.qty)
-				item.remaining_qty = flt(item.so_qty) - flt(item.picked_qty) - flt(qty)
+				current_so_qty = flt(item.so_qty) or flt(so_qty)
+				item.remaining_qty = current_so_qty - flt(so_picked_qty) - flt(so_delivered_without_pick) - qty
 
 				if item.remaining_qty < 0:
-					frappe.throw(_(f"ROW: {item.idx} : Remaining Qty Cannot be less than 0."))
+					frappe.throw(_(f"Row {item.idx}: Remaining Qty Cannot be less than 0."))
 
 def pick_qty_comment(sales_order,data):
 	comment_so_doc = frappe.new_doc("Comment")
@@ -175,57 +202,41 @@ def pick_qty_comment(sales_order,data):
 	comment_so_doc.save()
 
 def update_sales_order(self, method):
+	sales_orders = set()
+	for item in self.locations:
+		if item.sales_order:
+			sales_orders.add(item.sales_order)
+
+	for sales_order in sales_orders:
+		so = frappe.get_doc("Sales Order", sales_order)
+		total_picked_qty = 0.0
+		total_picked_weight = 0.0
+		for row in so.items:
+			active_picked = flt(frappe.db.sql("""
+				SELECT SUM(IFNULL(NULLIF(picked_qty, 0), stock_qty) - IFNULL(wastage_qty, 0))
+				FROM `tabPick List Item`
+				WHERE sales_order_item = %s AND docstatus = 1
+			""", (row.name,))[0][0])
+			if row.picked_qty != active_picked:
+				row.db_set("picked_qty", active_picked)
+
+			row.db_set("picked_weight", flt(row.weight_per_unit * row.picked_qty))
+			total_picked_qty += row.picked_qty
+			total_picked_weight += row.picked_weight
+
+		so.db_set("total_picked_qty", total_picked_qty)
+		so.db_set("total_picked_weight", total_picked_weight)
+		update_sales_order_total_values(so)
+
+		total_stock_qty = sum(flt(item.stock_qty) or flt(item.qty) for item in so.items)
+		if total_stock_qty:
+			so.db_set("per_picked", (total_picked_qty / total_stock_qty) * 100)
+
 	if method == "submit":
 		for item in self.locations:
-			if frappe.db.exists("Sales Order Item", item.sales_order_item):
-				so_qty, so_picked_qty, so_delivered_without_pick = frappe.db.get_value("Sales Order Item", item.sales_order_item, ['qty', 'picked_qty', 'delivered_without_pick'])
-				picked_qty = so_picked_qty + item.qty + so_delivered_without_pick
-				
-				if picked_qty > so_qty:
-					if frappe.session.user == "Administrator":
-						frappe.throw(str(so_picked_qty) + " - " + " - " + str(so_delivered_without_pick) + str(item.qty) + " - " + str(so_qty) + " - " + str(picked_qty))
-						# frappe.throw(str(picked_qty) + " - " + str(so_qty) + " - " + str(t_qty))
-					frappe.throw("Can not pick item {} in row {} more than {}".format(item.item_code, item.idx, item.qty - item.picked_qty))
-
-				frappe.db.set_value("Sales Order Item", item.sales_order_item, 'picked_qty', picked_qty)
-				
-				if picked_qty > 0:
-					pick_qty_comment(item.sales_order, f"Picked Qty {picked_qty} from item{item.item_code}")
-			
-			if item.sales_order:
-				so = frappe.get_doc("Sales Order",item.sales_order)
-				total_picked_qty = 0.0
-				total_picked_weight = 0.0
-				for row in so.items:
-					row.db_set('picked_weight',flt(row.weight_per_unit * row.picked_qty))
-					total_picked_qty += row.picked_qty
-					total_picked_weight += row.picked_weight
-				
-				so.db_set('total_picked_qty', total_picked_qty)
-				so.db_set('total_picked_weight', total_picked_weight)
-	
-	if method == "cancel":
-		for item in self.locations:
-			if frappe.db.exists("Sales Order Item", {'name': item.sales_order_item, 'parent': item.sales_order}):
-				tile = frappe.get_doc("Sales Order Item", {'name': item.sales_order_item, 'parent': item.sales_order})
-				picked_qty = tile.picked_qty - item.qty
-
-				if tile.picked_qty < 0:
-					frappe.throw("Row {}: All Item Already Canclled".format(item.idx))
-
-				tile.db_set('picked_qty', picked_qty)
-
-			if item.sales_order:
-				so = frappe.get_doc("Sales Order",item.sales_order)
-				total_picked_qty = 0.0
-				total_picked_weight = 0.0
-				for row in so.items:
-					row.db_set('picked_weight',flt(row.weight_per_unit * row.picked_qty))
-					total_picked_qty = row.picked_qty
-					total_picked_weight += row.picked_weight
-				
-				so.db_set('total_picked_qty', total_picked_qty)
-				so.db_set('total_picked_weight', total_picked_weight)
+			actual_picked = flt(item.picked_qty) or flt(item.stock_qty) or flt(item.qty)
+			if item.sales_order and actual_picked > 0:
+				pick_qty_comment(item.sales_order, f"Picked Qty {actual_picked} from item {item.item_code}")
 
 def update_status_sales_order(self):
 	sales_order_list = list(set([item.sales_order for item in self.locations if item.sales_order]))
@@ -233,14 +244,10 @@ def update_status_sales_order(self):
 	for sales_order in sales_order_list:
 		so = frappe.get_doc("Sales Order", sales_order)
 		update_sales_order_total_values(so)
-		qty = 0
-		picked_qty = 0
+		total_stock_qty = sum(flt(item.stock_qty) or flt(item.qty) for item in so.items)
+		picked_qty = sum(flt(item.picked_qty) for item in so.items)
 
-		for item in so.items:
-			qty += item.qty
-			picked_qty += item.picked_qty
-
-		so.db_set('per_picked', (picked_qty / qty) * 100)
+		so.db_set('per_picked', (picked_qty / total_stock_qty) * 100 if total_stock_qty else 0)
 
 @frappe.whitelist()
 def get_item_qty(company, item_code = None, customer = None, sales_order = None):
@@ -670,7 +677,11 @@ def correct_picked_qty(sales_order):
 	so=frappe.get_doc("Sales Order",sales_order)
 
 	for item in so.items:
-		picked_qty = flt(frappe.db.get_value("Pick List Item", {'sales_order': sales_order, 'sales_order_item': item.name, 'docstatus': 1, 'item_code':item.item_code},'sum(qty - wastage_qty)'))
+		picked_qty = flt(frappe.db.sql("""
+			SELECT SUM(IFNULL(NULLIF(picked_qty, 0), stock_qty) - IFNULL(wastage_qty, 0))
+			FROM `tabPick List Item`
+			WHERE sales_order = %s AND sales_order_item = %s AND docstatus = 1 AND item_code = %s
+		""", (sales_order, item.name, item.item_code))[0][0])
 		soi_doc = frappe.get_doc("Sales Order Item", item.name)
 		soi_doc.db_set('picked_qty', picked_qty)
 	

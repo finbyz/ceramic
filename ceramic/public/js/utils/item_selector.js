@@ -1,6 +1,17 @@
 ItemSelector = Class.extend({
 	init: function (opts) {
 		$.extend(this, opts);
+		if (!this.date && this.sales_order) {
+			if (locals["Sales Order"] && locals["Sales Order"][this.sales_order]) {
+				this.date = locals["Sales Order"][this.sales_order].transaction_date;
+			}
+		}
+		if (!this.date && typeof cur_frm !== "undefined" && cur_frm && cur_frm.doc) {
+			this.date = cur_frm.doc.transaction_date || cur_frm.doc.posting_date;
+		}
+		if (!this.date) {
+			this.date = frappe.datetime.nowdate();
+		}
 		this.setup();
 	},
 
@@ -61,7 +72,7 @@ ItemSelector = Class.extend({
 				fieldtype:'Date',
 				fieldname: 'so_date',
 				read_only: 1,
-				reqd: 1,
+				reqd: 0,
 				default: me.date,
 			},
 			{
@@ -93,8 +104,11 @@ ItemSelector = Class.extend({
 					var previously_picked = this.layout.get_value('previously_picked') || 0;
 					var picked_qty = this.layout.get_value('picked_qty') || 0;
 					var so_qty = this.layout.get_value('so_qty') || 0;
-					cur_dialog.set_value('remaining_to_pick', (so_qty - previously_picked - picked_qty - (me.so_delivered_without_pick || 0)));
-					cur_dialog.set_value('so_real_qty', so_qty);
+					var dialog = (typeof cur_dialog !== "undefined" && cur_dialog) || me.dialog;
+					if (dialog && dialog.set_value) {
+						dialog.set_value('remaining_to_pick', (so_qty - previously_picked - picked_qty - (me.so_delivered_without_pick || 0)));
+						dialog.set_value('so_real_qty', so_qty);
+					}
 				}
 			},
 			{
@@ -144,7 +158,10 @@ ItemSelector = Class.extend({
 					var previously_picked = this.layout.get_value('previously_picked') || 0;
 					var picked_qty = this.layout.get_value('picked_qty') || 0;
 					var so_qty = this.layout.get_value('so_qty') || 0;
-					cur_dialog.set_value('remaining_to_pick', (so_qty - previously_picked - picked_qty - (me.delivered_without_pick || 0)));
+					var dialog = (typeof cur_dialog !== "undefined" && cur_dialog) || me.dialog;
+					if (dialog && dialog.set_value) {
+						dialog.set_value('remaining_to_pick', (so_qty - previously_picked - picked_qty - (me.delivered_without_pick || 0)));
+					}
 				}
 			},
 			{
@@ -194,6 +211,17 @@ ItemSelector = Class.extend({
 		// $($package_wrapper).find('.grid-add-row').hide();
 
 		me.dialog.show();
+		if (me.sales_order && (!me.date || me.date === frappe.datetime.nowdate())) {
+			frappe.db.get_value('Sales Order', me.sales_order, 'transaction_date')
+				.then(r => {
+					if (r && r.message && r.message.transaction_date) {
+						me.date = r.message.transaction_date;
+						if (me.dialog) {
+							me.dialog.set_value('so_date', me.date);
+						}
+					}
+				});
+		}
 		var filters = {'item_code': me.item_code};
 		me.get_items(filters);
 
@@ -510,6 +538,10 @@ ItemSelector = Class.extend({
 		(selected_item_locations || []).forEach(function(d){
 			d.__checked = 0;
 			var locations = me.frm.add_child('locations');
+			let conv = flt(me.conversion_factor) || 1.0;
+			frappe.model.set_value(locations.doctype, locations.name, 'conversion_factor', conv);
+			if (me.uom) frappe.model.set_value(locations.doctype, locations.name, 'uom', me.uom);
+			if (me.stock_uom) frappe.model.set_value(locations.doctype, locations.name, 'stock_uom', me.stock_uom);
 			frappe.model.set_value(locations.doctype, locations.name, 'item_code', d.item_code);
 			frappe.model.set_value(locations.doctype, locations.name, 'customer', me.customer);
 			frappe.model.set_value(locations.doctype, locations.name, 'so_picked_percent', me.so_picked_percent);
@@ -518,7 +550,8 @@ ItemSelector = Class.extend({
 			frappe.model.set_value(locations.doctype, locations.name, 'delivery_date', me.delivery_date);
 			frappe.model.set_value(locations.doctype, locations.name, 'date', me.date);
 			frappe.model.set_value(locations.doctype, locations.name, 'qty', d.to_pick_qty);
-			frappe.model.set_value(locations.doctype, locations.name, 'picked_qty', me.picked_qty || 0);
+			frappe.model.set_value(locations.doctype, locations.name, 'stock_qty', flt(d.to_pick_qty) * conv);
+			frappe.model.set_value(locations.doctype, locations.name, 'picked_qty', flt(d.to_pick_qty) * conv);
 			frappe.model.set_value(locations.doctype, locations.name, 'available_qty', d.available_qty);
 			frappe.model.set_value(locations.doctype, locations.name, 'actual_qty', d.actual_qty);
 			frappe.model.set_value(locations.doctype, locations.name, 'sales_order', sales_order);

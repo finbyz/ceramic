@@ -82,7 +82,9 @@ update_entries_after.raise_exceptions = raise_exceptions
 
 StockEntry.set_actual_qty = set_actual_qty
 PickList.set_item_locations = set_item_locations
-PickList.before_submit = pick_list_before_submit
+# NewV16: Standard ERPNext v16 PickList.before_submit validates scan mode and sets picked_qty = stock_qty.
+# Overriding it broke standard PickList and called non-existent update_sales_order_item.
+# PickList.before_submit = pick_list_before_submit
 calculate_taxes_and_totals.get_current_tax_amount = get_current_tax_amount
 calculate_taxes_and_totals.determine_exclusive_rate = determine_exclusive_rate
 calculate_taxes_and_totals.calculate_taxes = calculate_taxes

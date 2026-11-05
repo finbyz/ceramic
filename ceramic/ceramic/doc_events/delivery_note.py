@@ -121,10 +121,15 @@ def validate_item_from_so(self):
 def validate_item_from_picklist(self):
 	for row in self.items:
 		if row.pl_detail:
-			if frappe.db.exists("Pick List Item",row.pl_detail):
-				picked_qty = flt(frappe.db.get_value("Pick List Item",row.pl_detail,"qty"))
-				if flt(row.qty) > picked_qty:
-					frappe.throw(_(f"Row: {row.idx}: Delivered Qty {frappe.bold(row.qty)} can not be higher than picked Qty {frappe.bold(picked_qty)} for item {frappe.bold(row.item_code)}."))
+			if frappe.db.exists("Pick List Item", row.pl_detail):
+				pl_picked_qty, pl_stock_qty, pl_qty, pl_delivered_qty = frappe.db.get_value(
+					"Pick List Item", row.pl_detail, ["picked_qty", "stock_qty", "qty", "delivered_qty"]
+				) or (0, 0, 0, 0)
+				actual_picked = flt(pl_picked_qty) or flt(pl_stock_qty) or flt(pl_qty)
+				conv = flt(row.conversion_factor) or 1.0
+				allowed_qty = actual_picked / conv
+				if flt(row.qty) > allowed_qty:
+					frappe.throw(_(f"Row: {row.idx}: Delivered Qty {frappe.bold(row.qty)} can not be higher than picked Qty {frappe.bold(allowed_qty)} for item {frappe.bold(row.item_code)}."))
 			else:
 				frappe.throw(_(f"Row: {row.idx}: The item {frappe.bold(row.item_code)} has been unpicked from picklist {frappe.bold(row.against_pick_list)}"))
 
@@ -180,11 +185,12 @@ def update_status_pick_list_and_sales_order(self):
 			if item.batch_no != pick_list_item.batch_no:
 				frappe.throw(f"Row: {item.idx} You can not change batch as pick list is already made.")
 			
+			pick_picked_qty = flt(pick_list_item.picked_qty) or flt(pick_list_item.stock_qty) or flt(pick_list_item.qty)
 			delivered_qty = item.qty + pick_list_item.delivered_qty
 			wastage_qty = item.wastage_qty + pick_list_item.wastage_qty
 			
-			if delivered_qty + wastage_qty > pick_list_item.qty:
-				frappe.throw(f"Row {item.idx}: You can not deliver more than picked qty")
+			if delivered_qty + wastage_qty > pick_picked_qty:
+				frappe.throw(f"Row {item.idx}: You can not deliver more than picked qty ({pick_picked_qty})")
 			
 			frappe.db.set_value("Pick List Item", pick_list_item.name, 'delivered_qty', flt(delivered_qty))
 			frappe.db.set_value("Pick List Item", pick_list_item.name, 'wastage_qty', flt(wastage_qty))
@@ -724,8 +730,11 @@ def get_invoiced_qty_map(delivery_note):
 @frappe.whitelist()
 def create_delivery_note_from_pick_list(source_name, target_doc = None):
 	def update_item_quantity(source, target, source_parent):
-		target.qty = flt(source.qty) - flt(source.delivered_qty)
-		target.stock_qty = (flt(source.qty) - flt(source.delivered_qty)) * flt(source.conversion_factor)
+		actual_picked = flt(source.picked_qty) or flt(source.stock_qty) or flt(source.qty)
+		target.stock_qty = actual_picked - flt(source.delivered_qty)
+		conv = flt(source.conversion_factor) or 1.0
+		target.qty = target.stock_qty / conv
+		target.picked_qty = target.stock_qty
 	
 	doc = get_mapped_doc('Pick List', source_name, {
 		'Pick List': {
@@ -734,14 +743,14 @@ def create_delivery_note_from_pick_list(source_name, target_doc = None):
 				'docstatus': ['=', 1]
 			}
 		},
-		'Sales Order Item': {
+		'Pick List Item': {
 			'doctype': 'Delivery Note Item',
 			'field_map': {
-				'parent': 'sales_order',
-				'name': 'sales_order_item'
+				'parent': 'against_pick_list',
+				'name': 'pick_list_item'
 			},
 			'postprocess': update_item_quantity,
-			'condition': lambda doc: abs(doc.delivered_qty) < abs(doc.qty) and doc.delivered_by_supplier!=1
+			'condition': lambda doc: abs(doc.delivered_qty) < abs(flt(doc.picked_qty) or flt(doc.stock_qty) or flt(doc.qty)) and doc.delivered_by_supplier!=1
 		},
 	}, target_doc)
 

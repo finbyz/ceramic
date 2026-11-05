@@ -177,14 +177,19 @@ frappe.ui.form.on('Pick List', {
 					r.message.forEach(function(item, index){
 						if ((item.so_qty - item.picked_qty) > 0.0){
 							var d = frm.add_child('locations')
+							let conv = flt(item.conversion_factor) || 1.0;
+							frappe.model.set_value(d.doctype, d.name, 'conversion_factor', conv);
+							if (item.uom) frappe.model.set_value(d.doctype, d.name, 'uom', item.uom);
+							if (item.stock_uom) frappe.model.set_value(d.doctype, d.name, 'stock_uom', item.stock_uom);
 							frappe.model.set_value(d.doctype, d.name, 'so_qty', item.so_qty)
 							frappe.model.set_value(d.doctype, d.name, 'qty', item.qty);
+							frappe.model.set_value(d.doctype, d.name, 'stock_qty', flt(item.qty) * conv);
 							frappe.model.set_value(d.doctype, d.name, 'customer', item.customer);
 							frappe.model.set_value(d.doctype, d.name, 'date', item.transaction_date);
 							frappe.model.set_value(d.doctype, d.name, 'delivery_date', item.delivery_date);
 							frappe.model.set_value(d.doctype, d.name, 'item_code', item.item_code);
 							frappe.model.set_value(d.doctype, d.name, 'item_name', item.item_name);
-							frappe.model.set_value(d.doctype, d.name, 'picked_qty', item.picked_qty || 0);
+							frappe.model.set_value(d.doctype, d.name, 'picked_qty', 0);
 							frappe.model.set_value(d.doctype, d.name, 'sales_order', item.sales_order);
 							frappe.model.set_value(d.doctype, d.name, 'sales_order_item', item.sales_order_item);
 							frappe.model.set_value(d.doctype, d.name, 'so_real_qty', item.real_qty);
@@ -359,7 +364,8 @@ frappe.ui.form.on('Pick List Item', {
 	},
 	update_item: function(frm, cdt, cdn){
 		let d = locals[cdt][cdn];
-		select_items({frm:frm, item_code: d.item_code, sales_order: d.sales_order, sales_order_item: d.sales_order_item, so_qty: d.so_qty, company: frm.doc.company, customer: d.customer, date: d.date, delivery_date: d.delivery_date, picked_qty: d.picked_qty, so_real_qty: d.so_real_qty, remaining_to_pick: (d.so_qty - d.picked_qty - d.so_delivered_without_pick), batch_no: d.batch_no, qty: d.qty, packaging_type: d.packing_type, date: d.date, so_picked_percent: d.so_picked_percent, idx: d.idx, delivered_without_pick: d.so_delivered_without_pick});
+		let so_date = d.date || (d.sales_order && locals["Sales Order"] && locals["Sales Order"][d.sales_order] ? locals["Sales Order"][d.sales_order].transaction_date : null) || (frm && frm.doc ? (frm.doc.transaction_date || frm.doc.posting_date) : null) || frappe.datetime.nowdate();
+		select_items({frm:frm, item_code: d.item_code, sales_order: d.sales_order, sales_order_item: d.sales_order_item, so_qty: d.so_qty, company: frm.doc.company, customer: d.customer, date: so_date, delivery_date: d.delivery_date, picked_qty: d.picked_qty, so_real_qty: d.so_real_qty, remaining_to_pick: (d.so_qty - d.picked_qty - (d.so_delivered_without_pick || 0)), batch_no: d.batch_no, qty: d.qty, packaging_type: d.packing_type, so_picked_percent: d.so_picked_percent, idx: d.idx, delivered_without_pick: d.so_delivered_without_pick, conversion_factor: d.conversion_factor || 1.0, uom: d.uom, stock_uom: d.stock_uom});
 	},
 	customer: function(frm, cdt, cdn) {
 		let row = locals[cdt][cdn];
@@ -421,6 +427,7 @@ frappe.ui.keys.add_shortcut({
 			
 			// const current_doc = $('.grid-row').parent().attr('data-name');
 			const d = locals["Pick List Item"][current_doc];
+			let so_date = d.date || (d.sales_order && locals["Sales Order"] && locals["Sales Order"][d.sales_order] ? locals["Sales Order"][d.sales_order].transaction_date : null) || (cur_frm && cur_frm.doc ? (cur_frm.doc.transaction_date || cur_frm.doc.posting_date) : null) || frappe.datetime.nowdate();
 			select_items({
 				frm:cur_frm,
 				item_code: d.item_code,
@@ -429,17 +436,19 @@ frappe.ui.keys.add_shortcut({
 				so_qty: d.so_qty,
 				company: cur_frm.doc.company,
 				customer: d.customer,
-				date: d.date, 
+				date: so_date, 
 				delivery_date:d.delivery_date,
 				picked_qty: d.picked_qty,
 				so_real_qty: d.so_real_qty,
-				remaining_to_pick: (d.so_qty - d.picked_qty - d.so_delivered_without_pick),
+				remaining_to_pick: (d.so_qty - d.picked_qty - (d.so_delivered_without_pick || 0)),
 				batch_no: d.batch_no,
 				qty: d.qty,
 				packaging_type: d.packing_type,
-				date: d.date,
 				so_picked_percent: d.so_picked_percent,
-				idx: d.idx
+				idx: d.idx,
+				conversion_factor: d.conversion_factor || 1.0,
+				uom: d.uom,
+				stock_uom: d.stock_uom
 			});
 		}
 	},
@@ -464,6 +473,7 @@ frappe.ui.keys.add_shortcut({
 				// cur_dialog.cancel();
 				$("button.btn.btn-primary.btn-sm:contains(Add)")[($("button.btn.btn-primary.btn-sm:contains(Add)").length - 1)].click()
 				var d = locals[next_locations.doctype][next_locations.name];
+				let so_date = d.date || (d.sales_order && locals["Sales Order"] && locals["Sales Order"][d.sales_order] ? locals["Sales Order"][d.sales_order].transaction_date : null) || (cur_frm && cur_frm.doc ? (cur_frm.doc.transaction_date || cur_frm.doc.posting_date) : null) || frappe.datetime.nowdate();
 				select_items({
 					frm:cur_frm,
 					item_code: d.item_code,
@@ -472,17 +482,19 @@ frappe.ui.keys.add_shortcut({
 					so_qty: d.so_qty,
 					company: cur_frm.doc.company,
 					customer: d.customer,
-					date: d.date, delivery_date:
-					d.delivery_date,
+					date: so_date,
+					delivery_date: d.delivery_date,
 					picked_qty: d.picked_qty,
 					so_real_qty: d.so_real_qty,
-					remaining_to_pick: (d.so_qty - d.picked_qty - d.so_delivered_without_pick),
+					remaining_to_pick: (d.so_qty - d.picked_qty - (d.so_delivered_without_pick || 0)),
 					batch_no: d.batch_no,
 					qty: d.qty,
 					packaging_type: d.packing_type,
-					date: d.date,
 					so_picked_percent: d.so_picked_percent,
-					idx: d.idx
+					idx: d.idx,
+					conversion_factor: d.conversion_factor || 1.0,
+					uom: d.uom,
+					stock_uom: d.stock_uom
 				});
 			}
 		}
@@ -508,6 +520,7 @@ frappe.ui.keys.add_shortcut({
 				// cur_dialog.cancel();
 				$("button.btn.btn-primary.btn-sm:contains(Add)")[($("button.btn.btn-primary.btn-sm:contains(Add)").length - 1)].click()
 				var d = locals[previous_locations.doctype][previous_locations.name];
+				let so_date = d.date || (d.sales_order && locals["Sales Order"] && locals["Sales Order"][d.sales_order] ? locals["Sales Order"][d.sales_order].transaction_date : null) || (cur_frm && cur_frm.doc ? (cur_frm.doc.transaction_date || cur_frm.doc.posting_date) : null) || frappe.datetime.nowdate();
 				select_items({
 					frm:cur_frm,
 					item_code: d.item_code,
@@ -516,17 +529,19 @@ frappe.ui.keys.add_shortcut({
 					so_qty: d.so_qty,
 					company: cur_frm.doc.company,
 					customer: d.customer,
-					date: d.date, delivery_date:
-					d.delivery_date,
+					date: so_date,
+					delivery_date: d.delivery_date,
 					picked_qty: d.picked_qty,
 					so_real_qty: d.so_real_qty,
-					remaining_to_pick: (d.so_qty - d.picked_qty - d.delivered_real_qty),
+					remaining_to_pick: (d.so_qty - d.picked_qty - (d.delivered_real_qty || 0)),
 					batch_no: d.batch_no,
 					qty: d.qty,
 					packaging_type: d.packing_type,
-					date: d.date,
 					so_picked_percent: d.so_picked_percent,
-					idx: d.idx
+					idx: d.idx,
+					conversion_factor: d.conversion_factor || 1.0,
+					uom: d.uom,
+					stock_uom: d.stock_uom
 				});
 			}
 		}

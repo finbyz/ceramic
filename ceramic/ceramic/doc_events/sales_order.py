@@ -1319,13 +1319,13 @@ def make_pick_list(source_name, target_doc=None):
         target.so_real_qty = flt(source.real_qty)
         target.stock_qty = (
             flt(source.qty) - flt(source.picked_qty)) * flt(source.conversion_factor)
-        target.picked_qty = source.picked_qty
-        target.remaining_qty = target.so_qty - target.qty - target.picked_qty
+        target.picked_qty = 0
+        target.remaining_qty = target.so_qty - target.qty - flt(source.picked_qty)
         target.customer = source_parent.customer
         target.date = source_parent.transaction_date
         target.delivery_date = source.delivery_date
         target.so_picked_percent = source_parent.per_picked
-        target.warehouse = None
+        target.warehouse = source.warehouse or None
         target.order_item_priority = source.order_item_priority
         target.so_delivered_without_pick = source.delivered_without_pick
 
@@ -1399,18 +1399,25 @@ def make_delivery_note(source_name, target_doc=None, skip_item_mapping=False):
 						sum(sle.actual_qty) desc
 					limit 1""")
 
-                    warehouse = None
-                    if warehouse_query:
-                        warehouse = warehouse_query[0][0]
+                    warehouse = pick_doc.warehouse or (warehouse_query[0][0] if warehouse_query else i.warehouse)
 
                     if real_delivered_qty <= 0:
                         real_delivered_qty = 0
 
-                    if pick_doc.qty - pick_doc.delivered_qty:
+                    actual_picked = flt(pick_doc.picked_qty) or flt(pick_doc.stock_qty) or flt(pick_doc.qty)
+                    available_to_deliver = actual_picked - flt(pick_doc.delivered_qty)
+
+                    if available_to_deliver > 0:
+                        conv = flt(pick_doc.conversion_factor) or flt(i.conversion_factor) or 1.0
+                        qty_in_trans_uom = available_to_deliver / conv
                         target.append('items', {
                             'item_code': pick_doc.item_code,
-                            'qty': pick_doc.qty - pick_doc.delivered_qty,
-                            'real_qty': real_delivered_qty if i.qty != i.real_qty else pick_doc.qty - pick_doc.delivered_qty,
+                            'qty': qty_in_trans_uom,
+                            'stock_qty': available_to_deliver,
+                            'conversion_factor': conv,
+                            'uom': pick_doc.uom or i.uom,
+                            'stock_uom': pick_doc.stock_uom or i.stock_uom,
+                            'real_qty': real_delivered_qty if i.qty != i.real_qty else qty_in_trans_uom,
                             'rate': i.rate,
                             'sqf_rate': i.sqf_rate,
                             'discounted_rate': i.discounted_rate,
@@ -1418,28 +1425,37 @@ def make_delivery_note(source_name, target_doc=None, skip_item_mapping=False):
                             'so_detail': i.name,
                             'against_pick_list': pick_doc.parent,
                             'pl_detail': pick_doc.name,
+                            'pick_list_item': pick_doc.name,
+                            
                             'warehouse': warehouse,
                             'batch_no': pick_doc.batch_no,
                             'lot_no': pick_doc.lot_no,
                             'item_series': i.item_series,
-                            'picked_qty': pick_doc.qty - pick_doc.delivered_qty
+                            'picked_qty': available_to_deliver
                         })
 
                         real_delivered_qty = 0
             else:
-                target.append('items', {
-                    'item_code': i.item_code,
-                    'qty': i.qty - i.delivered_qty,
-                    'real_qty': i.qty - i.delivered_real_qty if i.qty != i.real_qty else i.qty - i.delivered_qty,
-                    'rate': i.rate,
-                    'sqf_rate': i.sqf_rate,
-                    'discounted_rate': i.discounted_rate,
-                    'against_sales_order': source.name,
-                    'so_detail': i.name,
-                    'warehouse': i.warehouse,
-                    'item_series': i.item_series,
-                    'batch_no': ''
-                })
+                conv = flt(i.conversion_factor) or 1.0
+                rem_qty = i.qty - i.delivered_qty
+                if rem_qty > 0:
+                    target.append('items', {
+                        'item_code': i.item_code,
+                        'qty': rem_qty,
+                        'stock_qty': rem_qty * conv,
+                        'conversion_factor': conv,
+                        'uom': i.uom,
+                        'stock_uom': i.stock_uom,
+                        'real_qty': i.qty - i.delivered_real_qty if i.qty != i.real_qty else rem_qty,
+                        'rate': i.rate,
+                        'sqf_rate': i.sqf_rate,
+                        'discounted_rate': i.discounted_rate,
+                        'against_sales_order': source.name,
+                        'so_detail': i.name,
+                        'warehouse': i.warehouse,
+                        'item_series': i.item_series,
+                        'batch_no': ''
+                    })
 
         target_items = []
         target_item_dict = {}

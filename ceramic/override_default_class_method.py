@@ -240,17 +240,13 @@ def get_items_with_location_and_quantity(item_doc, item_location_map):
 def set_item_locations(self, save=False, *args, **kwargs):
 	pass
 
+# NewV16: In ERPNext v16, PickList uses validate_picked_items and updates SO via update_reference_qty on submit.
+# update_sales_order_item was removed from PickList in v16.
 def pick_list_before_submit(self):
-	# update_sales_orders = set()
 	for item in self.locations:
-		# # if the user has not entered any picked qty, set it to stock_qty, before submit
+		# if the user has not entered any picked qty, set it to stock_qty, before submit
 		# if item.picked_qty == 0:
 		# 	item.picked_qty = item.stock_qty
-
-		# if item.sales_order_item:
-		# 	# update the picked_qty in SO Item
-		# 	self.update_sales_order_item(item, item.picked_qty, item.item_code)
-		# 	update_sales_orders.add(item.sales_order)
 
 		if not frappe.get_cached_value("Item", item.item_code, "has_serial_no"):
 			continue

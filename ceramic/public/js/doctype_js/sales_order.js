@@ -1822,7 +1822,30 @@ frappe.ui.form.on("Sales Order", {
     }
   },
   customer: function (frm) {
+
     frm.clear_table("sales_team");
+
+    setTimeout(() => {
+        if (!frm.doc.customer || !frm.doc.company) return;
+
+        frappe.db.get_doc('Customer', frm.doc.customer).then(cust => {
+            // find the row whose company matches the Sales Order company
+            const match = (cust.sales_team || []).find(r => r.company === frm.doc.company);
+
+            if (match) {
+                frm.set_value('sales_head', match.sales_head);
+                frm.set_value('regional_sales_manager', match.regional_sales_manager);
+                frm.set_value('dispatch_person', match.dispatch_person);
+            } else {
+                // no matching company: clear the fields
+                frm.set_value('sales_head', '');
+                frm.set_value('regional_sales_manager', '');
+                frm.set_value('dispatch_person', '');
+            }
+        });
+    }, 500);
+
+
     if (frm.doc.customer) {
       frm.set_value("primary_customer", "");
       frappe.db
@@ -2299,14 +2322,14 @@ frappe.ui.form.on("Sales Order", {
     setTimeout(() => {
       frm.remove_custom_button("Delivery Note", "Create");
     }, 10);
-    if (frm.doc.workflow_state == "Approved") {
+    // if (frm.doc.workflow_state == "Approved") {
       if (frm.doc.status !== "Closed" && frm.doc.status !== "On Hold") {
         frm.add_custom_button(
           __("Delivery Note "),
           () => make_delivery_note_based_on_delivery_date(frm),
           __("Create")
         );
-      }
+      // }
     }
     //NewV16: Custom buttons from legacy SalesOrderController moved to standard refresh hook
     if (frm.doc.docstatus === 1) {
