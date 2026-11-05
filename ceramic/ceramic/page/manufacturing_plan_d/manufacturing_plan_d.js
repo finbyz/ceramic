@@ -8,71 +8,39 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
   page.main.html(`
     <div class="p-4">
       <!-- Header -->
-      <div class="flex w-full items-center justify-between mb-4">
+      <div style="display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:16px;">
 
         <!-- Left: Filters -->
-        <div id="field-area" class="flex gap-4 items-center flex-nowrap"></div>
+        <div id="field-area" style="display:flex; gap:16px; align-items:flex-end; flex-wrap:wrap;"></div>
 
-        <!-- Right: Dashboard Actions -->
-        <div class="flex items-center" style="gap:8px;">
-
-          <!-- Previous -->
-          <button
-            class="btn btn-default btn-sm"
-            id="btn-prev"
-            title="Previous"
-            style="
-              min-width:34px;
-              height:34px;
-              padding:0;
-              display:inline-flex;
-              align-items:center;
-              justify-content:center;
-              font-size:14px;
-            "
-          >
-            <i class="fa fa-chevron-left"></i>
+        <!-- Right: Actions -->
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+          <button class="btn btn-default btn-sm" id="btn-prev" title="Previous"
+            style="min-width:34px; height:34px; padding:0; display:inline-flex; align-items:center; justify-content:center;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
           </button>
 
-          <!-- Next -->
-          <button
-            class="btn btn-default btn-sm"
-            id="btn-next"
-            title="Next"
-            style="
-              min-width:34px;
-              height:34px;
-              padding:0;
-              display:inline-flex;
-              align-items:center;
-              justify-content:center;
-              font-size:14px;
-            "
-          >
-            <i class="fa fa-chevron-right"></i>
+          <button class="btn btn-default btn-sm" id="btn-next" title="Next"
+            style="min-width:34px; height:34px; padding:0; display:inline-flex; align-items:center; justify-content:center;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
           </button>
 
-          <!-- Extra spacing before refresh (double gap) -->
           <div style="width:16px;"></div>
 
-          <!-- Refresh -->
-          <button
-            class="btn btn-primary btn-sm"
-            id="btn-refresh"
-            title="Refresh"
-            style="
-              min-width:34px;
-              height:34px;
-              padding:0;
-              display:inline-flex;
-              align-items:center;
-              justify-content:center;
-              font-size:14px;
-            "
-          >
-            <i class="fa fa-refresh"></i>
+          <button class="btn btn-primary btn-sm" id="btn-refresh" title="Refresh"
+            style="min-width:34px; height:34px; padding:0; display:inline-flex; align-items:center; justify-content:center;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-3-6.7"></path>
+              <polyline points="21 3 21 9 15 9"></polyline>
+            </svg>
           </button>
-
         </div>
       </div>
 
@@ -86,29 +54,56 @@ frappe.pages["manufacturing-plan-d"].on_page_load = function (wrapper) {
   `);
 
   page.main.append(`
-  <style>
-    /* Scroll container */
-    #kanban-wrapper {
-      height: calc(100vh - 140px);
-      overflow-y: auto;
-      overflow-x: hidden;
-    }
+    <style>
 
-    /* Allow sticky header to work */
-    #kanban-container {
-      overflow: visible !important;
-    }
+/* ===== Highlighted date row ===== */
+#kanban-container .calendar-header {
+  background: #1f2937;                 /* dark slate */
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.5px;
+  border-bottom: 3px solid #4f46e5;    /* accent line */
+  box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+}
 
-    /* Sticky date row */
-    .calendar-header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: #f8f9fb;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
-    }
-  </style>
-`);
+#kanban-container .calendar-header div {
+  padding: 14px 0;
+  border-right: 1px solid rgba(255,255,255,0.15);
+}
+#kanban-container .calendar-header div:last-child { border-right: none; }
+
+/* Today's column header */
+#kanban-container .calendar-header div.is-today {
+  background: #4f46e5;
+  color: #ffffff;
+}
+
+/* Subtle tint on today's column body */
+.calendar-cell.is-today { background: rgba(79, 70, 229, 0.06); }
+
+
+      #kanban-wrapper {
+        height: calc(100vh - 140px);
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+      #kanban-container { overflow: visible !important; }
+
+      /* Filters must sit above the sticky header so the dropdown isn't hidden */
+      #field-area { position: relative; z-index: 100; }
+      #field-area .awesomplete > ul { z-index: 1100; }
+
+      .calendar-header {
+        position: sticky;
+        top: 0;
+        z-index: 2;              /* was 20 */
+        background: #f8f9fb;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+      }
+    </style>
+  `);
+
 
   const field_area = $("#field-area").addClass("flex flex-wrap gap-4");
 
