@@ -376,7 +376,7 @@ doc_events = {
 
     },
     "Pick List": {
-        "before_validate": "ceramic.api.naming_series_validate",
+        "before_validate": ["ceramic.api.naming_series_validate","ceramic.ceramic.doc_events.pick_list.before_validate"],
         "validate": "ceramic.ceramic.doc_events.pick_list.validate",
         "before_submit": "ceramic.ceramic.doc_events.pick_list.before_submit",
         "on_submit": "ceramic.ceramic.doc_events.pick_list.on_submit",

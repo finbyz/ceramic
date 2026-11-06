@@ -1,7 +1,11 @@
 frappe.ui.form.on('Pick List', {
-	before_validate: (frm) => {
+	validate: (frm) => {
+		if (!frm.doc.parent_warehouse){
+			frappe.throw("Parent warehouse not selected for Pick List")
+		}
 		frm.trigger('check_qty')
 	},
+
 	setup: (frm) => {
 		frm.clear_custom_buttons()
 		frm.custom_make_buttons = {

@@ -7,7 +7,10 @@ from erpnext.stock.doctype.pick_list.pick_list import get_items_with_location_an
 from frappe.utils import flt
 from ceramic.ceramic.doc_events.sales_order import update_sales_order_total_values
 
-def before_vaidate(self, method):
+def before_validate(self, method):
+	for item in self.locations:
+		if not item.warehouse and getattr(self, "parent_warehouse", None):
+			item.warehouse = self.parent_warehouse
 	remove_items_without_batch_no(self)
 	update_remaining_qty(self)
 

@@ -559,6 +559,11 @@ ItemSelector = Class.extend({
 			frappe.model.set_value(locations.doctype, locations.name, 'batch_no', d.batch_no);
 			frappe.model.set_value(locations.doctype, locations.name, 'packing_type', d.packing_type);
 			frappe.model.set_value(locations.doctype, locations.name, 'order_item_priority', d.order_item_priority);
+			if (me.frm.doc.parent_warehouse) {
+				frappe.model.set_value(locations.doctype, locations.name, 'warehouse', me.frm.doc.parent_warehouse);
+			} else if (d.warehouse) {
+				frappe.model.set_value(locations.doctype, locations.name, 'warehouse', d.warehouse);
+			}
 		})
 
 		me.frm.doc.locations.forEach(function(d, idx){
