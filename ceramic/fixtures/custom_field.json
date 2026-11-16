@@ -30289,7 +30289,7 @@
   "is_system_generated": 0,
   "is_virtual": 0,
   "label": "Additional Discount Type",
-  "length": 0,
+  "length": 40,
   "link_filters": null,
   "mandatory_depends_on": null,
   "mask": 0,
