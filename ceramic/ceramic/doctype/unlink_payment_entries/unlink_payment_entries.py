@@ -4,6 +4,7 @@
 
 from __future__ import unicode_literals
 import frappe, erpnext
+from frappe.query_builder.functions import Sum
 from frappe.model.document import Document
 from frappe import _, scrub, utils
 from frappe.utils import nowdate, flt
@@ -67,7 +68,13 @@ def unlink_all_invoices(company, invoice_type, invoice_number, grand_total,party
 			total_amount = total[0][0]
 		else:
 			total_amount = 0
-		amount_against = frappe.db.get_value("GL Entry",{'against_voucher':invoice_number,'voucher_no':['not in', [invoice_number]]} ,['sum(credit_in_account_currency-debit_in_account_currency)'])
+		gle = frappe.qb.DocType("GL Entry")
+		amount_against = (
+			frappe.qb.from_(gle)
+			.select(Sum(gle.credit_in_account_currency - gle.debit_in_account_currency))
+			.where((gle.against_voucher == invoice_number) & (gle.voucher_no.notin([invoice_number])))
+			.run()[0][0]
+		)
 		difference_amount = abs(flt(total_amount))-abs(flt(amount_against)) 
 		related_doc = frappe.get_doc(invoice_type, related_inv)
 		related_doc.db_set("pay_amount_left",difference_amount)

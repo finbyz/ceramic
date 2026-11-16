@@ -4,6 +4,7 @@
 from __future__ import unicode_literals
 
 import frappe
+from frappe.query_builder.functions import Sum
 from frappe import _
 from frappe.utils import cint, flt, getdate, get_url_to_form
 
@@ -42,8 +43,7 @@ def execute(filters=None):
 
                         if qty_dict.opening_qty or qty_dict.in_qty or qty_dict.out_qty or qty_dict.bal_qty:
                             if filters.get('sales_order'):
-                                so_picked_qty = frappe.db.get_value("Pick List Item", {
-                                                                    'sales_order': filters.sales_order, 'item_code': item, 'batch_no': batch}, 'sum(qty - delivered_qty - wastage_qty)') or 0.0
+                                so_picked_qty = get_so_picked_qty(filters.sales_order, item, batch) or 0.0
                             else:
                                 so_picked_qty = 0.0
                             row = {
@@ -660,3 +660,13 @@ def update_batch_location(item_code, batch_no, new_location):
     batch.location = new_location
     batch.save()
     return True
+
+
+def get_so_picked_qty(sales_order, item_code, batch_no):
+	pli = frappe.qb.DocType("Pick List Item")
+	return (
+		frappe.qb.from_(pli)
+		.select(Sum(pli.qty - pli.delivered_qty - pli.wastage_qty))
+		.where((pli.sales_order == sales_order) & (pli.item_code == item_code) & (pli.batch_no == batch_no))
+		.run()[0][0]
+	)

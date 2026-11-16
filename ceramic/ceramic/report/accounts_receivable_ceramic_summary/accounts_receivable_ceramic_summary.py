@@ -322,12 +322,11 @@ class AccountsReceivableSummary(ReceivablePayableReport):
 
 
 def get_gl_balance(report_date, company):
+	gle = frappe.qb.DocType("GL Entry")
 	return frappe._dict(
-		frappe.db.get_all(
-			"GL Entry",
-			fields=["party", "sum(debit -  credit)"],
-			filters={"posting_date": ("<=", report_date), "is_cancelled": 0, "company": company},
-			group_by="party",
-			as_list=1,
-		)
+		frappe.qb.from_(gle)
+		.select(gle.party, Sum(gle.debit - gle.credit))
+		.where((gle.posting_date <= report_date) & (gle.is_cancelled == 0) & (gle.company == company))
+		.groupby(gle.party)
+		.run()
 	)

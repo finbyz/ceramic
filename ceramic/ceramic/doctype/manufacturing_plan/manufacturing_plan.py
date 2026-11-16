@@ -286,7 +286,7 @@ class ManufacturingPlan(Document):
 
         # Get current highest sequence
         max_sequence = frappe.db.get_value(
-            "Manufacturing Plan", {}, "MAX(sequence)"
+            "Manufacturing Plan", {}, [{"MAX": "sequence"}]
         )
 
         if max_sequence and new_value > max_sequence:
