@@ -13,6 +13,7 @@
 //         }
 //     }
 // };
+
 // cur_frm.fields_dict.duty_drawback_income_account.get_query = function (doc) {
 //     return {
 //         filters: {
