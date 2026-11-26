@@ -448,8 +448,16 @@ cur_frm.set_query("customer_address", function () {
 //   // });
 // };
 
+// NewV16: this override used to replace Update Items for every doctype in the session
+// (Purchase Order too). Keep core for anything that is not a Sales Order.
+if (!erpnext.utils._core_update_child_items) {
+  erpnext.utils._core_update_child_items = erpnext.utils.update_child_items;
+}
 erpnext.utils.update_child_items = function (opts) {
   const frm = opts.frm;
+  if (frm.doc.doctype !== "Sales Order") {
+    return erpnext.utils._core_update_child_items.call(this, opts);
+  }
   const cannot_add_row =
     typeof opts.cannot_add_row === "undefined" ? true : opts.cannot_add_row;
   const child_docname =

@@ -570,3 +570,7 @@ fixtures = [
         "filters": {"module": ["in", ["Ceramic"]]},
     }
 ]
+
+# NewV16: make sure the monkey patches in this file are applied in every worker process
+before_request = ["ceramic.ensure_monkey_patches"]
+before_job = ["ceramic.ensure_monkey_patches"]

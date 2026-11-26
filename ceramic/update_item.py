@@ -5,6 +5,7 @@ import json
 from erpnext.controllers.accounts_controller import set_order_defaults, validate_and_delete_children
 from ceramic.ceramic.doc_events.pick_list import unpick_item,unpick_qty_comment
 from frappe.utils import get_url_to_form
+from erpnext.buying.utils import update_last_purchase_rate  # NewV16: was used but never imported (NameError on PO)
 
 
 def update_delivered_percent(self):
@@ -26,6 +27,7 @@ def update_delivered_percent(self):
 def update_child_price(tax_paid, tax_paid_from_si, parent_doctype, trans_items, parent_doctype_name, payment_terms_template_si, child_docname="items",sqf_price_list_rate=0,discount=0):
     data = json.loads(trans_items)
     parent = frappe.get_doc(parent_doctype, parent_doctype_name)
+    parent.check_permission("write")  # NewV16: v16 core checks permission before updating submitted rows
     
     # Store the current taxes_and_charges value
     current_taxes_and_charges = parent.taxes_and_charges
@@ -184,6 +186,7 @@ def update_child_price(tax_paid, tax_paid_from_si, parent_doctype, trans_items, 
 def update_child_price_sales_invoice(tax_paid, tax_paid_from_si, parent_doctype, trans_items, parent_doctype_name, payment_terms_template_si, child_docname="items"):
     data = json.loads(trans_items)
     parent = frappe.get_doc(parent_doctype, parent_doctype_name)
+    parent.check_permission("write")  # NewV16: v16 core checks permission before updating submitted rows
     price_dict={}
     discount_dict={}
     sqf_dict={}
@@ -304,6 +307,7 @@ def update_child_price_sales_invoice(tax_paid, tax_paid_from_si, parent_doctype,
 def update_child_price_sales_invoice_item(tax_paid, tax_paid_from_si, parent_doctype, trans_items, parent_doctype_name, payment_terms_template_si, child_docname="items"):
     data = json.loads(trans_items)
     parent = frappe.get_doc(parent_doctype, parent_doctype_name)
+    parent.check_permission("write")  # NewV16: v16 core checks permission before updating submitted rows
     price_dict={}
     discount_dict={}
     sqf_dict={}
@@ -426,6 +430,7 @@ def update_child_price_sales_invoice_item(tax_paid, tax_paid_from_si, parent_doc
 def update_child_price_delivery_note(tax_paid, tax_paid_from_si, parent_doctype, trans_items, parent_doctype_name, payment_terms_template_si, child_docname="items"):
     data = json.loads(trans_items)
     parent = frappe.get_doc(parent_doctype, parent_doctype_name)
+    parent.check_permission("write")  # NewV16: v16 core checks permission before updating submitted rows
     price_dict={}
     discount_dict={}
     sqf_dict={}
@@ -778,6 +783,7 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
     
     sales_doctypes = ['Sales Order', 'Sales Invoice', 'Delivery Note', 'Quotation']
     parent = frappe.get_doc(parent_doctype, parent_doctype_name)
+    parent.check_permission("write")  # NewV16: v16 core checks permission before updating submitted rows
     
     validate_and_delete_children(parent, data)
     
@@ -1030,6 +1036,7 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
 def update_child_rate(customer, trans_items, parent_doctype, parent_doctype_name, child_docname = "items"):
     data = json.loads(trans_items)
     parent = frappe.get_doc(parent_doctype, parent_doctype_name)
+    parent.check_permission("write")  # NewV16: v16 core checks permission before updating submitted rows
 
     price_dict={}
     quo_price_dict={}

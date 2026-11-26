@@ -101,27 +101,27 @@ def manage_default_bom(self):
 				frappe.db.set_value('Item', self.item, 'default_bom', self.name)
 		elif not frappe.db.exists(dict(doctype='BOM', docstatus=1, item=self.item, is_default=1)) \
 			and self.is_active:
-			frappe.db.set(self, "is_default", 1)
+			self.db_set("is_default", 1)
 		else:
-			frappe.db.set(self, "is_default", 0)
+			self.db_set("is_default", 0)
 			item = frappe.get_doc("Item", self.item)
 			if item.default_bom == self.name:
 				frappe.db.set_value('Item', self.item, 'default_bom', None)
 	else:
 		if self.is_default and self.is_active:
-			frappe.db.sql(f"""
+			frappe.db.sql("""
 				UPDATE `tabBOM` set `is_default` = 0
-				WHERE name != '{self.name}' AND `item_group` = '{self.item_group}' AND `item` IS NULL
-			""")
+				WHERE name != %s AND `item_group` = %s AND `item` IS NULL
+			""", (self.name, self.item_group))
 			
 			item = frappe.get_doc("Item Group", self.item_group)
 			if item.default_bom != self.name:
 				frappe.db.set_value('Item Group', self.item_group, 'default_bom', self.name)
 		elif not frappe.db.exists(dict(doctype='BOM', docstatus=1, item_group=self.item_group, item=None, is_default=1)) \
 			and self.is_active:
-			frappe.db.set(self, "is_default", 1)
+			self.db_set("is_default", 1)
 		else:
-			frappe.db.set(self, "is_default", 0)
+			self.db_set("is_default", 0)
 			item = frappe.get_doc("Item Group", self.item_group)
 			if item.default_bom == self.name:
-				frappe.db.set_value('Item', self.item_group, 'default_bom', None)
+				frappe.db.set_value('Item Group', self.item_group, 'default_bom', None)

@@ -10,6 +10,28 @@ from datetime import datetime
 from six import iteritems
 
 
+# NewV16: keep a handle on the core (unpatched) taxes_and_totals methods so the
+# ceramic overrides can delegate to v16 core for every document that is not
+# "Unauthorized". Stored on the class once, so re-importing never captures a patched method.
+from erpnext.controllers.taxes_and_totals import calculate_taxes_and_totals as _ctt
+from erpnext.stock.get_item_details import NOT_APPLICABLE_TAX
+
+
+def _core_taxes_method(name):
+	key = "_ceramic_core_" + name
+	if not hasattr(_ctt, key):
+		setattr(_ctt, key, getattr(_ctt, name))
+	return getattr(_ctt, key)
+
+
+_core_determine_exclusive_rate = _core_taxes_method("determine_exclusive_rate")
+_core_calculate_taxes = _core_taxes_method("calculate_taxes")
+
+
+def _is_unauthorized(doc):
+	return getattr(doc, "authority", None) == "Unauthorized"
+
+
 @frappe.whitelist()
 def populate_matching_invoices(self):
 	self.payment_invoice_items = []
@@ -270,6 +292,10 @@ def get_current_tax_amount(self, item, tax, item_tax_map):
 	tax_rate = self._get_tax_rate(tax, item_tax_map)
 	current_tax_amount = 0.0
 
+	# NewV16: an Item Tax Template can mark a tax "N/A"; core skips it, so do the same
+	if tax_rate == NOT_APPLICABLE_TAX:
+		return current_tax_amount
+
 	if tax.charge_type == "Actual":
 		# distribute the tax amount proportionally to each item row
 		actual = flt(tax.tax_amount, tax.precision("tax_amount"))
@@ -296,6 +322,10 @@ def get_current_tax_amount(self, item, tax, item_tax_map):
 	return current_tax_amount
 
 def determine_exclusive_rate(self):
+	# NewV16: only "Unauthorized" documents need the ceramic calculation, the rest use v16 core
+	if not _is_unauthorized(self.doc):
+		return _core_determine_exclusive_rate(self)
+
 	if not any((cint(tax.included_in_print_rate) for tax in self.doc.get("taxes"))):
 		return
 
@@ -303,7 +333,7 @@ def determine_exclusive_rate(self):
 		item_tax_map = self._load_item_tax_rate(item.item_tax_rate)
 		cumulated_tax_fraction = 0
 		for i, tax in enumerate(self.doc.get("taxes")):
-			tax.tax_fraction_for_current_item , inclusive_tax_amount_per_qty = self.get_current_tax_fraction(tax, item_tax_map)
+			tax.tax_fraction_for_current_item , inclusive_tax_amount_per_qty = self.get_current_tax_fraction(tax, item_tax_map, item)
 			if i==0:
 				tax.grand_total_fraction_for_current_item = 1 + tax.tax_fraction_for_current_item
 			else:
@@ -402,6 +432,10 @@ def determine_exclusive_rate(self):
 # 							self.doc.precision("rounding_adjustment"))
 
 def calculate_taxes(self):
+	# NewV16: only "Unauthorized" documents need the ceramic calculation, the rest use v16 core
+	if not _is_unauthorized(self.doc):
+		return _core_calculate_taxes(self)
+
 	self.grand_total_diff = 0
 	self.doc.rounding_adjustment = 0
 
@@ -596,19 +630,13 @@ def actual_amt_check(self):
 
 from erpnext.stock.doctype.stock_entry.stock_entry import StockEntry
 class CustomStockEntry(StockEntry):
-	def update_stock_ledger(self):
-		sl_entries = []
-		finished_item_row = self.get_finished_item_row()
-
-		# make sl entries for source warehouse first
-		self.get_sle_for_source_warehouse(sl_entries, finished_item_row)
-
-		# SLE for target warehouse
-		self.get_sle_for_target_warehouse(sl_entries, finished_item_row)
-
-		# reverse sl entries if cancel
-		if self.docstatus == 2:
-			sl_entries.reverse()
-		allow_negative_stock = False # Finbyz Changes
-		allow_negative_stock = frappe.db.get_value("Company", self.company, "allow_negative_stock") # Finbyz Changes
-		self.make_sl_entries(sl_entries, allow_negative_stock)
+	# NewV16: core signature takes allow_negative_stock / via_landed_cost_voucher (Landed Cost
+	# Voucher and Repost Item Valuation pass them). Keep the Ceramic rule (Company flag allows
+	# negative stock) and let core post the legs, including the v16 batch rate recalculation.
+	def update_stock_ledger(self, allow_negative_stock=False, via_landed_cost_voucher=False):
+		allow_negative_stock = allow_negative_stock or cint(
+			frappe.db.get_value("Company", self.company, "allow_negative_stock")
+		)
+		return super().update_stock_ledger(
+			allow_negative_stock=allow_negative_stock, via_landed_cost_voucher=via_landed_cost_voucher
+		)

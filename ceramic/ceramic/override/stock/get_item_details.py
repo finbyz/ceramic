@@ -67,7 +67,7 @@ def get_so_reservation_for_item(args):
 
 
 @frappe.whitelist()
-def get_item_details(args, doc=None, for_validate=False, overwrite_warehouse=True):
+def get_item_details(ctx=None, doc=None, for_validate=False, overwrite_warehouse=True, args=None):
     """
             args = {
                     "item_code": "",
@@ -90,7 +90,8 @@ def get_item_details(args, doc=None, for_validate=False, overwrite_warehouse=Tru
             }
     """
 
-    args = process_args(args)
+    # NewV16: the v16 client sends `ctx` (was `args`); accept both
+    args = process_args(ctx if ctx is not None else args)
     item = frappe.get_cached_doc("Item", args.item_code)
     validate_item_details(args, item)
 
@@ -150,6 +151,12 @@ def get_item_details(args, doc=None, for_validate=False, overwrite_warehouse=Tru
     if args.doctype == 'Material Request':
         out.rate = args.rate or out.price_list_rate
         out.amount = flt(args.qty * out.rate)
+
+    # NewV16: same warehouse permission check as v16 core get_item_details
+    import erpnext
+    for warehouse in (out.get("warehouse"), args.get("warehouse"), args.get("from_warehouse")):
+        if warehouse:
+            erpnext.require_user_permission("Warehouse", warehouse)
 
     return out
 
