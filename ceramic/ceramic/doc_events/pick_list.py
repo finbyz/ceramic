@@ -13,6 +13,17 @@ def before_validate(self, method):
 			item.warehouse = self.parent_warehouse
 	remove_items_without_batch_no(self)
 	update_remaining_qty(self)
+	set_use_serial_batch_fields(self)
+
+def set_use_serial_batch_fields(self):
+	# NewV16: ceramic picks by batch_no on the row. v16 Pick List on_submit refuses a row that has
+	# batch_no / serial_no but "Use Serial / Batch Fields" unticked, so tick it (the bundle is then
+	# created from batch_no by core). Only when Stock Settings allows the old fields.
+	if not frappe.db.get_single_value("Stock Settings", "use_serial_batch_fields"):
+		return
+	for item in self.locations:
+		if (item.batch_no or item.serial_no) and not item.serial_and_batch_bundle:
+			item.use_serial_batch_fields = 1
 
 def validate(self, method):
 	check_item_qty(self)
