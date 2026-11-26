@@ -168,10 +168,13 @@ def update_stock(args, out):
 
         if out.has_batch_no and not args.get("batch_no"):
             out.batch_no = get_batch_no(out.item_code, out.warehouse, out.qty)
-            actual_batch_qty = get_batch_qty(
-                out.batch_no, out.warehouse, out.item_code)
-            if actual_batch_qty:
-                out.update(actual_batch_qty)
+            # v16 enforces `batch_no: str` on get_batch_qty; get_batch_no returns None when
+            # no batch has stock, so only look up the batch qty when a batch was found.
+            if out.batch_no:
+                actual_batch_qty = get_batch_qty(
+                    out.batch_no, out.warehouse, out.item_code)
+                if actual_batch_qty:
+                    out.update(actual_batch_qty)
 
         if out.has_serial_no and args.get('batch_no'):
             reserved_so = get_so_reservation_for_item(args)
