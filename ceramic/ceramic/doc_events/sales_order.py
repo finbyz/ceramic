@@ -297,8 +297,6 @@ def update_user_contract_inputs(sales_order, values: dict):
 
     try:
         # Input validation
-        frappe.log_error("update_user_contract_inputs", values)
-
         if not sales_order:
             frappe.throw(_("Sales Order is required"))
 

@@ -98,7 +98,7 @@ def update_invoice_status(self):
         )
 
     # Single commit at the end
-    frappe.db.commit()
+    # NewV16: commit removed - disabled inside submit/cancel doc_events; writes persist via the enclosing transaction
 
 def check_verify_mobile_no(self):
     if not self.verify_mobile_no:
@@ -294,7 +294,7 @@ def create_contact(self):
             contact_person_data.latest_update=datetime.datetime.now().date()  
             contact_person_data.flags.ignore_permissions = True
             contact_person_data.save()
-            frappe.db.commit()
+            # NewV16: commit removed - disabled inside submit/cancel doc_events; writes persist via the enclosing transaction
         
     else:
         # Generate unique contact name
@@ -964,7 +964,7 @@ def remove_delivery_note_ref(self):
             "",
             update_modified=True
         )
-    frappe.db.commit()        
+    # NewV16: commit removed - disabled inside submit/cancel doc_events; writes persist via the enclosing transaction
     
 def update_invoice_status_on_cancel(self):
     # Get all sales invoices
@@ -992,7 +992,7 @@ def update_invoice_status_on_cancel(self):
         )
 
     # Single commit at the end
-    frappe.db.commit()
+    # NewV16: commit removed - disabled inside submit/cancel doc_events; writes persist via the enclosing transaction
 
 def on_trash(self, test):
     delete_sales_invoice(self)
@@ -2442,7 +2442,7 @@ def remove_contract_no_ref(self):
             "",
             update_modified=True
         )
-    frappe.db.commit()
+    # NewV16: commit removed - disabled inside submit/cancel doc_events; writes persist via the enclosing transaction
 
 import frappe
 from frappe.utils import nowdate, fmt_money
