@@ -13,6 +13,12 @@ from ceramic.api import naming_series_name, get_fiscal
 import datetime
 
 
+@frappe.whitelist()
+def unallocate_payment(child_doc_name, parent_doc_name, reference_doctype, reference_name, adv_adj=False, update_outstanding="Yes"):
+	from finbyzerp.finbyzerp.doc_events.payment_entry import unallocate_payment as _original
+	return _original(child_doc_name, parent_doc_name, reference_doctype, reference_name, adv_adj=adv_adj, update_outstanding=update_outstanding)
+
+
 def validate(self,method):
     if self.authority == "Unauthorized" and not self.pe_ref and self.mode_of_payment not in ['Shroff / Hawala', 'Cash']:
         frappe.throw(f"You can not select mode of payment other than Cash or Shroff / Hawala. for company {self.company}")
