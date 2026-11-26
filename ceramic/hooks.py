@@ -85,10 +85,11 @@ PickList.set_item_locations = set_item_locations
 # NewV16: Standard ERPNext v16 PickList.before_submit validates scan mode and sets picked_qty = stock_qty.
 # Overriding it broke standard PickList and called non-existent update_sales_order_item.
 # PickList.before_submit = pick_list_before_submit
-calculate_taxes_and_totals.get_current_tax_amount = get_current_tax_amount
+# NewV16: get_current_tax_amount was renamed to get_current_tax_and_net_amount in v16
+calculate_taxes_and_totals.get_current_tax_and_net_amount = get_current_tax_amount
 calculate_taxes_and_totals.determine_exclusive_rate = determine_exclusive_rate
 calculate_taxes_and_totals.calculate_taxes = calculate_taxes
-StockLedgerEntry.actual_amt_check = actual_amt_check
+# NewV16: SLE.actual_amt_check removed in v16; wired as doc_event validate instead
 
 party_detail = my_party_detail
 
@@ -105,7 +106,7 @@ sales_invoice.tcs_deduction = tcs_deduction
 
 # frappe_rename_doc.rename_doc = ceramic_rename_doc
 
-StockLedgerEntry.validate_item = validate_item
+# NewV16: SLE.validate_item removed in v16; wired as doc_event validate instead
 
 stock_ledger.validate_negative_qty_in_future_sle = validate_negative_qty_in_future_sle
 
@@ -283,7 +284,7 @@ override_whitelisted_methods = {
 # utils.validate_document_name = validate_document_name
 
 
-StockLedgerEntry.validate_item = validate_item
+# NewV16: SLE.validate_item removed in v16; wired as doc_event validate instead
 
 # erpnext.regional.india.e_invoice.utils.make_einvoice = make_einvoice
 # erpnext.regional.india.e_invoice.utils.get_item_list = get_item_list
@@ -507,6 +508,10 @@ doc_events = {
     },
     "Stock Ledger Entry": {
         "before_insert": "ceramic.ceramic.doc_events.stock_ledger_entry.before_insert",
+        "validate": [
+            "ceramic.ceramic.doc_events.stock_ledger_entry.validate_item",
+            "ceramic.ceramic.doc_events.stock_ledger_entry.actual_amt_check",
+        ],
         "on_submit": "ceramic.ceramic.doc_events.stock_ledger_entry.on_submit_sle",
     },
     "Batch": {

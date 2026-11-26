@@ -26,6 +26,7 @@ def _core_taxes_method(name):
 
 _core_determine_exclusive_rate = _core_taxes_method("determine_exclusive_rate")
 _core_calculate_taxes = _core_taxes_method("calculate_taxes")
+_core_get_current_tax_and_net_amount = _core_taxes_method("get_current_tax_and_net_amount")
 
 
 def _is_unauthorized(doc):
@@ -289,37 +290,48 @@ def pick_list_before_submit(self):
 		)
 
 def get_current_tax_amount(self, item, tax, item_tax_map):
+	"""NewV16: renamed from get_current_tax_amount to get_current_tax_and_net_amount.
+	Returns (current_net_amount, current_tax_amount) tuple to match v16 signature.
+	For non-Unauthorized documents, delegates to v16 core."""
+	if not _is_unauthorized(self.doc):
+		return _core_get_current_tax_and_net_amount(self, item, tax, item_tax_map)
+
 	tax_rate = self._get_tax_rate(tax, item_tax_map)
 	current_tax_amount = 0.0
+	current_net_amount = 0.0
 
-	# NewV16: an Item Tax Template can mark a tax "N/A"; core skips it, so do the same
 	if tax_rate == NOT_APPLICABLE_TAX:
-		return current_tax_amount
+		return current_net_amount, current_tax_amount
 
 	if tax.charge_type == "Actual":
-		# distribute the tax amount proportionally to each item row
+		current_net_amount = item.net_amount
 		actual = flt(tax.tax_amount, tax.precision("tax_amount"))
-		current_tax_amount = item.net_amount*actual / self.doc.net_total if self.doc.net_total else 0.0
+		distribution = self._actual_tax_distribution[tax.idx]
+		if distribution.net_total:
+			current_tax_amount = item.net_amount * actual / distribution.net_total
+		elif item is self._items[distribution.last_idx]:
+			current_tax_amount = actual
 
 	elif tax.charge_type == "On Net Total":
-		if self.doc.authority == "Unauthorized":
-			current_tax_amount = (tax_rate / 100.0) * item.discounted_net_amount
-		else:
-			current_tax_amount = (tax_rate / 100.0) * item.net_amount
+		current_net_amount = item.net_amount
+		current_tax_amount = (tax_rate / 100.0) * item.discounted_net_amount
 	elif tax.charge_type == "On Previous Row Amount":
-		current_tax_amount = (tax_rate / 100.0) * \
-			self.doc.get("taxes")[cint(tax.row_id) - 1].tax_amount_for_current_item
+		current_net_amount = self.doc.get("taxes")[cint(tax.row_id) - 1].tax_amount_for_current_item
+		current_tax_amount = (tax_rate / 100.0) * current_net_amount
 	elif tax.charge_type == "On Previous Row Total":
-		current_tax_amount = (tax_rate / 100.0) * \
-			self.doc.get("taxes")[cint(tax.row_id) - 1].grand_total_for_current_item
+		current_net_amount = self.doc.get("taxes")[cint(tax.row_id) - 1].grand_total_for_current_item
+		current_tax_amount = (tax_rate / 100.0) * current_net_amount
 	elif tax.charge_type == "On Item Quantity":
-		current_tax_amount = tax_rate * item.stock_qty
-  
-	
-	# DM Changes Start: Added current_net_amount parameter to set_item_wise_tax method
-	self.set_item_wise_tax(item, tax, tax_rate, current_tax_amount,current_net_amount=item.net_amount, )
+		current_tax_amount = tax_rate * item.qty
+	else:
+		base = self.get_item_taxable_base(item, tax)
+		current_net_amount = base
+		current_tax_amount = (tax_rate / 100.0) * base
 
-	return current_tax_amount
+	if not tax.get("dont_recompute_tax"):
+		self.set_item_wise_tax(item, tax, tax_rate, current_tax_amount, current_net_amount)
+
+	return current_net_amount, current_tax_amount
 
 def determine_exclusive_rate(self):
 	# NewV16: only "Unauthorized" documents need the ceramic calculation, the rest use v16 core
