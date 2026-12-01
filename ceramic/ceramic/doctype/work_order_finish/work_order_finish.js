@@ -2,25 +2,14 @@
 // For license information, please see license.txt
 frappe.provide("erpnext.stock");
 
-cur_frm.fields_dict.source_warehouse.get_query = function (doc) {
-	return {
-		filters: {
-			"company": doc.company
-		}
-	}
-}
-
-cur_frm.fields_dict.target_warehouse.get_query = function (doc) {
-	return {
-		filters: {
-			"company": doc.company
-		}
-	}
-}
-
-
 frappe.ui.form.on('Work Order Finish', {
 	setup: function(frm){
+		frm.set_query("source_warehouse", function(doc) {
+			return { filters: { "company": doc.company } };
+		});
+		frm.set_query("target_warehouse", function(doc) {
+			return { filters: { "company": doc.company } };
+		});
 		frm.set_query("finish_item", function() {
 			return {
 				filters: {

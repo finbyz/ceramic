@@ -49,7 +49,7 @@ frappe.query_reports["Daily Stock Summary"] = {
 };
 
 
-function create_production_entry(date,item_code,company) {
+window.create_production_entry = function(date,item_code,company) {
 	let template = `
 		<table class="table table-borderless" style="border: 0 !important; font-size:95%;">
 		
@@ -67,10 +67,10 @@ function create_production_entry(date,item_code,company) {
 
 			<tr style="border: 0 !important;">
 			
-			<td>Enter Quantity:	<input type="number" step="0.5" min="0" onkeypress="return (event.charCode == 8 || event.charCode == 0) ? null : event.charCode >= 48 && event.charCode <= 57 && event.charCode = 46" style="width:50px" id="get_qty_value"></input></td>
+			<td>Enter Quantity:	<input type="number" step="0.5" min="0" onkeypress="return (event.charCode == 8 || event.charCode == 0) ? null : (event.charCode >= 48 && event.charCode <= 57 || event.charCode == 46)" style="width:50px" id="get_qty_value"></input></td>
 			
 			<td style="border: 0 !important;">
-			<td><button style="margin-left:5px;border:none;color: #fff; background-color: red; padding: 3px 5px;border-radius: 5px;" type="button" date="{{ date }}" item_code="{{ item_code }}" company="{{ company }}" onClick=create_stock_entry(this.getAttribute("date"),this.getAttribute("item_code"),this.getAttribute("company"),document.getElementById("get_qty_value").value)>Create Production Entry</button></td>
+			<td><button style="margin-left:5px;border:none;color: #fff; background-color: red; padding: 3px 5px;border-radius: 5px;" type="button" date="{{ date }}" item_code="{{ item_code }}" company="{{ company }}" onClick=dss_create_stock_entry(this.getAttribute("date"),this.getAttribute("item_code"),this.getAttribute("company"),document.getElementById("get_qty_value").value)>Create Production Entry</button></td>
 			</tr>
 		</table>`;
 
@@ -80,10 +80,10 @@ function create_production_entry(date,item_code,company) {
 			title: "Production Details : " + item_code,
 			wide: true
 		});
-}
+};
 
 
-function create_stock_entry(date,item_code,company,se_qty){
+window.dss_create_stock_entry = function(date,item_code,company,se_qty){
 	// $(".modal").modal('hide');
 	frappe.call({
 		method:"ceramic.ceramic.report.daily_stock_summary.daily_stock_summary._create_stock_entry",
@@ -97,4 +97,4 @@ function create_stock_entry(date,item_code,company,se_qty){
 			frappe.query_report.refresh();
 		}
 	})
-}
+};

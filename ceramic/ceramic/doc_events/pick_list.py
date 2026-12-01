@@ -12,8 +12,17 @@ def before_validate(self, method):
 		if not item.warehouse and getattr(self, "parent_warehouse", None):
 			item.warehouse = self.parent_warehouse
 	remove_items_without_batch_no(self)
+	fill_sales_order_qty(self)
 	update_remaining_qty(self)
 	set_use_serial_batch_fields(self)
+
+def fill_sales_order_qty(self):
+	# NewV16: only fills Sales Order Qty when it is 0 on a draft row (core rebuilds rows and drops it)
+	if self.docstatus != 0:
+		return
+	for item in self.locations:
+		if item.sales_order_item and not flt(item.so_qty):
+			item.so_qty = flt(frappe.db.get_value("Sales Order Item", item.sales_order_item, "qty"))
 
 def set_use_serial_batch_fields(self):
 	# NewV16: ceramic picks by batch_no on the row. v16 Pick List on_submit refuses a row that has

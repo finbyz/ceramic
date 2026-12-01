@@ -285,3 +285,9 @@ function create_stock_entry(warehouse,item_code,balance_qty,buying_unit_price,ne
 		}
 	})
 }
+
+// v16: report scripts run inside new Function(), so inline onclick handlers need to be global
+window.create_stock_entry = create_stock_entry;
+window.get_picked_item_details = get_picked_item_details;
+window.new_qty_details = new_qty_details;
+window.remove_picked_item_lot_wise = remove_picked_item_lot_wise;

@@ -1753,9 +1753,9 @@ function fetch_sales_team(frm, customer) {
       if (!invoice_company) return;
 
       for (let row of r.message.sales_team) {
-        let row_company = (row.company_ || row.company || "").trim();
+        let row_companies = [(row.company || "").trim(), (row.company_ || "").trim()];
 
-        if (row_company === invoice_company) {
+        if (row_companies.includes(invoice_company)) {
 
           console.log("✅ SETTING SALES INVOICE VALUES");
 

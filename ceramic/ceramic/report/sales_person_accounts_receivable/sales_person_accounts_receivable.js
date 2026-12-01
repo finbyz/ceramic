@@ -280,3 +280,9 @@ new_doc = function (doctype, opts, init_callback) {
 		});
 	});
 }
+
+// v16: report scripts run inside new Function(), so inline onclick handlers need to be global
+window.get_payment_remark_details = get_payment_remark_details;
+window.new_remark = new_remark;
+window.view_receivable_report = view_receivable_report;
+window.view_remark = view_remark;

@@ -1,33 +1,22 @@
 // Copyright (c) 2020, Finbyz and contributors
 // For license information, please see license.txt
 
-cur_frm.fields_dict.item_defaults.grid.get_field("default_warehouse").get_query = function(doc,cdt,cdn) {
-    let d = locals[cdt][cdn];
-	return {
-		filters: {
-            "is_group": 0,
-            "company":d.company,
-		}
-	}
-};
-
-cur_frm.fields_dict.item_series.get_query = function(doc) {
-	return {
-		filters: {
-			'is_item_series': 1,
-		}
-	}
-};
-cur_frm.fields_dict.item_group.get_query = function (doc) {
-	return {
-		filters: {
-			'is_group': 0,
-		}
-	}
-};
 frappe.ui.form.on('Tile Item Creation Tool', {
+	setup: function(frm) {
+		frm.set_query("default_warehouse", "item_defaults", function(doc, cdt, cdn) {
+			let d = locals[cdt][cdn];
+			return { filters: { "is_group": 0, "company": d.company } };
+		});
+		frm.set_query("item_series", function() {
+			return { filters: { 'is_item_series': 1 } };
+		});
+		frm.set_query("item_group", function() {
+			return { filters: { 'is_group': 0 } };
+		});
+	},
 	refresh: function(frm){
-		if (frm.doc.__islocal){
+		// NewV16: skip when Item Group is empty, otherwise the server throws "Please Enter Item Group" on every refresh and the pop-up blocks selecting it
+		if (frm.doc.__islocal && frm.doc.item_group){
 			frappe.call({
 				method: "ceramic.ceramic.doctype.tile_item_creation_tool.tile_item_creation_tool.get_tile_quality",
 				args:{

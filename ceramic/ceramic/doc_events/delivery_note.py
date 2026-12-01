@@ -368,9 +368,13 @@ def on_cancel(self, method):
 	for item in self.items:
 		if item.against_pick_list:
 			pick_list_item = frappe.get_doc("Pick List Item", item.pl_detail)
-			delivered_qty = pick_list_item.delivered_qty - item.qty
 			wastage_qty = pick_list_item.wastage_qty - item.wastage_qty
-			frappe.db.set_value("Pick List Item", pick_list_item.name, 'delivered_qty', flt(delivered_qty))
+			# NewV16: when the row has pick_list_item, ERPNext's status updater has already
+			# recalculated Pick List Item delivered_qty in the core on_cancel; reducing it
+			# again here would leave it negative. Rows without that link keep the old logic.
+			if not item.get("pick_list_item"):
+				delivered_qty = pick_list_item.delivered_qty - item.qty
+				frappe.db.set_value("Pick List Item", pick_list_item.name, 'delivered_qty', flt(delivered_qty))
 			frappe.db.set_value("Pick List Item", pick_list_item.name, 'wastage_qty', flt(wastage_qty))
 	
 		if item.against_sales_order:
@@ -728,6 +732,26 @@ def get_invoiced_qty_map(delivery_note):
 	return invoiced_qty_map
 
 @frappe.whitelist()
+def create_dn_for_pick_lists(source_name, target_doc=None, kwargs=None):
+	"""Delivery Note > Get Items From > Pick List. Runs the core method unchanged, then fills the
+	Lot No of each row from its Batch (core maps the batch but knows nothing about ceramic's lot_no)."""
+	from erpnext.stock.doctype.pick_list.pick_list import create_dn_for_pick_lists as core_create_dn
+
+	delivery_note = core_create_dn(source_name, target_doc, kwargs)
+
+	items = (delivery_note.get("items") if delivery_note else None) or []
+	batches = {row.get("batch_no") for row in items if row.get("batch_no") and not row.get("lot_no")}
+	if batches:
+		lot_map = dict(frappe.get_all("Batch", filters={"name": ["in", list(batches)]}, fields=["name", "lot_no"], as_list=True))
+		for row in items:
+			if row.get("batch_no") and not row.get("lot_no"):
+				if hasattr(row, "set"):
+					row.set("lot_no", lot_map.get(row.get("batch_no")))
+				else:
+					row["lot_no"] = lot_map.get(row.get("batch_no"))
+	return delivery_note
+
+@frappe.whitelist()
 def create_delivery_note_from_pick_list(source_name, target_doc = None):
 	def update_item_quantity(source, target, source_parent):
 		actual_picked = flt(source.picked_qty) or flt(source.stock_qty) or flt(source.qty)
@@ -870,11 +894,23 @@ def get_rate_discounted_rate(item_code, customer, company, so_number = None):
 	return data[0] if data else {'rate': 0, 'discounted_rate': 0}
 
 def update_tax_paid_check_in_taxes(self):
+	# NewV16: keep the template the user selected. Pick one automatically only when the field
+	# is empty, and only from enabled templates. get_tax_template ignored "disabled" and replaced
+	# the user's template on every save, so a disabled template could be set and block the save.
+	if not self.tax_category:
+		frappe.throw("Please Select Tax Category")
+
 	tax_dict = {}
-	get_tax_template_details = get_tax_template(self.tax_category, self.company, self.tax_paid)
-	if get_tax_template_details:
-		if self.taxes_and_charges != get_tax_template_details:
+	get_tax_template_details = self.taxes_and_charges
+	if not get_tax_template_details:
+		get_tax_template_details = frappe.db.get_value(
+			"Sales Taxes and Charges Template",
+			{"tax_paid": self.tax_paid, "tax_category": self.tax_category, "company": self.company, "disabled": 0},
+			"name",
+		)
+		if get_tax_template_details:
 			self.taxes_and_charges = get_tax_template_details
+	if get_tax_template_details:
 		data = frappe.get_all("Sales Taxes and Charges",{"parent":get_tax_template_details},["charge_type","account_head","included_in_print_rate","tax_exclusive"])
 		if data:
 			for row in data:

@@ -274,3 +274,6 @@ function create_account_reco(posting_date,company,alternate_company,account,alte
 
 	
 }
+
+// v16: report scripts run inside new Function(), so inline onclick handlers need to be global
+window.create_account_reco = create_account_reco;

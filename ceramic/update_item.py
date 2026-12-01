@@ -774,6 +774,22 @@ def update_child_price_delivery_note(tax_paid, tax_paid_from_si, parent_doctype,
 #     parent.set_status()
 
 
+def get_non_group_warehouse_for_new_row(parent, item_code, child_docname="items"):
+    # NewV16: return None (keep standard behaviour) unless the default warehouse is a group
+    from erpnext.stock.get_item_details import get_item_warehouse_
+
+    item = frappe.get_cached_doc("Item", item_code)
+    default_warehouse = get_item_warehouse_(parent, item, overwrite_warehouse=True)
+    if not default_warehouse or not frappe.db.get_value("Warehouse", default_warehouse, "is_group"):
+        return None
+
+    for row in parent.get(child_docname) or []:
+        if row.warehouse and not frappe.db.get_value("Warehouse", row.warehouse, "is_group"):
+            return row.warehouse
+
+    return None
+
+
 @frappe.whitelist()
 def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, child_docname="items", from_js=None):
     data = json.loads(trans_items)
@@ -796,6 +812,9 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
         if not d.get("docname"):
             new_child_flag = True
             child_doctype = "Sales Order Item" if parent_doctype == "Sales Order" else "Purchase Order Item"
+            # NewV16: v16 rejects group warehouses on new rows; use the order's own warehouse when the item default is a group
+            if not d.get("warehouse"):
+                d["warehouse"] = get_non_group_warehouse_for_new_row(parent, d.get("item_code"), child_docname)
             child_item = set_order_defaults(parent_doctype, parent_doctype_name, child_doctype, child_docname, d)
         else:
             child_item = frappe.get_doc(parent_doctype + ' Item', d.get("docname"))

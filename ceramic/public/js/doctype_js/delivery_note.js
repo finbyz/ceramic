@@ -342,7 +342,7 @@ frappe.ui.form.on('Delivery Note', {
 		});
 	},
 	onload: function (frm) {
-		frm.ignore_doctypes_on_cancel_all = ["Sales Invoice", "Purchase Invoice"];
+				frm.ignore_doctypes_on_cancel_all = ["Sales Invoice", "Purchase Invoice", "Serial and Batch Bundle"];
 		if (frm.doc__islocal) {
 			frappe.db.get_value("Company", frm.doc.company, 'alternate_company', function (r) {
 				frm.set_value('invoice_company', r.alternate_company)
@@ -396,7 +396,10 @@ frappe.ui.form.on('Delivery Note', {
 		// 		} 
 		// 	})
 		// }
-		frm.trigger('get_taxes');
+		// NewV16: keep a template the user selected; fill one only when the field is empty
+		if (!frm.doc.taxes_and_charges) {
+			frm.trigger('get_taxes');
+		}
 	},
 
 	before_submit: function(frm){

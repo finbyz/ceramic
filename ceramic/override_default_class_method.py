@@ -460,22 +460,29 @@ def calculate_taxes(self):
 		for tax in doc.get("taxes") if tax.charge_type == "Actual"])
 
 	items = getattr(self, "_items", None) or doc.get("items")
+	# NewV16: get_current_tax_and_net_amount reads self._actual_tax_distribution for "Actual" taxes;
+	# core calculate_taxes builds it, so this override must build it too.
+	self._items = items
+	self.set_actual_tax_distribution()
+
 	for n, item in enumerate(items):
 		item_tax_map = self._load_item_tax_rate(item.item_tax_rate)
 		for i, tax in enumerate(doc.get("taxes")):
 			# tax_amount represents the amount of tax for the current step
-			current_tax_amount = self.get_current_tax_amount(item, tax, item_tax_map)
+			current_net_amount, current_tax_amount = self.get_current_tax_and_net_amount(item, tax, item_tax_map)
 
 			# Adjust divisional loss to the last item
 			if tax.charge_type == "Actual":
 				actual_tax_dict[tax.idx] -= current_tax_amount
-				if n == len(items) - 1:
+				# NewV16: put the remainder on the last item the tax applies to (same as core)
+				if n == self._actual_tax_distribution[tax.idx].last_idx:
 					current_tax_amount += actual_tax_dict[tax.idx]
 
 			# accumulate tax amount into tax.tax_amount
 			if tax.charge_type != "Actual" and \
 				not (self.discount_amount_applied and doc.apply_discount_on == "Grand Total"):
 					tax.tax_amount += current_tax_amount
+					tax.net_amount += current_net_amount
 
 			# store tax_amount for current item as it will be used for
 			# charge type = 'On Previous Row Amount'

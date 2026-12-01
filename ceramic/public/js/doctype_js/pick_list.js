@@ -1,3 +1,30 @@
+// Finished Goods filter + core ERPNext rule (exclude rejected warehouses
+// unless "Consider Rejected Warehouses" is checked)
+const get_fg_warehouse_filters = (frm) => {
+	const filters = {
+		company: frm.doc.company || '',
+		is_finished: 1,
+		is_group: 0,
+		disabled: 0
+	};
+	if (!frm.doc.consider_rejected_warehouses) {
+		filters.is_rejected_warehouse = 0;
+	}
+	return filters;
+};
+
+// Applies to header warehouse and to the warehouse column in Item Locations
+const set_fg_warehouse_query = (frm) => {
+	const query = () => {
+		if (!frm.doc.company) {
+			frappe.show_alert({ message: __("Please select Company first"), indicator: "orange" });
+		}
+		return { filters: get_fg_warehouse_filters(frm) };
+	};
+	frm.set_query('parent_warehouse', query);
+	frm.set_query('warehouse', 'locations', query);
+};
+
 frappe.ui.form.on('Pick List', {
 	validate: (frm) => {
 		if (!frm.doc.parent_warehouse){
@@ -12,18 +39,19 @@ frappe.ui.form.on('Pick List', {
 			'Delivery Note': 'Delivery Note',
 			'Stock Entry': 'Stock Entry',
 		};
-		frm.set_query('warehouse', (doc) => {
-			if (!frm.doc.company) {
-				frappe.msgprint(__("Please select Item Code"));
-			}
-			else {
-				return {
-					filters: {
-						'company': frm.doc.company
-					}
-				}
-			}
-		});
+		set_fg_warehouse_query(frm);
+		// frm.set_query('warehouse', (doc) => {
+		// 	if (!frm.doc.company) {
+		// 		frappe.msgprint(__("Please select Item Code"));
+		// 	}
+		// 	else {
+		// 		return {
+		// 			filters: {
+		// 				'company': frm.doc.company
+		// 			}
+		// 		}
+		// 	}
+		// });
 		frm.set_query("batch_no", "locations", function (doc, cdt, cdn) {
 			let d = locals[cdt][cdn];
 			if (!d.item_code) {
@@ -53,6 +81,19 @@ frappe.ui.form.on('Pick List', {
 	},
 	refresh: function(frm) {
 		frm.clear_custom_buttons()
+		// Company may be set or changed after load (defaults, mapping, scripts);
+		// re-pick the FG warehouse whenever it differs from the last company handled.
+		// if (frm.is_new() && frm.doc.company && frm._fg_warehouse_company !== frm.doc.company) {
+		// 	frm.trigger('set_finished_goods_warehouse');
+		// }
+
+		// Re-apply so it always overrides core's set_warehouse_query
+		set_fg_warehouse_query(frm);
+
+		const fg_key = `${frm.doc.name}|${frm.doc.company}`;
+		if (frm.doc.docstatus === 0 && frm.doc.company && frm._fg_warehouse_key !== fg_key) {
+			frm.events.set_finished_goods_warehouse(frm, { only_if_empty: !frm.is_new() });
+		}
 		if (frm.doc.__islocal){
 			if ((frm.doc.customer || frm.doc.item) && frm.doc.available_qty.length == 0) {
 				frm.trigger('get_item_qty');
@@ -66,6 +107,62 @@ frappe.ui.form.on('Pick List', {
 			frm.trigger('get_so_items')
 		}
 	},
+		company: function(frm) {
+		if (frm.doc.parent_warehouse) {
+			frm.set_value('parent_warehouse', '');
+		}
+		frm.events.set_finished_goods_warehouse(frm);
+	},
+
+	consider_rejected_warehouses: function(frm) {
+		// Re-check the selected warehouse against the changed core rule
+		frm.events.set_finished_goods_warehouse(frm);
+	},
+
+	set_finished_goods_warehouse: function(frm, opts) {
+		opts = (opts && typeof opts === 'object') ? opts : {};
+
+		const company = frm.doc.company;
+		if (!company || frm.doc.docstatus !== 0) return;
+		frm._fg_warehouse_key = `${frm.doc.name}|${company}`;
+
+		frappe.db.get_list('Warehouse', {
+			filters: get_fg_warehouse_filters(frm),
+			fields: ['name'],
+			order_by: 'name asc',
+			limit: 0
+		}).then(rows => {
+			// Ignore stale responses if the company changed meanwhile
+			if (frm.doc.company !== company) return;
+
+			const names = (rows || []).map(r => r.name);
+			const current = frm.doc.parent_warehouse;
+
+			if (current && names.includes(current)) return;
+			if (opts.only_if_empty && current) return;
+
+			if (names.length === 1) {
+				frm.set_value('parent_warehouse', names[0]);
+				return;
+			}
+
+			if (current) frm.set_value('parent_warehouse', '');
+
+			if (!names.length) {
+				frappe.msgprint({
+					title: __("No Finished Goods Warehouse"),
+					message: __("No enabled, non-group warehouse with 'Is Finished' checked was found for company {0}.", [company.bold()]),
+					indicator: "orange"
+				});
+			} else {
+				frappe.show_alert({
+					message: __("{0} Finished Goods warehouses found for {1}. Please select one.", [names.length, company]),
+					indicator: "blue"
+				}, 7);
+			}
+		});
+	},
+
 	add_get_items_button: (frm) => {
 		frm.remove_custom_button(__('Get Items'));
 	},

@@ -51,6 +51,14 @@ from erpnext.stock.doctype.delivery_note.delivery_note import DeliveryNote
 
 
 Customer.load_dashboard_info = override_load_dashboard_info
+
+#NewV16: allow group Sales Persons in Sales Team (v16 blocks them on item selection and save)
+from erpnext.controllers.selling_controller import SellingController
+from ceramic.ceramic.override.controller.selling_controller import validate_sales_team as ceramic_validate_sales_team
+SellingController.validate_sales_team = ceramic_validate_sales_team
+from ceramic.ceramic.override.controller.selling_controller import calculate_contribution as ceramic_calculate_contribution
+#NewV16: keep only the Customer's Sales Team row(s) for the document's company before the 100% total check
+SellingController.calculate_contribution = ceramic_calculate_contribution
 DeliveryNote.validate = delivery_validate
 
 #NewV16: In ERPNext v16, customer_query was removed from erpnext.controllers.queries; attach our whitelisted implementation to avoid AttributeError during link queries
@@ -256,6 +264,11 @@ override_whitelisted_methods = {
     # "frappe.desk.notifications.get_open_count": "ceramic.api.get_open_count",
     # "erpnext.regional.india.utils.generate_ewb_json": "ceramic.ceramic.eway_update.generate_ewb_json",
     # "erpnext.regional.india.utils.download_ewb_json": "ceramic.ceramic.eway_update.download_ewb_json",
+    "erpnext.selling.doctype.sales_order.sales_order.create_pick_list": "ceramic.ceramic.doc_events.sales_order.make_pick_list",
+    "erpnext.stock.doctype.pick_list.pick_list.create_dn_for_pick_lists": "ceramic.ceramic.doc_events.delivery_note.create_dn_for_pick_lists",
+    # NewV16: core Get Items From > Sales Order must use ceramic's version (copies batch and lot_no from Pick List); the v14 monkey patch for this is commented out above
+    "erpnext.selling.doctype.sales_order.sales_order.make_delivery_note": "ceramic.ceramic.doc_events.sales_order.make_delivery_note",
+
     "erpnext.stock.doctype.batch.batch.get_batch_no": "ceramic.ceramic.override.stock.batch.get_batch_no",
     "erpnext.stock.get_item_details.get_item_details": "ceramic.ceramic.override.stock.get_item_details.get_item_details",
     "finbyzerp.finbyzerp.doc_events.payment_entry.unallocate_payment": "ceramic.ceramic.doc_events.payment_entry.unallocate_payment",

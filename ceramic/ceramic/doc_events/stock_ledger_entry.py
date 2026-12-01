@@ -98,6 +98,14 @@ def actual_amt_check(self, method=None):
 	if not self.batch_no or self.get("allow_negative_stock"):
 		return
 
+	# NewV16: this runs on validate, before the entry is saved, so the sums below do not
+	# include this entry's own qty. An incoming entry (for example the stock coming back
+	# when a Delivery Note is cancelled) can only raise the balance, so skip it. Otherwise
+	# the check counts the Pick List qty that v16 has already released but not the stock
+	# returning, and blocks the cancel with a wrong negative balance.
+	if flt(self.actual_qty) >= 0:
+		return
+
 	batch_bal_after_transaction = flt(frappe.db.sql(
 		"""select sum(actual_qty)
 		from `tabStock Ledger Entry`

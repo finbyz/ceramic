@@ -151,3 +151,6 @@ function showItemDetails(btn,filters) {
         }
     });
 }
+
+// v16: report scripts run inside new Function(), so inline onclick handlers need to be global
+window.showItemDetails = showItemDetails;

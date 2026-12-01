@@ -292,7 +292,7 @@ def fetch_contract_dialog_data(name):
 
 
 @frappe.whitelist()
-def update_user_contract_inputs(sales_order, values: dict):
+def update_user_contract_inputs(sales_order, values: dict | str):
     """Update contract-related inputs before approval with enhanced validation and logging"""
 
     try:
@@ -1304,8 +1304,10 @@ def change_customer(customer, doc):
 def get_tax_template(tax_category, company, tax_paid=0, is_opening="No"):
     if not tax_category and is_opening == "No":
         frappe.throw("Please Select Tax Category")
-    if frappe.db.exists("Sales Taxes and Charges Template", {'tax_paid': tax_paid, 'tax_category': tax_category, 'company': company}):
-        return frappe.db.get_value("Sales Taxes and Charges Template", {'tax_paid': tax_paid, 'tax_category': tax_category, 'company': company}, 'name')
+    # NewV16: skip disabled templates; without this a disabled one could be picked and block the save
+    filters = {'tax_paid': tax_paid, 'tax_category': tax_category, 'company': company, 'disabled': 0}
+    if frappe.db.exists("Sales Taxes and Charges Template", filters):
+        return frappe.db.get_value("Sales Taxes and Charges Template", filters, 'name')
 
 
 @frappe.whitelist()
