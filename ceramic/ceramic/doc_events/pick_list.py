@@ -492,6 +492,14 @@ def get_pick_list_so(sales_order, item_code, sales_order_item):
 		
 	return pick_list_list
 
+def set_picked_row_qty(doc, new_qty):
+	# NewV16: ceramic keeps the picked qty in Pick List Item.qty, but v16 core reads stock_qty and picked_qty
+	# (update_sales_order_item_qty, validate_picked_qty). Changing only qty left the old picked_qty behind, so core
+	# still saw the unpicked qty as picked and blocked a new Pick List with "picking more than required quantity".
+	new_qty = flt(new_qty)
+	stock_qty = new_qty * (flt(doc.conversion_factor) or 1.0)
+	doc.db_set({"qty": new_qty, "stock_qty": stock_qty, "picked_qty": stock_qty})
+
 @frappe.whitelist()
 def unpick_item_1(sales_order, sales_order_item = None, pick_list = None, pick_list_item = None, unpick_qty = None):
 	try:
@@ -541,7 +549,7 @@ def unpick_item(sales_order, sales_order_item = None, pick_list = None, pick_lis
 		soi_doc = frappe.get_doc("Sales Order Item", sales_order_item)
 		if not unpick_qty:
 			diff_qty = doc.qty - doc.delivered_qty - flt(doc.wastage_qty)
-			doc.db_set('qty', doc.qty - diff_qty)
+			set_picked_row_qty(doc, doc.qty - diff_qty)
 
 			if diff_qty == 0:
 				frappe.throw(_("You can not cancel this Sales Order, Delivery Note already there for this Sales Order."))
@@ -588,13 +596,13 @@ def unpick_item(sales_order, sales_order_item = None, pick_list = None, pick_lis
 				if available_qty < doc.qty - unpick_qty:
 					frappe.throw(f"Qty can not be greater than available qty {available_qty} in Lot {doc.lot_no}")
 				original_picked = doc.qty
-				doc.db_set('qty', doc.qty - unpick_qty)
+				set_picked_row_qty(doc, doc.qty - unpick_qty)
 				soi_doc.db_set('picked_qty', flt(soi_doc.picked_qty) - flt(unpick_qty))
 				if unpick_qty > 0:
 					unpick_qty_comment(doc.parent, doc.sales_order, f"Unpicked Qty {unpick_qty} / {original_picked} from item {doc.item_code}")
 			else:
 				original_picked = doc.qty
-				doc.db_set('qty', doc.qty - unpick_qty)
+				set_picked_row_qty(doc, doc.qty - unpick_qty)
 				soi_doc.db_set('picked_qty', flt(soi_doc.picked_qty) - flt(unpick_qty))
 				if unpick_qty > 0:
 					unpick_qty_comment(doc.parent, doc.sales_order, f"Unpicked Qty {unpick_qty} / {original_picked} from item {doc.item_code}")
@@ -621,7 +629,7 @@ def unpick_item(sales_order, sales_order_item = None, pick_list = None, pick_lis
 					diff_qty = sales_order_differnce_qty
 					sales_order_differnce_qty = 0
 				
-				doc.db_set('qty', doc.qty - diff_qty)
+				set_picked_row_qty(doc, doc.qty - diff_qty)
 
 				picked_qty = frappe.db.get_value("Sales Order Item", doc.sales_order_item, 'picked_qty')
 				#soi_doc.db_set('picked_qty', flt(picked_qty) - flt(diff_qty))
@@ -643,7 +651,7 @@ def unpick_item(sales_order, sales_order_item = None, pick_list = None, pick_lis
 				original_picked = doc.qty
 				soi_doc = frappe.get_doc("Sales Order Item", doc.sales_order_item)
 				diff_qty = flt(doc.qty) - flt(doc.delivered_qty) - flt(doc.wastage_qty)
-				doc.db_set('qty', doc.qty - diff_qty)
+				set_picked_row_qty(doc, doc.qty - diff_qty)
 
 				picked_qty = frappe.db.get_value("Sales Order Item", doc.sales_order_item, 'picked_qty')
 				
@@ -668,7 +676,7 @@ def unpick_item(sales_order, sales_order_item = None, pick_list = None, pick_lis
 			soi_doc = frappe.get_doc("Sales Order Item", doc.sales_order_item)
 			original_picked = doc.qty
 			diff_qty = doc.qty - doc.delivered_qty - flt(doc.wastage_qty)
-			doc.db_set('qty', doc.qty - diff_qty)
+			set_picked_row_qty(doc, doc.qty - diff_qty)
 
 			picked_qty = frappe.db.get_value("Sales Order Item", doc.sales_order_item, 'picked_qty')
 			soi_doc.db_set('picked_qty', flt(picked_qty) - flt(diff_qty))
