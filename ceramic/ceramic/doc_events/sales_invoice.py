@@ -346,35 +346,8 @@ def create_contact(self):
             new_contact.insert(ignore_mandatory=True)
      
 
-def set_sales_persons_from_customer(self):
-    """Set sales_head, regional_sales_manager and dispatch_person from the
-    Customer's Sales Team row whose company matches the invoice company.
-    Runs server side because fetch_from (customer.sales_head etc.) overwrites
-    the values set by the form on save."""
-    if not self.company:
-        return
-
-    for customer in (self.customer, self.get("primary_customer")):
-        if not customer:
-            continue
-
-        rows = frappe.get_all(
-            "Sales Team",
-            filters={"parenttype": "Customer", "parent": customer},
-            fields=["sales_person", "regional_sales_manager", "sales_manager", "company", "company_"],
-            order_by="idx asc",
-        )
-        for row in rows:
-            if self.company in ((row.company or "").strip(), (row.company_ or "").strip()):
-                self.sales_head = row.sales_person
-                self.regional_sales_manager = row.regional_sales_manager
-                self.dispatch_person = row.sales_manager
-                return
-
-
 def before_validate(self, method):
     self.sales_team = []
-    set_sales_persons_from_customer(self)
     # customer_credit_points_fetch(self)
     self.flags.ignore_permissions = True
     if self.amended_from and self.authority == "Authorized":
