@@ -66,11 +66,45 @@ def validate_sales_order(self):
 
 def before_submit(self, method):
 	validate_sales_order(self)
+	validate_lot_selected(self)
 	update_available_qty(self)
 	update_remaining_qty(self)
 	self.picked_sales_orders = []
 	self.available_qty = []
 	self.sales_order_item = []
+
+def validate_lot_selected(self):
+	# NewV16: v16 core (PickList.validate_picked_items) sets picked_qty = stock_qty on every row with
+	# picked_qty 0 at submit, even when no batch was chosen. Ceramic picks by lot, so a batch item
+	# submitted without a batch showed as picked on the Sales Order but had no lot in Lot-Wise Balance
+	# or the Delivery Note. Stop the submit and name the rows instead.
+	missing = []
+	for item in self.locations:
+		if item.batch_no or item.serial_and_batch_bundle:
+			continue
+		if not flt(item.stock_qty or item.qty):
+			continue
+		if frappe.get_cached_value("Item", item.item_code, "has_batch_no"):
+			missing.append(f"Row {item.idx}: {item.item_code}")
+
+	if missing:
+		frappe.throw(
+			_("Select a Lot / Batch for these rows, or remove them, before submitting:<br>{0}").format(
+				"<br>".join(missing)
+			),
+			title=_("Lot Not Selected"),
+		)
+
+
+# Picked qty that counts towards a Sales Order: only rows with a batch picked, or items without batches.
+# Rows of batch items without a batch (submitted before validate_lot_selected existed) are left out.
+ACTIVE_PICKED_QTY_SQL = """
+	SELECT SUM(IFNULL(NULLIF(pli.picked_qty, 0), pli.stock_qty) - IFNULL(pli.wastage_qty, 0))
+	FROM `tabPick List Item` pli
+	JOIN `tabItem` i ON i.name = pli.item_code
+	WHERE pli.sales_order_item = %s AND pli.docstatus = 1
+		AND (IFNULL(pli.batch_no, '') != '' OR IFNULL(pli.serial_and_batch_bundle, '') != '' OR i.has_batch_no = 0)
+"""
 
 def on_submit(self, method):
 	frappe.flags.pick_list_submitted = True
@@ -235,11 +269,7 @@ def update_sales_order(self, method):
 		total_picked_qty = 0.0
 		total_picked_weight = 0.0
 		for row in so.items:
-			active_picked = flt(frappe.db.sql("""
-				SELECT SUM(IFNULL(NULLIF(picked_qty, 0), stock_qty) - IFNULL(wastage_qty, 0))
-				FROM `tabPick List Item`
-				WHERE sales_order_item = %s AND docstatus = 1
-			""", (row.name,))[0][0])
+			active_picked = flt(frappe.db.sql(ACTIVE_PICKED_QTY_SQL, (row.name,))[0][0])
 			if row.picked_qty != active_picked:
 				row.db_set("picked_qty", active_picked)
 
@@ -708,11 +738,7 @@ def correct_picked_qty(sales_order):
 	so=frappe.get_doc("Sales Order",sales_order)
 
 	for item in so.items:
-		picked_qty = flt(frappe.db.sql("""
-			SELECT SUM(IFNULL(NULLIF(picked_qty, 0), stock_qty) - IFNULL(wastage_qty, 0))
-			FROM `tabPick List Item`
-			WHERE sales_order = %s AND sales_order_item = %s AND docstatus = 1 AND item_code = %s
-		""", (sales_order, item.name, item.item_code))[0][0])
+		picked_qty = flt(frappe.db.sql(ACTIVE_PICKED_QTY_SQL, (item.name,))[0][0])
 		soi_doc = frappe.get_doc("Sales Order Item", item.name)
 		soi_doc.db_set('picked_qty', picked_qty)
 	
