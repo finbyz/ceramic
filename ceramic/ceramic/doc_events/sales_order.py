@@ -1404,7 +1404,8 @@ def make_delivery_note(source_name, target_doc=None, skip_item_mapping=False):
                     if real_delivered_qty <= 0:
                         real_delivered_qty = 0
 
-                    actual_picked = flt(pick_doc.picked_qty) or flt(pick_doc.stock_qty) or flt(pick_doc.qty)
+                    from ceramic.ceramic.doc_events.pick_list import get_row_picked_qty
+                    actual_picked = get_row_picked_qty(pick_doc)
                     available_to_deliver = actual_picked - flt(pick_doc.delivered_qty)
 
                     if available_to_deliver > 0:
