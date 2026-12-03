@@ -346,8 +346,50 @@ def create_contact(self):
             new_contact.insert(ignore_mandatory=True)
      
 
+SALES_TEAM_FIELD_MAP = (
+    ("sales_person", "sales_head"),
+    ("regional_sales_manager", "regional_sales_manager"),
+    ("sales_manager", "dispatch_person"),
+)
+
+
+@frappe.whitelist()
+def get_sales_persons_from_sales_team(customer, company, primary_customer=None):
+    """Sales Head, Regional Sales Manager and Dispatch Person for an invoice, read from the
+    Customer's Sales Team row whose Company matches. Falls back to the Primary Customer's
+    Sales Team. The Customer's own Sales Head / Sales Representative / Dispatch Person
+    fields are not used."""
+    if not company:
+        return {}
+
+    company = company.strip()
+    for party in (customer, primary_customer):
+        if not party:
+            continue
+        rows = frappe.get_all(
+            "Sales Team",
+            filters={"parenttype": "Customer", "parent": party},
+            fields=["sales_person", "regional_sales_manager", "sales_manager", "company", "company_"],
+            order_by="idx asc",
+        )
+        for row in rows:
+            if company in ((row.company or "").strip(), (row.company_ or "").strip()):
+                return {target: row.get(source) for source, target in SALES_TEAM_FIELD_MAP}
+    return {}
+
+
+def set_sales_persons_from_sales_team(self):
+    """Fill the three fields from the Sales Team row. A blank value in the row
+    leaves the invoice value as it is."""
+    values = get_sales_persons_from_sales_team(self.customer, self.company, self.get("primary_customer"))
+    for fieldname, value in values.items():
+        if value:
+            self.set(fieldname, value)
+
+
 def before_validate(self, method):
     self.sales_team = []
+    set_sales_persons_from_sales_team(self)
     # customer_credit_points_fetch(self)
     self.flags.ignore_permissions = True
     if self.amended_from and self.authority == "Authorized":

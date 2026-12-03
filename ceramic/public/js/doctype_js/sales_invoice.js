@@ -1724,4 +1724,37 @@ frappe.ui.form.on("Sales Invoice Item", {
     }
 });
 
+// Sales Head, Regional Sales Manager and Dispatch Person come from the Customer's
+// Sales Team row for the invoice Company (not from the Customer's own fields).
+frappe.ui.form.on("Sales Invoice", {
+  customer(frm) {
+    set_sales_persons_from_sales_team(frm);
+  },
+  primary_customer(frm) {
+    set_sales_persons_from_sales_team(frm);
+  },
+  company(frm) {
+    set_sales_persons_from_sales_team(frm);
+  }
+});
 
+function set_sales_persons_from_sales_team(frm) {
+  if (frm.doc.docstatus !== 0 || !frm.doc.customer || !frm.doc.company) return;
+
+  frappe.call({
+    method: "ceramic.ceramic.doc_events.sales_invoice.get_sales_persons_from_sales_team",
+    args: {
+      customer: frm.doc.customer,
+      company: frm.doc.company,
+      primary_customer: frm.doc.primary_customer || null
+    },
+    callback(r) {
+      const values = r.message || {};
+      Object.keys(values).forEach((fieldname) => {
+        if (values[fieldname]) {
+          frm.set_value(fieldname, values[fieldname]);
+        }
+      });
+    }
+  });
+}
