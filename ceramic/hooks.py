@@ -23,6 +23,11 @@ from ceramic.ceramic.override.stock.serial_batch_bundle import custom_create_bat
 from ceramic.ceramic.override.stock.batch_qty import get_stock_ledgers_batches as ceramic_get_stock_ledgers_batches
 import erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle as _sabb_module
 _sabb_module.get_stock_ledgers_batches = ceramic_get_stock_ledgers_batches
+# NewV16: same double count in batch valuation of outgoing entries (see batch_valuation.py)
+from ceramic.ceramic.override.stock import batch_valuation as _ceramic_batch_valuation
+from erpnext.stock.deprecated_serial_batch import DeprecatedBatchNoValuation
+DeprecatedBatchNoValuation.get_sle_for_batches = _ceramic_batch_valuation.get_sle_for_batches
+DeprecatedBatchNoValuation.set_balance_value_from_sl_entries = _ceramic_batch_valuation.set_balance_value_from_sl_entries
 from erpnext.stock.serial_batch_bundle import SerialBatchCreation
 SerialBatchCreation.create_batch = custom_create_batch
 from ceramic.api import toggle_two_factor_auth
