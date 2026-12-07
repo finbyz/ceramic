@@ -165,6 +165,24 @@ def execute(filters=None):
                 lot_no=frappe.utils.escape_html(str(lot_no)),
                 packing_type=frappe.utils.escape_html(str(packing_type))
             )
+    # NewV16: restored from v14 (Group Item Qty filter)
+    if filters.get("group_item_qty"):
+        grouped_totals = {}
+
+        # First pass: calculate grouped sums per item and packing type
+        for row in data:
+            key = (row.get("item_code"), row.get("packing_type"))
+            if key not in grouped_totals:
+                grouped_totals[key] = {"balance_qty": 0, "remaining_qty": 0}
+            grouped_totals[key]["balance_qty"] += flt(row.get("balance_qty"))
+            grouped_totals[key]["remaining_qty"] += flt(row.get("remaining_qty"))
+
+        # Second pass: assign grouped totals to every row
+        for row in data:
+            key = (row.get("item_code"), row.get("packing_type"))
+            row["total_balance_qty"] = grouped_totals[key]["balance_qty"]
+            row["total_remaining_qty"] = grouped_totals[key]["remaining_qty"]
+
     # frappe.msgprint(str(data))
     return columns, data
 
@@ -199,24 +217,50 @@ def get_columns(filters):
             "fieldtype": "Float",
             "width": 80
         },
+    ]
+
+    # NewV16: restored from v14 (Group Item Qty filter columns)
+    if filters.get('group_item_qty'):
+        columns += [
+            {
+                "label": _("Total Balance Qty"),
+                "fieldname": "total_balance_qty",
+                "fieldtype": "Float",
+                "width": 100
+            }
+        ]
+
+    columns += [
         {
             "label": _("Picked Qty"),
             "fieldname": "picked_qty",
             "fieldtype": "Float",
             "width": 80
         },
-
-
     ]
+
     if not filters.get('warehouse'):
         columns += [
-
             {
                 "label": _("Remaining Qty"),
                 "fieldname": "remaining_qty",
                 "fieldtype": "Float",
                 "width": 80
             },
+        ]
+
+    if filters.get('group_item_qty'):
+        columns += [
+            {
+                "label": _("Total Remaining Qty"),
+                "fieldname": "total_remaining_qty",
+                "fieldtype": "Float",
+                "width": 100
+            }
+        ]
+
+    if not filters.get('warehouse'):
+        columns += [
             {
                 "label": _("Details"),
                 "fieldname": "picked_detail",
@@ -396,6 +440,12 @@ def get_conditions(filters):
         packing_type_placeholder = ', '.join(
             f"'{i}'" for i in filters["packing_type"])
         conditions += " and batch.packing_type in (%s)" % packing_type_placeholder
+
+    # NewV16: restored from v14, filter was dropped in the v16 version of this report
+    if filters.get("not_in_packing_type"):
+        not_in_packing_type_placeholder = ', '.join(
+            frappe.db.escape(i) for i in filters["not_in_packing_type"])
+        conditions += " and IFNULL(batch.packing_type, '') not in (%s)" % not_in_packing_type_placeholder
 
     if filters.get("company"):
         conditions += " and sle.company = '%s'" % filters["company"]

@@ -136,6 +136,18 @@ frappe.query_reports["Lot-Wise Balance"] = {
 			}
 		},
 		{
+			// NewV16: restored from v14, the "Not in Packing Type" filter was missing
+			"fieldname": "not_in_packing_type",
+			"label": __("Not in Packing Type"),
+			"fieldtype": "MultiSelectList",
+			"get_data": function (text) {
+				return frappe.db.get_link_options('Packing Type', text)
+			},
+			"change": function () {
+				frappe.query_report.refresh();
+			},
+		},
+		{
 			"fieldname": "warehouse",
 			"label": __("Show Warehouse"),
 			"fieldtype": "Check"
@@ -143,6 +155,12 @@ frappe.query_reports["Lot-Wise Balance"] = {
 		{
 			"fieldname": "show_location",
 			"label": __("Show Location"),
+			"fieldtype": "Check"
+		},
+		{
+			// NewV16: restored from v14, the "Group Item Qty" filter was missing
+			"fieldname": "group_item_qty",
+			"label": __("Group Item Qty"),
 			"fieldtype": "Check"
 		},
 	]
