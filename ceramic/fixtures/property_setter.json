@@ -1,6 +1,22 @@
 [
  {
   "default_value": null,
+  "doc_type": "Sales Invoice",
+  "docstatus": 0,
+  "doctype": "Property Setter",
+  "doctype_or_field": "DocField",
+  "field_name": "sales_team_section",
+  "is_system_generated": 1,
+  "modified": "2026-12-08 09:56:32.179951",
+  "module": "Ceramic",
+  "name": "Sales Invoice-sales_team_section-hidden",
+  "property": "hidden",
+  "property_type": "Check",
+  "row_name": null,
+  "value": "0"
+ },
+ {
+  "default_value": null,
   "doc_type": "Sales Order",
   "docstatus": 0,
   "doctype": "Property Setter",
@@ -510,5 +526,21 @@
   "property_type": "Text",
   "row_name": null,
   "value": "\nNot Interested Now\nOpportunity\nQuotation\nConverted\nDiscontinued (old customer)\nDo Not Contact\nMistake in Data"
+ },
+ {
+  "default_value": null,
+  "doc_type": "Delivery Note",
+  "docstatus": 0,
+  "doctype": "Property Setter",
+  "doctype_or_field": "DocField",
+  "field_name": "section_break1",
+  "is_system_generated": 1,
+  "modified": "2026-12-08 09:56:19.217214",
+  "module": "Ceramic",
+  "name": "Delivery Note-section_break1-hidden",
+  "property": "hidden",
+  "property_type": "Check",
+  "row_name": null,
+  "value": "0"
  }
 ]
