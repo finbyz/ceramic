@@ -7,7 +7,7 @@ from frappe.contacts.doctype.address.address import get_company_address
 from frappe.model.utils import get_fetch_values
 from frappe.utils import flt
 from ceramic.ceramic.doc_events.sales_order import update_sales_order_total_values, calculate_rate, get_tax_template
-from ceramic.ceramic.doc_events.sales_invoice import validate_tax_template
+from ceramic.ceramic.doc_events.sales_invoice import validate_tax_template, set_sales_persons_from_customer, set_sales_team_from_header
 # DM Changes
 # from erpnext.stock.doctype.serial_no.serial_no import get_delivery_note_serial_no
 from ceramic.api import company_authorization
@@ -16,7 +16,12 @@ from ceramic.api import company_authorization
 
 def before_validate(self, method):
 	# get_address(self)
-	self.sales_team = []
+	# Sales Team: one row built from Sales Head, Area Sales Manager and Dispatch Person.
+	# Made from a Sales Order: keep the order's people (mapped into these fields).
+	# Otherwise: the Customer's Sales Team row for this company, same as Sales Invoice.
+	if not (self.sales_head and any(item.against_sales_order for item in self.items)):
+		set_sales_persons_from_customer(self)
+	set_sales_team_from_header(self)
 	self.flags.ignore_permissions = True
 
 	if self.invoice_company == self.company or not self.invoice_company:

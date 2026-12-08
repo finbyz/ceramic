@@ -346,35 +346,153 @@ def create_contact(self):
             new_contact.insert(ignore_mandatory=True)
      
 
-def set_sales_persons_from_customer(self):
-    """Set sales_head, regional_sales_manager and dispatch_person from the
-    Customer's Sales Team row whose company matches the invoice company.
-    Runs server side because fetch_from (customer.sales_head etc.) overwrites
-    the values set by the form on save."""
-    if not self.company:
-        return
+# Doctypes whose Sales Team is one row for the document company, built from
+# Sales Head, Sales Representative Central / Area Sales Manager and Dispatch Person.
+SALES_TEAM_FROM_HEADER_DOCTYPES = ("Sales Invoice", "Delivery Note")
 
-    for customer in (self.customer, self.get("primary_customer")):
-        if not customer:
+EMPTY_SALES_PERSONS = frappe._dict(sales_head=None, regional_sales_manager=None, dispatch_person=None)
+
+
+def get_customer_sales_persons(customer, primary_customer, company):
+    """Return sales_head, regional_sales_manager and dispatch_person from the
+    first Customer Sales Team row whose company matches, checking the customer
+    first and then the primary customer. None if no row matches."""
+    if not company:
+        return None
+
+    for party in (customer, primary_customer):
+        if not party:
             continue
 
         rows = frappe.get_all(
             "Sales Team",
-            filters={"parenttype": "Customer", "parent": customer},
+            filters={"parenttype": "Customer", "parent": party},
             fields=["sales_person", "regional_sales_manager", "sales_manager", "company", "company_"],
             order_by="idx asc",
         )
         for row in rows:
-            if self.company in ((row.company or "").strip(), (row.company_ or "").strip()):
-                self.sales_head = row.sales_person
-                self.regional_sales_manager = row.regional_sales_manager
-                self.dispatch_person = row.sales_manager
-                return
+            if company in ((row.company or "").strip(), (row.company_ or "").strip()):
+                return frappe._dict(
+                    sales_head=row.sales_person,
+                    regional_sales_manager=row.regional_sales_manager,
+                    dispatch_person=row.sales_manager,
+                )
+    return None
+
+
+@frappe.whitelist()
+def get_sales_persons_for_invoice(customer, company, primary_customer=None):
+    """Used by the Sales Invoice form when the customer or company changes,
+    so the header fields and Sales Team row show before saving."""
+    frappe.has_permission("Customer", "read", customer, throw=True)
+    if not primary_customer:
+        primary_customer = frappe.db.get_value("Customer", customer, "primary_customer")
+    return get_customer_sales_persons(customer, primary_customer, company)
+
+
+@frappe.whitelist()
+def get_party_details(
+    party=None,
+    account=None,
+    party_type="Customer",
+    company=None,
+    posting_date=None,
+    bill_date=None,
+    price_list=None,
+    currency=None,
+    doctype=None,
+    ignore_permissions=False,
+    fetch_payment_terms_template=True,
+    party_address=None,
+    company_address=None,
+    shipping_address=None,
+    dispatch_address=None,
+    pos_profile=None,
+):
+    """Override of erpnext.accounts.party.get_party_details (see hooks.py).
+    ERPNext copies every Customer Sales Team row (one per company) into the
+    document. For Sales Invoice and Delivery Note, return instead the single
+    row for the document company plus the header fields, the same as
+    set_sales_team_from_header. Other doctypes are unchanged."""
+    from erpnext.accounts.party import get_party_details as erpnext_get_party_details
+
+    # Same parameters as ERPNext's method, so request fields such as cmd are
+    # not passed on. ignore_permissions is accepted but not forwarded: the
+    # whitelisted ERPNext method always runs with permission checks.
+    out = erpnext_get_party_details(
+        party=party,
+        account=account,
+        party_type=party_type,
+        company=company,
+        posting_date=posting_date,
+        bill_date=bill_date,
+        price_list=price_list,
+        currency=currency,
+        doctype=doctype,
+        fetch_payment_terms_template=fetch_payment_terms_template,
+        party_address=party_address,
+        company_address=company_address,
+        shipping_address=shipping_address,
+        dispatch_address=dispatch_address,
+        pos_profile=pos_profile,
+    )
+    if not out or doctype not in SALES_TEAM_FROM_HEADER_DOCTYPES or (party_type or "Customer") != "Customer" or not party:
+        return out
+
+    customer = party
+    primary_customer = frappe.db.get_value("Customer", customer, "primary_customer")
+    # Only a Sales Team row whose company matches is used. No match: all empty.
+    values = get_customer_sales_persons(customer, primary_customer, company) or EMPTY_SALES_PERSONS
+    out.update(values)
+    out["sales_team"] = (
+        [
+            {
+                "sales_person": values.sales_head,
+                "allocated_percentage": 100,
+                "regional_sales_manager": values.regional_sales_manager,
+                "sales_manager": values.dispatch_person,
+                "company": company,
+            }
+        ]
+        if values.sales_head
+        else []
+    )
+    return out
+
+
+def set_sales_persons_from_customer(self):
+    """Set sales_head, regional_sales_manager and dispatch_person from the
+    Customer's Sales Team row whose company matches the invoice company.
+    Runs server side because fetch_from (customer.sales_head etc.) overwrites
+    the values set by the form on save. No matching row clears them."""
+    # No matching row: clear the fields, so the Customer-level values that
+    # fetch_from (customer.sales_head etc.) put there are not used.
+    values = get_customer_sales_persons(self.customer, self.get("primary_customer"), self.company)
+    self.update(values or EMPTY_SALES_PERSONS)
+
+
+def set_sales_team_from_header(self):
+    """Rebuild the Sales Team table as one row from the header fields
+    Sales Head, Sales Representative Central (regional_sales_manager) and
+    Dispatch Person, the same layout invoices had before Jan 2026.
+    Runs in before_validate so ERPNext's validate_sales_team and
+    calculate_contribution fill commission rate and contribution amount."""
+    self.sales_team = []
+    if not self.sales_head:
+        return
+
+    self.append("sales_team", {
+        "sales_person": self.sales_head,
+        "allocated_percentage": 100,
+        "regional_sales_manager": self.regional_sales_manager,
+        "sales_manager": self.dispatch_person,
+        "company": self.company,
+    })
 
 
 def before_validate(self, method):
-    self.sales_team = []
     set_sales_persons_from_customer(self)
+    set_sales_team_from_header(self)
     # customer_credit_points_fetch(self)
     self.flags.ignore_permissions = True
     if self.amended_from and self.authority == "Authorized":
@@ -1344,7 +1462,6 @@ def create_main_sales_invoice(self):
         self.db_set('pay_amount_left', self.rounded_total)
 
 def validate(self, method):
-    self.sales_team = []
     calculate_rate(self)
     self.calculate_taxes_and_totals()
     update_discounted_net_total(self)

@@ -261,6 +261,8 @@ override_doctype_class = {
 # ------------------------------
 #
 override_whitelisted_methods = {
+    # Sales Invoice and Delivery Note: one Sales Team row for the document company instead of all Customer rows
+    "erpnext.accounts.party.get_party_details": "ceramic.ceramic.doc_events.sales_invoice.get_party_details",
     # "frappe.desk.notifications.get_open_count": "ceramic.api.get_open_count",
     # "erpnext.regional.india.utils.generate_ewb_json": "ceramic.ceramic.eway_update.generate_ewb_json",
     # "erpnext.regional.india.utils.download_ewb_json": "ceramic.ceramic.eway_update.download_ewb_json",

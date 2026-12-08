@@ -1005,3 +1005,72 @@ uom:function(frm,cdt,cdn){
 	// 	}
 	// },
 });
+
+
+// Sales Team: one row for the Delivery Note company, same rule as Sales Invoice
+// (see fetch_sales_team in sales_invoice.js and before_validate in delivery_note.py).
+frappe.ui.form.on("Delivery Note", {
+  customer(frm) {
+    fetch_dn_sales_team(frm);
+  },
+
+  primary_customer(frm) {
+    fetch_dn_sales_team(frm);
+  },
+
+  company(frm) {
+    fetch_dn_sales_team(frm);
+  }
+});
+
+function fetch_dn_sales_team(frm) {
+  if (frm.doc.docstatus !== 0 || !frm.doc.customer || !frm.doc.company) return;
+
+  // Made from a Sales Order: keep the order's people, only rebuild the table.
+  if (frm.doc.sales_head && (frm.doc.items || []).some((d) => d.against_sales_order)) {
+    set_dn_sales_team_from_header(frm);
+    return;
+  }
+
+  frappe.call({
+    method: "ceramic.ceramic.doc_events.sales_invoice.get_sales_persons_for_invoice",
+    args: {
+      customer: frm.doc.customer,
+      company: frm.doc.company,
+      primary_customer: frm.doc.primary_customer || null
+    },
+    callback(r) {
+      // Wait until ERPNext's get_party_details reply is applied.
+      const apply = () => {
+        if (frm.updating_party_details) {
+          setTimeout(() => frappe.after_ajax(apply), 100);
+          return;
+        }
+        // No matching company row: clear, same as before_validate.
+        const v = r.message || {};
+        frm.doc.sales_head = v.sales_head || "";
+        frm.doc.regional_sales_manager = v.regional_sales_manager || "";
+        frm.doc.dispatch_person = v.dispatch_person || "";
+        frm.refresh_field("sales_head");
+        frm.refresh_field("regional_sales_manager");
+        frm.refresh_field("dispatch_person");
+        set_dn_sales_team_from_header(frm);
+      };
+      frappe.after_ajax(apply);
+    }
+  });
+}
+
+// Same layout as set_sales_team_from_header in sales_invoice.py.
+function set_dn_sales_team_from_header(frm) {
+  frm.clear_table("sales_team");
+  if (frm.doc.sales_head) {
+    let row = frm.add_child("sales_team");
+    row.sales_person = frm.doc.sales_head;
+    row.allocated_percentage = 100;
+    row.regional_sales_manager = frm.doc.regional_sales_manager;
+    row.sales_manager = frm.doc.dispatch_person;
+    row.company = frm.doc.company;
+  }
+  frm.refresh_field("sales_team");
+}

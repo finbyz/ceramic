@@ -1727,50 +1727,67 @@ frappe.ui.form.on("Sales Invoice Item", {
 
 frappe.ui.form.on("Sales Invoice", {
   customer(frm) {
-    if (frm.doc.customer) {
-      fetch_sales_team(frm, frm.doc.customer);
-    }
+    fetch_sales_team(frm);
   },
 
   primary_customer(frm) {
-    if (frm.doc.primary_customer) {
-      fetch_sales_team(frm, frm.doc.primary_customer);
-    }
+    fetch_sales_team(frm);
+  },
+
+  company(frm) {
+    fetch_sales_team(frm);
   }
 });
 
-function fetch_sales_team(frm, customer) {
+// Fill Sales Head, Sales Representative Central, Dispatch Person and the
+// Sales Team table as soon as the customer, primary customer or company is
+// chosen. Uses the same server lookup as before_validate, so the saved
+// invoice matches what the form shows.
+function fetch_sales_team(frm) {
+  if (frm.doc.docstatus !== 0 || !frm.doc.customer || !frm.doc.company) return;
+
   frappe.call({
-    method: "frappe.client.get",
+    method: "ceramic.ceramic.doc_events.sales_invoice.get_sales_persons_for_invoice",
     args: {
-      doctype: "Customer",
-      name: customer
+      customer: frm.doc.customer,
+      company: frm.doc.company,
+      primary_customer: frm.doc.primary_customer || null
     },
     callback(r) {
-      if (!r.message || !r.message.sales_team) return;
-
-      let invoice_company = frm.doc.company?.trim();
-      if (!invoice_company) return;
-
-      for (let row of r.message.sales_team) {
-        let row_companies = [(row.company || "").trim(), (row.company_ || "").trim()];
-
-        if (row_companies.includes(invoice_company)) {
-
-          console.log("✅ SETTING SALES INVOICE VALUES");
-
-          // ✅ SET + FORCE REFRESH
-          frm.doc.sales_head = row.sales_person || "";
-          frm.doc.regional_sales_manager = row.regional_sales_manager || "";
-          frm.doc.dispatch_person = row.sales_manager || "";
-
-          frm.refresh_field("sales_head");
-          frm.refresh_field("regional_sales_manager");
-          frm.refresh_field("dispatch_person");
-
-          break;
+      // ERPNext's get_party_details (run on customer change) copies every
+      // Customer Sales Team row into the invoice. Wait until its reply is in
+      // and applied, so this single row is not overwritten.
+      const apply = () => {
+        if (frm.updating_party_details) {
+          setTimeout(() => frappe.after_ajax(apply), 100);
+          return;
         }
-      }
+        // No matching company row: clear, same as before_validate.
+        const v = r.message || {};
+        frm.doc.sales_head = v.sales_head || "";
+        frm.doc.regional_sales_manager = v.regional_sales_manager || "";
+        frm.doc.dispatch_person = v.dispatch_person || "";
+        frm.refresh_field("sales_head");
+        frm.refresh_field("regional_sales_manager");
+        frm.refresh_field("dispatch_person");
+        set_sales_team_from_header(frm);
+      };
+      frappe.after_ajax(apply);
     }
   });
+}
+
+// Same layout as set_sales_team_from_header in sales_invoice.py:
+// one row, 100%, built from the header fields.
+function set_sales_team_from_header(frm) {
+  frm.clear_table("sales_team");
+  if (frm.doc.sales_head) {
+    let row = frm.add_child("sales_team");
+    row.sales_person = frm.doc.sales_head;
+    row.allocated_percentage = 100;
+    row.regional_sales_manager = frm.doc.regional_sales_manager;
+    row.sales_manager = frm.doc.dispatch_person;
+    row.company = frm.doc.company;
+  }
+  frm.refresh_field("sales_team");
 }
