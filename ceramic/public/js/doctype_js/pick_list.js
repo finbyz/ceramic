@@ -560,6 +560,8 @@ frappe.ui.keys.add_shortcut({
 
 frappe.ui.keys.add_shortcut({
 	shortcut: 'ctrl+d',
+	// only in the lot dialog of a Pick List, so the browser keeps the key elsewhere
+	condition: () => cur_frm?.doctype === "Pick List" && cur_dialog?.fields_dict?.idx,
     action: function(e){ 
 		e.preventDefault();
 
@@ -572,7 +574,7 @@ frappe.ui.keys.add_shortcut({
 			if (next_locations){
 				// cur_frm.get_field('items').grid.get_field("item_code").'$input'.focus()
 				// cur_dialog.cancel();
-				$("button.btn.btn-primary.btn-sm:contains(Add)")[($("button.btn.btn-primary.btn-sm:contains(Add)").length - 1)].click()
+				cur_dialog.get_primary_btn().trigger("click");
 				var d = locals[next_locations.doctype][next_locations.name];
 				let so_date = d.date || (d.sales_order && locals["Sales Order"] && locals["Sales Order"][d.sales_order] ? locals["Sales Order"][d.sales_order].transaction_date : null) || (cur_frm && cur_frm.doc ? (cur_frm.doc.transaction_date || cur_frm.doc.posting_date) : null) || frappe.datetime.nowdate();
 				select_items({
@@ -607,6 +609,8 @@ frappe.ui.keys.add_shortcut({
 
 frappe.ui.keys.add_shortcut({
 	shortcut: 'ctrl+u',
+	// only in the lot dialog of a Pick List, so the browser keeps the key elsewhere
+	condition: () => cur_frm?.doctype === "Pick List" && cur_dialog?.fields_dict?.idx,
     action: function(e){ 
 		e.preventDefault();
 
@@ -619,7 +623,7 @@ frappe.ui.keys.add_shortcut({
 			if (previous_locations){
 				// cur_frm.get_field('items').grid.get_field("item_code").'$input'.focus()
 				// cur_dialog.cancel();
-				$("button.btn.btn-primary.btn-sm:contains(Add)")[($("button.btn.btn-primary.btn-sm:contains(Add)").length - 1)].click()
+				cur_dialog.get_primary_btn().trigger("click");
 				var d = locals[previous_locations.doctype][previous_locations.name];
 				let so_date = d.date || (d.sales_order && locals["Sales Order"] && locals["Sales Order"][d.sales_order] ? locals["Sales Order"][d.sales_order].transaction_date : null) || (cur_frm && cur_frm.doc ? (cur_frm.doc.transaction_date || cur_frm.doc.posting_date) : null) || frappe.datetime.nowdate();
 				select_items({
