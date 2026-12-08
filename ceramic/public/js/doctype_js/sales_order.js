@@ -1259,6 +1259,11 @@ cur_frm.set_query("company", function () {
 frappe.ui.form.on("Sales Order", {
   //NewV16: Setup field queries using standard frm.set_query API inside form setup hook
   setup: function (frm) {
+    //NewV16: ERPNext v16 colours the item dot by stock availability. Keep the v15 meaning:
+    // red until the row is fully delivered, green once delivered. Runs after core's setup, so it wins.
+    frm.set_indicator_formatter("item_code", function (doc) {
+      return flt(doc.delivered_qty) >= flt(doc.qty) ? "green" : "red";
+    });
     //NewV16: In Frappe v16, customer_query is in ceramic.controllers.queries
     // frm.set_query("customer", function () {
     //   return {
