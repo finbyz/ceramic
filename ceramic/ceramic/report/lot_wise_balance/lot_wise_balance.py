@@ -397,6 +397,12 @@ def get_conditions(filters):
             f"'{i}'" for i in filters["packing_type"])
         conditions += " and batch.packing_type in (%s)" % packing_type_placeholder
 
+    if filters.get("not_in_packing_type"):
+        not_in_packing_type_placeholder = ', '.join(
+            frappe.db.escape(i) for i in filters["not_in_packing_type"])
+        # IFNULL keeps batches that have no packing type (NULL NOT IN (...) would drop them)
+        conditions += " and IFNULL(batch.packing_type, '') not in (%s)" % not_in_packing_type_placeholder
+
     if filters.get("company"):
         conditions += " and sle.company = '%s'" % filters["company"]
 

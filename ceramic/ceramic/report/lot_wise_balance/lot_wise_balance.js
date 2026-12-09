@@ -63,6 +63,17 @@ frappe.query_reports["Lot-Wise Balance"] = {
 			}
 		},
 		{
+			"fieldname": "not_in_packing_type",
+			"label": __("Not in Packing Type"),
+			"fieldtype": "MultiSelectList",
+			"get_data": function (text) {
+				return frappe.db.get_link_options('Packing Type', text)
+			},
+			"change": function () {
+				frappe.query_report.refresh();
+			}
+		},
+		{
 			"fieldname": "item_code",
 			"label": __("Item Code"),
 			"fieldtype": "MultiSelectList",
