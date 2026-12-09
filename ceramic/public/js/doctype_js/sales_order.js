@@ -1271,6 +1271,19 @@ cur_frm.set_query("company", function () {
 frappe.ui.form.on("Sales Order", {
   //NewV16: Setup field queries using standard frm.set_query API inside form setup hook
   setup: function (frm) {
+    // ERPNext's own Create > "Delivery Note" button is added after Ceramic's refresh in v16,
+    // so removing it with a timeout misses it. Skip it here; Ceramic adds its own
+    // "Delivery Note " button (trailing space) only for Approved Sales Orders.
+    if (!frm.__ceramic_skip_core_dn_button) {
+      const core_add_custom_button = frm.add_custom_button.bind(frm);
+      frm.add_custom_button = function (label, click, group) {
+        if (label === __("Delivery Note") && group === __("Create")) {
+          return;
+        }
+        return core_add_custom_button(...arguments);
+      };
+      frm.__ceramic_skip_core_dn_button = true;
+    }
     //NewV16: In Frappe v16, customer_query is in ceramic.controllers.queries
     // frm.set_query("customer", function () {
     //   return {
