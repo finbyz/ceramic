@@ -790,7 +790,6 @@ def get_non_group_warehouse_for_new_row(parent, item_code, child_docname="items"
     return None
 
 
-@frappe.whitelist()
 def sync_pick_list_so_qty(so_item, old_qty):
     """NewV16: keep "Sales Order Qty" on draft and submitted Pick List rows in step with the SO row.
     Without this they kept the qty from when they were picked, and submitting an old draft wrote
@@ -804,6 +803,7 @@ def sync_pick_list_so_qty(so_item, old_qty):
     )
 
 
+@frappe.whitelist()
 def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, child_docname="items", from_js=None):
     data = json.loads(trans_items)
     
