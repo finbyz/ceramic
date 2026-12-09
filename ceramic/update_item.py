@@ -894,8 +894,8 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
         if d.get("packing_type"):
             # User selected a value in dialog - use that
             child_item.packing_type = d.get("packing_type")
-        elif d.get("packing_type") == "":
-            # User cleared the packing_type in dialog
+        elif d.get("packing_type") == "" and not new_child_flag:
+            # User cleared the packing_type in dialog (new rows fall through to the company default)
             child_item.packing_type = None
         elif not child_item.packing_type and parent_doctype == "Sales Order":
             # No value in dialog and no existing value - try to set default from company
