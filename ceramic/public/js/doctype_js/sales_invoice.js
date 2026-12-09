@@ -312,7 +312,7 @@ frappe.ui.form.on('Sales Invoice', {
         // user roles
         // if (frappe.user_roles.includes('Company Admin')) {
             // cur_frm.set_df_property("primary_customer", "allow_on_submit", 1);
-            frm.set_df_property("primary_customer", "allow_on_submit", 1);
+            frm.set_df_property("primary_customer", "allow_on_submit", 0);
         // } else {
         //     cur_frm.set_df_property("primary_customer", "allow_on_submit", 0);
         // }
