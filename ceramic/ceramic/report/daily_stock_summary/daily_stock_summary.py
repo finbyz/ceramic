@@ -385,8 +385,13 @@ def get_columns(filters):
 	return columns
 
 @frappe.whitelist()
-def _create_stock_entry(date,item_code,company,se_qty):
+def _create_stock_entry(date,item_code,company,se_qty,lot_no=None):
 	# this function is used to enqueue creation of stock entry
+	lot_no = (lot_no or "").strip()
+	# batch items cannot be submitted without Lot No (ceramic.query.set_batches) - stop here so the user sees it
+	if lot_no == "" and flt(se_qty) != 0 and frappe.db.get_value("Item", item_code, "has_batch_no"):
+		frappe.throw(_("Please enter Lot No. Item {0} is maintained in batches.").format(frappe.bold(item_code)))
+
 	warehouse = frappe.db.get_value("Company",company,"default_warehouse_for_production")
 	if not warehouse:
 		frappe.throw("Please Enter Default Warehouse for Production in this Company: {}".format(frappe.bold(company)))
@@ -397,14 +402,14 @@ def _create_stock_entry(date,item_code,company,se_qty):
 		frappe.throw("Please Enter Rate in this Item group:{}".format(frappe.bold(item_group)))
 
 	queued_jobs = get_jobs(site = frappe.local.site,key='job_name')[frappe.local.site]
-	job = "Production Stock Entry" + company + " " + item_code + " " + se_qty
+	job = "Production Stock Entry" + company + " " + item_code + " " + se_qty + " " + lot_no
 	if job not in queued_jobs:
 		frappe.msgprint(_(" The Stock Entry has been queued in background jobs."),title=_(' Stock Entry creation job is in Queue '),indicator="green")
-		enqueue(create_stock_entry,queue= "default", timeout= 300, job_name= job, date= date, company= company, item_code= item_code, warehouse= warehouse,se_qty=se_qty,rate=rate)
+		enqueue(create_stock_entry,queue= "default", timeout= 300, job_name= job, date= date, company= company, item_code= item_code, warehouse= warehouse,se_qty=se_qty,rate=rate,lot_no=lot_no)
 	else:
 		frappe.msgprint(_(" Stock Entry Creation is already in queue."),title=_(' Stock Entry creation job is Already in Queue '),indicator="green")			
 	
-def create_stock_entry(date,company,item_code,warehouse,se_qty,rate):
+def create_stock_entry(date,company,item_code,warehouse,se_qty,rate,lot_no=None):
 	# If any production entry is exists for given date then delete all entries if that date
 	stock_exists = frappe.db.sql("""
 		select se.name from `tabStock Entry` as se
@@ -443,7 +448,8 @@ def create_stock_entry(date,company,item_code,warehouse,se_qty,rate):
 			"qty":se_qty,
 			"basic_rate":rate,
 			"expense_account":expense_account,
-			"cost_center":cost_center
+			"cost_center":cost_center,
+			"lot_no":lot_no or None
 		})
 		se.save(ignore_permissions=True)
 		se.submit()
