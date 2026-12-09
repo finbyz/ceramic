@@ -24,11 +24,12 @@ ItemSelector = Class.extend({
 		if (!me.sales_order_item || !me.frm || me.frm.doc.docstatus !== 0) {
 			return Promise.resolve();
 		}
+		// parent "Sales Order" is required on v16: without it get_value on a child table returns only name
 		return frappe.db.get_value("Sales Order Item", me.sales_order_item,
-			["qty", "picked_qty", "delivered_without_pick"])
+			["qty", "picked_qty", "delivered_without_pick"], null, "Sales Order")
 			.then(r => {
 				var soi = r && r.message;
-				if (!soi) return;
+				if (!soi || soi.picked_qty === undefined) return;
 				me.so_qty = flt(me.so_qty) || flt(soi.qty);
 				me.picked_qty = flt(soi.picked_qty);
 				me.delivered_without_pick = flt(soi.delivered_without_pick);

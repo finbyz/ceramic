@@ -97,28 +97,25 @@ def update_item_so_qty(self):
 		if not so_item or flt(so_item.qty) == flt(item.so_qty):
 			continue
 
+		# Send every field update_child_qty_rate writes back, with the row's current value:
+		# it sets sqf_rate, sqf_price_list_rate and discount from this data, so leaving them out
+		# reset them to 0 on every row of the Sales Order and logged false "Packing Type Changed" comments.
 		data = []
 		for row in parent_doc.items:
-			if row.name != item.sales_order_item:
-				data.append({
-					'docname': row.name,
-					'name': row.name,
-					'item_code': row.item_code,
-					'qty': row.qty,
-					'rate': row.rate,
-					'discounted_rate': row.discounted_rate,
-					'real_qty': row.real_qty
-				})
-			else:
-				data.append({
-					'docname': row.name,
-					'name': row.name,
-					'item_code': row.item_code,
-					'qty': item.so_qty,
-					'rate': row.rate,
-					'discounted_rate': row.discounted_rate,
-					'real_qty': item.so_real_qty
-				})
+			is_changed_row = row.name == item.sales_order_item
+			data.append({
+				'docname': row.name,
+				'name': row.name,
+				'item_code': row.item_code,
+				'qty': item.so_qty if is_changed_row else row.qty,
+				'real_qty': item.so_real_qty if is_changed_row else row.real_qty,
+				'rate': row.rate,
+				'discounted_rate': row.discounted_rate,
+				'packing_type': row.packing_type,
+				'sqf_rate': row.sqf_rate,
+				'sqf_price_list_rate': row.sqf_price_list_rate,
+				'discount': row.discount,
+			})
 
 		update_child_qty_rate("Sales Order", json.dumps(data), parent_doc.name)
 
