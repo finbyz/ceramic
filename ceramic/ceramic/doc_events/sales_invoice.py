@@ -438,6 +438,9 @@ def before_validate(self, method):
     if self.authority == "Authorized" and not (self.items[0].delivery_note or self.items[0].delivery_docname):
         self.update_stock = 1
 
+    # a credit note with only non-stock items (e.g. VQD Quality Discount) moves no stock
+    unset_update_stock_for_non_stock_returns(self)
+
     # update_sales_team(self)
 
     if not self.name:
@@ -1753,12 +1756,24 @@ def calculate_area(self):
     self.total_area = total_area
     
     
+def unset_update_stock_for_non_stock_returns(self):
+    """A credit note with only non-stock items (e.g. VQD Quality Discount) moves no stock,
+    so untick Update Stock: ERPNext v16 rejects 0 qty rows on returns that update stock."""
+    if not (self.is_return and self.update_stock and self.docstatus == 0 and self.items):
+        return
+    if not all(row.item_code for row in self.items):
+        return
+    item_codes = list({row.item_code for row in self.items})
+    if not frappe.get_all("Item", filters={"name": ["in", item_codes], "is_stock_item": 1}, pluck="name"):
+        self.update_stock = 0
+
+
 def calculate_sqm_area(self):
     total_area_in_sqm = 0.0
     for row in self.items:
         area_per_box_in_sqm = frappe.db.get_value("Item Group", row.item_group, "area_per_box_in_sqm")
         row.area_in_sqm = row.qty * area_per_box_in_sqm
-        total_area_in_sqm += row.area
+        total_area_in_sqm += row.area_in_sqm
     self.total_area_in_sqm = total_area_in_sqm
     
     
