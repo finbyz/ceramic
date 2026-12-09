@@ -286,6 +286,7 @@ frappe.ui.form.on('Pick List', {
 							frappe.model.set_value(d.doctype, d.name, 'qty', item.qty);
 							frappe.model.set_value(d.doctype, d.name, 'stock_qty', flt(item.qty) * conv);
 							frappe.model.set_value(d.doctype, d.name, 'customer', item.customer);
+							if (item.customer_name) frappe.model.set_value(d.doctype, d.name, 'customer_name', item.customer_name);
 							frappe.model.set_value(d.doctype, d.name, 'date', item.transaction_date);
 							frappe.model.set_value(d.doctype, d.name, 'delivery_date', item.delivery_date);
 							frappe.model.set_value(d.doctype, d.name, 'item_code', item.item_code);
@@ -482,6 +483,8 @@ frappe.ui.form.on('Pick List Item', {
 });
 
 const select_items = (args) => {
+	// no manual ?v= here: frappe.assets.extn() would read "v=..." as the extension and fail
+	// ("r is not a function"); frappe.require already appends ?v=<build version> itself
 	frappe.require("assets/ceramic/js/utils/item_selector.js", function() {
 		new ItemSelector(args)
 	})

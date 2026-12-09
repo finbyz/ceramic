@@ -12,7 +12,29 @@ ItemSelector = Class.extend({
 		if (!this.date) {
 			this.date = frappe.datetime.nowdate();
 		}
-		this.setup();
+		this.load_so_item_picked_qty().then(() => this.setup());
+	},
+
+	// The row's own picked_qty is not what other Pick Lists already picked for this
+	// Sales Order item, so Previously Picked and Remaining to Pick ignored earlier
+	// partial picks. Read the submitted figures from the Sales Order Item instead.
+	// On a draft Pick List this order item's rows are replaced on Add, so they are not counted.
+	load_so_item_picked_qty: function() {
+		var me = this;
+		if (!me.sales_order_item || !me.frm || me.frm.doc.docstatus !== 0) {
+			return Promise.resolve();
+		}
+		return frappe.db.get_value("Sales Order Item", me.sales_order_item,
+			["qty", "picked_qty", "delivered_without_pick"])
+			.then(r => {
+				var soi = r && r.message;
+				if (!soi) return;
+				me.so_qty = flt(me.so_qty) || flt(soi.qty);
+				me.picked_qty = flt(soi.picked_qty);
+				me.delivered_without_pick = flt(soi.delivered_without_pick);
+				me.remaining_to_pick = flt(me.so_qty) - me.picked_qty - me.delivered_without_pick;
+			})
+			.catch(() => {});
 	},
 
 	setup: function(){
@@ -106,7 +128,7 @@ ItemSelector = Class.extend({
 					var so_qty = this.layout.get_value('so_qty') || 0;
 					var dialog = (typeof cur_dialog !== "undefined" && cur_dialog) || me.dialog;
 					if (dialog && dialog.set_value) {
-						dialog.set_value('remaining_to_pick', (so_qty - previously_picked - picked_qty - (me.so_delivered_without_pick || 0)));
+						dialog.set_value('remaining_to_pick', (so_qty - previously_picked - picked_qty - (me.delivered_without_pick || 0)));
 						dialog.set_value('so_real_qty', so_qty);
 					}
 				}
@@ -527,10 +549,13 @@ ItemSelector = Class.extend({
 		var sales_order_item = me.values.sales_order_item
 
 		var loc = [];
+		var customer_name = me.customer_name;
 
 		me.frm.doc.locations.forEach(function(value, idx){
 			if (value.sales_order_item != sales_order_item){
 				loc.push(value)
+			} else if (!customer_name && value.customer == me.customer) {
+				customer_name = value.customer_name;
 			}
 		});
 		me.frm.doc.locations = loc;
@@ -544,6 +569,7 @@ ItemSelector = Class.extend({
 			if (me.stock_uom) frappe.model.set_value(locations.doctype, locations.name, 'stock_uom', me.stock_uom);
 			frappe.model.set_value(locations.doctype, locations.name, 'item_code', d.item_code);
 			frappe.model.set_value(locations.doctype, locations.name, 'customer', me.customer);
+			if (customer_name) frappe.model.set_value(locations.doctype, locations.name, 'customer_name', customer_name);
 			frappe.model.set_value(locations.doctype, locations.name, 'so_picked_percent', me.so_picked_percent);
 			frappe.model.set_value(locations.doctype, locations.name, 'so_qty', me.values.so_qty);
 			frappe.model.set_value(locations.doctype, locations.name, 'so_real_qty', me.values.so_real_qty);

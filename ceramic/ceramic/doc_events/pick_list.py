@@ -65,6 +65,9 @@ def validate_sales_order(self):
 				frappe.throw(_(f"ROW: {item.idx} : Sales Order Cannot be cancelled or submitted"))
 
 def before_submit(self, method):
+	# NewV16: write an SO Qty changed in the lot dialog to the Sales Order before core's on_submit
+	# checks the picked qty against it, so raising the qty no longer fails with "picking more than required"
+	update_item_so_qty(self)
 	validate_sales_order(self)
 	update_available_qty(self)
 	update_remaining_qty(self)
@@ -75,7 +78,6 @@ def before_submit(self, method):
 def on_submit(self, method):
 	frappe.flags.pick_list_submitted = True
 	check_item_qty(self)
-	update_item_so_qty(self)
 	update_sales_order(self, "submit")
 	update_status_sales_order(self)
 	frappe.flags.pick_list_submitted = False
@@ -412,7 +414,7 @@ def get_item_from_sales_order(company, item_code = None, customer = None, sales_
 	for item in item_codes:
 		sales_order_list += frappe.db.sql(f"""
 			SELECT 
-				so.name as sales_order, soi.delivered_without_pick, so.customer, so.transaction_date, so.delivery_date, soi.packing_type as packing_type, so.per_picked, so.order_item_priority, so.order_rank,
+				so.name as sales_order, soi.delivered_without_pick, so.customer, so.customer_name, so.transaction_date, so.delivery_date, soi.packing_type as packing_type, so.per_picked, so.order_item_priority, so.order_rank,
 				soi.name as sales_order_item, soi.item_code, soi.picked_qty, soi.qty - soi.delivered_without_pick - soi.picked_qty as qty, soi.qty as so_qty, soi.real_qty, soi.uom, soi.stock_qty, soi.stock_uom, soi.conversion_factor
 			FROM
 				`tabSales Order Item` as soi JOIN 
@@ -499,6 +501,17 @@ def set_picked_row_qty(doc, new_qty):
 	new_qty = flt(new_qty)
 	stock_qty = new_qty * (flt(doc.conversion_factor) or 1.0)
 	doc.db_set({"qty": new_qty, "stock_qty": stock_qty, "picked_qty": stock_qty})
+
+def remove_fully_unpicked_row(pick_list_item):
+	# A row unpicked to 0 with nothing delivered or wasted is taken out of the Pick List.
+	# A row with a Serial and Batch Bundle is kept, so its bundle is never left without a row.
+	row = frappe.db.get_value(
+		"Pick List Item", pick_list_item,
+		["qty", "delivered_qty", "wastage_qty", "serial_and_batch_bundle"], as_dict=True
+	)
+	if not row or flt(row.qty) or flt(row.delivered_qty) or flt(row.wastage_qty) or row.serial_and_batch_bundle:
+		return
+	frappe.db.delete("Pick List Item", {"name": pick_list_item})
 
 @frappe.whitelist()
 def unpick_item_1(sales_order, sales_order_item = None, pick_list = None, pick_list_item = None, unpick_qty = None):
@@ -608,6 +621,7 @@ def unpick_item(sales_order, sales_order_item = None, pick_list = None, pick_lis
 					unpick_qty_comment(doc.parent, doc.sales_order, f"Unpicked Qty {unpick_qty} / {original_picked} from item {doc.item_code}")
 
 		
+		remove_fully_unpicked_row(doc.name)
 		update_delivered_percent(frappe.get_doc("Pick List", doc.parent))
 		update_sales_order_total_values(frappe.get_doc("Sales Order", doc.sales_order))
 		

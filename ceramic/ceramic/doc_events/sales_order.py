@@ -1322,6 +1322,7 @@ def make_pick_list(source_name, target_doc=None):
         target.picked_qty = 0
         target.remaining_qty = target.so_qty - target.qty - flt(source.picked_qty)
         target.customer = source_parent.customer
+        target.customer_name = source_parent.customer_name
         target.date = source_parent.transaction_date
         target.delivery_date = source.delivery_date
         target.so_picked_percent = source_parent.per_picked
