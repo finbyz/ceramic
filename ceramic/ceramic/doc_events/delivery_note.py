@@ -124,13 +124,15 @@ def validate_item_from_so(self):
 
 
 def validate_item_from_picklist(self):
+	from ceramic.ceramic.doc_events.pick_list import get_row_picked_qty
+
 	for row in self.items:
 		if row.pl_detail:
 			if frappe.db.exists("Pick List Item", row.pl_detail):
-				pl_picked_qty, pl_stock_qty, pl_qty, pl_delivered_qty = frappe.db.get_value(
-					"Pick List Item", row.pl_detail, ["picked_qty", "stock_qty", "qty", "delivered_qty"]
-				) or (0, 0, 0, 0)
-				actual_picked = flt(pl_picked_qty) or flt(pl_stock_qty) or flt(pl_qty)
+				pl_row = frappe.db.get_value(
+					"Pick List Item", row.pl_detail, ["picked_qty", "qty", "conversion_factor"], as_dict=True
+				) or {}
+				actual_picked = get_row_picked_qty(pl_row)
 				conv = flt(row.conversion_factor) or 1.0
 				allowed_qty = actual_picked / conv
 				if flt(row.qty) > allowed_qty:
@@ -184,13 +186,15 @@ def check_item_without_pick(self):
 			frappe.throw(f"You can not deliver more than {allowed_qty} without Pick List for Item {item_code} for Sales Order {parent}.")
 
 def update_status_pick_list_and_sales_order(self):
+	from ceramic.ceramic.doc_events.pick_list import get_row_picked_qty
+
 	for item in self.items:
 		if item.against_pick_list:
 			pick_list_item = frappe.get_doc("Pick List Item", item.pl_detail)
 			if item.batch_no != pick_list_item.batch_no:
 				frappe.throw(f"Row: {item.idx} You can not change batch as pick list is already made.")
 			
-			pick_picked_qty = flt(pick_list_item.picked_qty) or flt(pick_list_item.stock_qty) or flt(pick_list_item.qty)
+			pick_picked_qty = get_row_picked_qty(pick_list_item)
 			delivered_qty = item.qty + pick_list_item.delivered_qty
 			wastage_qty = item.wastage_qty + pick_list_item.wastage_qty
 			
@@ -758,8 +762,10 @@ def create_dn_for_pick_lists(source_name, target_doc=None, kwargs=None):
 
 @frappe.whitelist()
 def create_delivery_note_from_pick_list(source_name, target_doc = None):
+	from ceramic.ceramic.doc_events.pick_list import get_row_picked_qty
+
 	def update_item_quantity(source, target, source_parent):
-		actual_picked = flt(source.picked_qty) or flt(source.stock_qty) or flt(source.qty)
+		actual_picked = get_row_picked_qty(source)
 		target.stock_qty = actual_picked - flt(source.delivered_qty)
 		conv = flt(source.conversion_factor) or 1.0
 		target.qty = target.stock_qty / conv
@@ -779,7 +785,7 @@ def create_delivery_note_from_pick_list(source_name, target_doc = None):
 				'name': 'pick_list_item'
 			},
 			'postprocess': update_item_quantity,
-			'condition': lambda doc: abs(doc.delivered_qty) < abs(flt(doc.picked_qty) or flt(doc.stock_qty) or flt(doc.qty)) and doc.delivered_by_supplier!=1
+			'condition': lambda doc: abs(doc.delivered_qty) < abs(get_row_picked_qty(doc)) and doc.delivered_by_supplier!=1
 		},
 	}, target_doc)
 

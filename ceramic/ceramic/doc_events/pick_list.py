@@ -69,11 +69,58 @@ def before_submit(self, method):
 	# checks the picked qty against it, so raising the qty no longer fails with "picking more than required"
 	update_item_so_qty(self)
 	validate_sales_order(self)
+	validate_lot_selected(self)
 	update_available_qty(self)
 	update_remaining_qty(self)
 	self.picked_sales_orders = []
 	self.available_qty = []
 	self.sales_order_item = []
+
+def validate_lot_selected(self):
+	# NewV16: v16 core (PickList.validate_picked_items) sets picked_qty = stock_qty on every row with
+	# picked_qty 0 at submit, even when no batch was chosen. Ceramic picks by lot, so a batch item
+	# submitted without a batch showed as picked on the Sales Order but had no lot in Lot-Wise Balance
+	# or the Delivery Note. Stop the submit and name the rows instead.
+	missing = []
+	for item in self.locations:
+		if item.batch_no or item.serial_and_batch_bundle:
+			continue
+		if not flt(item.stock_qty or item.qty):
+			continue
+		if frappe.get_cached_value("Item", item.item_code, "has_batch_no"):
+			missing.append(f"Row {item.idx}: {item.item_code}")
+
+	if missing:
+		frappe.throw(
+			_("Select a Lot / Batch for these rows, or remove them, before submitting:<br>{0}").format(
+				"<br>".join(missing)
+			),
+			title=_("Lot Not Selected"),
+		)
+
+
+def get_row_picked_qty(row):
+	"""Picked qty of a Pick List Item in stock UOM.
+
+	v16 core keeps it in picked_qty. Rows made before the v16 upgrade have picked_qty = 0 and
+	ceramic kept their picked qty in qty (unpick reduced qty but left stock_qty as it was),
+	so fall back to qty x conversion factor, never to stock_qty."""
+	return flt(row.get("picked_qty")) or flt(row.get("qty")) * (flt(row.get("conversion_factor")) or 1.0)
+
+
+# SQL form of get_row_picked_qty for a Pick List Item aliased as pli.
+PICKED_QTY_SQL_EXPR = "IFNULL(NULLIF(pli.picked_qty, 0), pli.qty * IFNULL(NULLIF(pli.conversion_factor, 0), 1))"
+
+
+# Picked qty that counts towards a Sales Order: only rows with a batch picked, or items without batches.
+# Rows of batch items without a batch (submitted before validate_lot_selected existed) are left out.
+ACTIVE_PICKED_QTY_SQL = """
+	SELECT SUM(""" + PICKED_QTY_SQL_EXPR + """ - IFNULL(pli.wastage_qty, 0))
+	FROM `tabPick List Item` pli
+	JOIN `tabItem` i ON i.name = pli.item_code
+	WHERE pli.sales_order_item = %s AND pli.docstatus = 1
+		AND (IFNULL(pli.batch_no, '') != '' OR IFNULL(pli.serial_and_batch_bundle, '') != '' OR i.has_batch_no = 0)
+"""
 
 def on_submit(self, method):
 	frappe.flags.pick_list_submitted = True
@@ -234,11 +281,7 @@ def update_sales_order(self, method):
 		total_picked_qty = 0.0
 		total_picked_weight = 0.0
 		for row in so.items:
-			active_picked = flt(frappe.db.sql("""
-				SELECT SUM(IFNULL(NULLIF(picked_qty, 0), stock_qty) - IFNULL(wastage_qty, 0))
-				FROM `tabPick List Item`
-				WHERE sales_order_item = %s AND docstatus = 1
-			""", (row.name,))[0][0])
+			active_picked = flt(frappe.db.sql(ACTIVE_PICKED_QTY_SQL, (row.name,))[0][0])
 			if row.picked_qty != active_picked:
 				row.db_set("picked_qty", active_picked)
 
@@ -256,7 +299,7 @@ def update_sales_order(self, method):
 
 	if method == "submit":
 		for item in self.locations:
-			actual_picked = flt(item.picked_qty) or flt(item.stock_qty) or flt(item.qty)
+			actual_picked = get_row_picked_qty(item)
 			if item.sales_order and actual_picked > 0:
 				pick_qty_comment(item.sales_order, f"Picked Qty {actual_picked} from item {item.item_code}")
 
@@ -719,11 +762,7 @@ def correct_picked_qty(sales_order):
 	so=frappe.get_doc("Sales Order",sales_order)
 
 	for item in so.items:
-		picked_qty = flt(frappe.db.sql("""
-			SELECT SUM(IFNULL(NULLIF(picked_qty, 0), stock_qty) - IFNULL(wastage_qty, 0))
-			FROM `tabPick List Item`
-			WHERE sales_order = %s AND sales_order_item = %s AND docstatus = 1 AND item_code = %s
-		""", (sales_order, item.name, item.item_code))[0][0])
+		picked_qty = flt(frappe.db.sql(ACTIVE_PICKED_QTY_SQL, (item.name,))[0][0])
 		soi_doc = frappe.get_doc("Sales Order Item", item.name)
 		soi_doc.db_set('picked_qty', picked_qty)
 	
@@ -826,3 +865,67 @@ def update_pick_list(items):
 			unpick_item(pick_list_item_doc.sales_order, sales_order_item = pick_list_item_doc.sales_order_item, pick_list = pick_list_item_doc.parent, pick_list_item = pick_list_item_doc.name, unpick_qty = diff_qty)
 
 	return 'success'
+
+
+LEGACY_PICKED_ROWS_WHERE = """
+	pli.docstatus = 1 AND IFNULL(pli.picked_qty, 0) = 0 AND pli.qty > 0
+"""
+
+
+def fix_legacy_picked_qty(dry_run=1, recompute_so=1):
+	"""One-time fix for Pick List Items submitted before the v16 upgrade.
+
+	Those rows have picked_qty = 0 and keep the real picked qty in qty, so v16 core
+	(Create Delivery Note from Pick List, Pick List per_delivered) sees nothing picked.
+	Sets stock_qty and picked_qty to qty x conversion factor, then recomputes Sales Order
+	Item picked_qty for open Sales Orders that have such rows.
+
+	bench --site <site> execute ceramic.ceramic.doc_events.pick_list.fix_legacy_picked_qty --kwargs "{'dry_run': 1}"
+	"""
+	dry_run = int(dry_run)
+	cf_sql = "IFNULL(NULLIF(pli.conversion_factor, 0), 1)"
+
+	summary = frappe.db.sql(f"""
+		SELECT
+			COUNT(*) AS rows_to_fix,
+			COUNT(DISTINCT pli.parent) AS pick_lists,
+			SUM(ABS(pli.stock_qty - pli.qty * {cf_sql}) > 0.001) AS stock_qty_changes,
+			SUM(pli.delivered_qty + IFNULL(pli.wastage_qty, 0) > pli.qty * {cf_sql} + 0.001) AS delivered_above_qty,
+			SUM(pli.qty * {cf_sql} - pli.delivered_qty - IFNULL(pli.wastage_qty, 0) > 0.001) AS still_to_deliver
+		FROM `tabPick List Item` pli
+		WHERE {LEGACY_PICKED_ROWS_WHERE}
+	""", as_dict=True)[0]
+
+	# SO picked qty only moves where stock_qty differed from qty (it was the old fallback),
+	# and only matters while the SO still has qty to deliver.
+	open_sales_orders = [r[0] for r in frappe.db.sql(f"""
+		SELECT DISTINCT pli.sales_order
+		FROM `tabPick List Item` pli
+		JOIN `tabSales Order` so ON so.name = pli.sales_order
+		WHERE {LEGACY_PICKED_ROWS_WHERE}
+			AND ABS(pli.stock_qty - pli.qty * {cf_sql}) > 0.001
+			AND so.docstatus = 1 AND so.status IN ('To Deliver and Bill', 'To Deliver')
+	""")]
+	summary["open_sales_orders"] = len(open_sales_orders)
+
+	if dry_run:
+		summary["dry_run"] = 1
+		return summary
+
+	frappe.db.sql(f"""
+		UPDATE `tabPick List Item` pli
+		SET pli.stock_qty = pli.qty * {cf_sql},
+			pli.picked_qty = pli.qty * {cf_sql}
+		WHERE {LEGACY_PICKED_ROWS_WHERE}
+	""")
+	frappe.db.commit()
+
+	if int(recompute_so):
+		for i, sales_order in enumerate(open_sales_orders, 1):
+			correct_picked_qty(sales_order)
+			if i % 100 == 0:
+				frappe.db.commit()
+		frappe.db.commit()
+
+	summary["dry_run"] = 0
+	return summary

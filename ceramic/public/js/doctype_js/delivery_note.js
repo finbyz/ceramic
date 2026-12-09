@@ -1006,9 +1006,8 @@ uom:function(frm,cdt,cdn){
 	// },
 });
 
-
-// Sales Team: one row for the Delivery Note company, same rule as Sales Invoice
-// (see fetch_sales_team in sales_invoice.js and before_validate in delivery_note.py).
+// Sales Team: one row for the Delivery Note company, from the Customer Sales Team
+// row for that company (see before_validate in delivery_note.py).
 frappe.ui.form.on("Delivery Note", {
   customer(frm) {
     fetch_dn_sales_team(frm);
