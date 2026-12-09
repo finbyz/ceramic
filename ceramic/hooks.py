@@ -285,6 +285,8 @@ override_whitelisted_methods = {
     "erpnext.buying.doctype.purchase_order.purchase_order.set_missing_values": "ceramic.ceramic.doc_events.purchase_order.set_missing_values",
     "erpnext.buying.doctype.purchase_order.purchase_order.make_purchase_invoice": "ceramic.ceramic.doc_events.purchase_order.make_purchase_invoice",
     "frappe.www.printview.get_html_and_style": "ceramic.ceramic.doc_events.custom_salesinvoice_print.get_html_and_style",
+    # Sales Invoice: selecting the customer must not set Contact Person (see sales_invoice.get_party_details)
+    "erpnext.accounts.party.get_party_details": "ceramic.ceramic.doc_events.sales_invoice.get_party_details",
     # "whatsapp_erpnext.whatsapp_erpnext.doc_events.notification.send_notification":"ceramic.ceramic.doc_events.whatsapp_notification.send_notification"
 }
 #

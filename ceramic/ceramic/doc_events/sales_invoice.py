@@ -295,8 +295,17 @@ def create_contact(self):
             contact_person_data.flags.ignore_permissions = True
             contact_person_data.save()
             # NewV16: commit removed - disabled inside submit/cancel doc_events; writes persist via the enclosing transaction
-        
+
     else:
+        # Contact Person is no longer filled from the customer, so it is empty on most invoices.
+        # Only make a new contact for a Verify Mobile No that is not already one of the customer's contacts.
+        if not self.verify_mobile_no:
+            return
+        if frappe.db.sql("""select 1 from `tabContact Phone` cp
+                join `tabDynamic Link` dl on dl.parent = cp.parent and dl.parenttype = 'Contact'
+                where dl.link_doctype = 'Customer' and dl.link_name = %s and cp.phone = %s limit 1""",
+                (self.customer, self.verify_mobile_no)):
+            return
         # Generate unique contact name
         unique_name, counter = generate_unique_contact_name(
             self.billing_address_title, 
@@ -387,7 +396,42 @@ def set_sales_persons_from_sales_team(self):
             self.set(fieldname, value)
 
 
+CONTACT_FIELDS = ("contact_person", "contact_display", "contact_mobile", "contact_email",
+                  "contact_phone", "contact_designation", "contact_department")
+
+
+@frappe.whitelist()
+def get_party_details(party=None, account=None, party_type="Customer", company=None, posting_date=None,
+        bill_date=None, price_list=None, currency=None, doctype=None, ignore_permissions=False,
+        fetch_payment_terms_template=True, party_address=None, company_address=None,
+        shipping_address=None, dispatch_address=None, pos_profile=None):
+    """Override of erpnext.accounts.party.get_party_details: on a Sales Invoice, selecting the
+    customer no longer sets the customer's default contact. The user picks one if needed."""
+    from erpnext.accounts.party import get_party_details as erpnext_get_party_details
+
+    details = erpnext_get_party_details(party=party, account=account, party_type=party_type,
+        company=company, posting_date=posting_date, bill_date=bill_date, price_list=price_list,
+        currency=currency, doctype=doctype, ignore_permissions=ignore_permissions,
+        fetch_payment_terms_template=fetch_payment_terms_template, party_address=party_address,
+        company_address=company_address, shipping_address=shipping_address,
+        dispatch_address=dispatch_address, pos_profile=pos_profile)
+    if doctype == "Sales Invoice" and details:
+        for field in CONTACT_FIELDS:
+            if field in details:
+                details[field] = None
+    return details
+
+
+def keep_contact_person_empty(self):
+    """ERPNext refills an empty Contact Person from the customer on every save; undo that."""
+    if self.flags.get("contact_person_left_empty"):
+        for field in CONTACT_FIELDS:
+            if self.meta.has_field(field):
+                self.set(field, None)
+
+
 def before_validate(self, method):
+    self.flags.contact_person_left_empty = not self.contact_person
     self.sales_team = []
     set_sales_persons_from_sales_team(self)
     # customer_credit_points_fetch(self)
@@ -1362,6 +1406,7 @@ def create_main_sales_invoice(self):
         self.db_set('pay_amount_left', self.rounded_total)
 
 def validate(self, method):
+    keep_contact_person_empty(self)
     self.sales_team = []
     calculate_rate(self)
     self.calculate_taxes_and_totals()
