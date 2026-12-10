@@ -223,6 +223,15 @@ ItemSelector = Class.extend({
 			}
 		});
 
+		// Prev/Next: add this row's lots and open the row before or after it in Locations
+		if (me.on_move) {
+			me.dialog.add_custom_action(__("Prev"), () => me.on_move(me.dialog, -1));
+			me.dialog.add_custom_action(__("Next"), () => me.on_move(me.dialog, 1));
+			const [prev_btn, next_btn] = me.dialog.custom_actions.children().toArray();
+			$(prev_btn).prop("disabled", !me.move_target(me.frm, me.idx, -1));
+			$(next_btn).prop("disabled", !me.move_target(me.frm, me.idx, 1));
+		}
+
 		var $package_wrapper = this.get_item_location_wrapper();
 
 		$($package_wrapper).find('.grid-remove-rows .grid-delete-rows').click(function (event) {
@@ -551,19 +560,26 @@ ItemSelector = Class.extend({
 
 		var loc = [];
 		var customer_name = me.customer_name;
+		// the picked lots go back where this item's rows were, so Prev/Next keep their place in the table
+		var insert_at = null;
 
 		me.frm.doc.locations.forEach(function(value, idx){
 			if (value.sales_order_item != sales_order_item){
 				loc.push(value)
-			} else if (!customer_name && value.customer == me.customer) {
-				customer_name = value.customer_name;
+			} else {
+				if (insert_at === null) insert_at = loc.length;
+				if (!customer_name && value.customer == me.customer) {
+					customer_name = value.customer_name;
+				}
 			}
 		});
 		me.frm.doc.locations = loc;
+		var added = [];
 		
 		(selected_item_locations || []).forEach(function(d){
 			d.__checked = 0;
 			var locations = me.frm.add_child('locations');
+			added.push(locations);
 			let conv = flt(me.conversion_factor) || 1.0;
 			frappe.model.set_value(locations.doctype, locations.name, 'conversion_factor', conv);
 			if (me.uom) frappe.model.set_value(locations.doctype, locations.name, 'uom', me.uom);
@@ -592,6 +608,12 @@ ItemSelector = Class.extend({
 				frappe.model.set_value(locations.doctype, locations.name, 'warehouse', d.warehouse);
 			}
 		})
+
+		if (insert_at !== null) {
+			// add_child appended the new rows to loc itself: take them off the end before splicing them in
+			var kept = loc.slice(0, loc.length - added.length);
+			me.frm.doc.locations = kept.slice(0, insert_at).concat(added, kept.slice(insert_at));
+		}
 
 		me.frm.doc.locations.forEach(function(d, idx){
 			frappe.model.set_value(d.doctype, d.name, 'idx', idx + 1);

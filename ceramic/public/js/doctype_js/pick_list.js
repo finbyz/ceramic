@@ -465,9 +465,7 @@ frappe.ui.form.on('Pick List Item', {
 		frm.events.check_qty(frm, cdt, cdn);
 	},
 	update_item: function(frm, cdt, cdn){
-		let d = locals[cdt][cdn];
-		let so_date = d.date || (d.sales_order && locals["Sales Order"] && locals["Sales Order"][d.sales_order] ? locals["Sales Order"][d.sales_order].transaction_date : null) || (frm && frm.doc ? (frm.doc.transaction_date || frm.doc.posting_date) : null) || frappe.datetime.nowdate();
-		select_items({frm:frm, item_code: d.item_code, sales_order: d.sales_order, sales_order_item: d.sales_order_item, so_qty: d.so_qty, company: frm.doc.company, customer: d.customer, date: so_date, delivery_date: d.delivery_date, picked_qty: d.picked_qty, so_real_qty: d.so_real_qty, remaining_to_pick: (d.so_qty - d.picked_qty - (d.so_delivered_without_pick || 0)), batch_no: d.batch_no, qty: d.qty, packaging_type: d.packing_type, so_picked_percent: d.so_picked_percent, idx: d.idx, delivered_without_pick: d.so_delivered_without_pick, conversion_factor: d.conversion_factor || 1.0, uom: d.uom, stock_uom: d.stock_uom});
+		open_lot_dialog(frm, locals[cdt][cdn]);
 	},
 	customer: function(frm, cdt, cdn) {
 		let row = locals[cdt][cdn];
@@ -521,142 +519,97 @@ frappe.ui.form.on('Picked Sales Orders', {
 	}
 });
 
+// the lot dialog for one row of Locations: the row's Update button, Ctrl+I, and Prev/Next all open it here
+const open_lot_dialog = (frm, d) => {
+	let so_date = d.date || (d.sales_order && locals["Sales Order"] && locals["Sales Order"][d.sales_order] ? locals["Sales Order"][d.sales_order].transaction_date : null) || (frm && frm.doc ? (frm.doc.transaction_date || frm.doc.posting_date) : null) || frappe.datetime.nowdate();
+	select_items({
+		frm: frm,
+		item_code: d.item_code,
+		sales_order: d.sales_order,
+		sales_order_item: d.sales_order_item,
+		so_qty: d.so_qty,
+		company: frm.doc.company,
+		customer: d.customer,
+		date: so_date,
+		delivery_date: d.delivery_date,
+		picked_qty: d.picked_qty,
+		so_real_qty: d.so_real_qty,
+		remaining_to_pick: (d.so_qty - d.picked_qty - (d.so_delivered_without_pick || 0)),
+		batch_no: d.batch_no,
+		qty: d.qty,
+		packaging_type: d.packing_type,
+		so_picked_percent: d.so_picked_percent,
+		idx: d.idx,
+		delivered_without_pick: d.so_delivered_without_pick,
+		conversion_factor: d.conversion_factor || 1.0,
+		uom: d.uom,
+		stock_uom: d.stock_uom,
+		on_move: move_lot_dialog,
+		move_target: lot_dialog_target,
+	});
+};
+
+// the row Prev (step -1) or Next (step 1) goes to from row idx: the nearest one of another Sales Order item,
+// since the dialog already covers every row of its own item
+const lot_dialog_target = (frm, idx, step) => {
+	const rows = frm.doc.locations || [];
+	const current = rows[cint(idx) - 1];
+	if (!current) return null;
+	for (let i = cint(idx) - 1 + step; i >= 0 && i < rows.length; i += step) {
+		if (rows[i].sales_order_item !== current.sales_order_item) return rows[i];
+	}
+	return null;
+};
+
+// Prev/Next in the lot dialog, and Ctrl+U/Ctrl+D: add this row's lots, then open the row before or after it
+const move_lot_dialog = (dialog, step) => {
+	const frm = cur_frm;
+	// chosen before Add, which rewrites the table's rows
+	const target = lot_dialog_target(frm, dialog.get_value('idx'), step);
+	if (!target) return;
+	dialog.get_primary_btn().trigger("click");
+	// Add keeps the dialog open when the picked qty is too high; its message says why, so stay on this row
+	if (dialog.is_visible) return;
+	open_lot_dialog(frm, locals[target.doctype][target.name]);
+};
+
 frappe.ui.keys.add_shortcut({
 	shortcut: 'ctrl+i',
-    action: function(e) { 
-		console.log("Control I Trigger")
-		e.preventDefault();	
+	action: function(e) {
+		e.preventDefault();
 		if (!cur_dialog){
 			const current_doc = $('.data-row.editable-row').parent().attr("data-name");
-			
-			// const current_doc = $('.grid-row').parent().attr('data-name');
-			const d = locals["Pick List Item"][current_doc];
-			let so_date = d.date || (d.sales_order && locals["Sales Order"] && locals["Sales Order"][d.sales_order] ? locals["Sales Order"][d.sales_order].transaction_date : null) || (cur_frm && cur_frm.doc ? (cur_frm.doc.transaction_date || cur_frm.doc.posting_date) : null) || frappe.datetime.nowdate();
-			select_items({
-				frm:cur_frm,
-				item_code: d.item_code,
-				sales_order: d.sales_order,
-				sales_order_item: d.sales_order_item,
-				so_qty: d.so_qty,
-				company: cur_frm.doc.company,
-				customer: d.customer,
-				date: so_date, 
-				delivery_date:d.delivery_date,
-				picked_qty: d.picked_qty,
-				so_real_qty: d.so_real_qty,
-				remaining_to_pick: (d.so_qty - d.picked_qty - (d.so_delivered_without_pick || 0)),
-				batch_no: d.batch_no,
-				qty: d.qty,
-				packaging_type: d.packing_type,
-				so_picked_percent: d.so_picked_percent,
-				idx: d.idx,
-				conversion_factor: d.conversion_factor || 1.0,
-				uom: d.uom,
-				stock_uom: d.stock_uom
-			});
+			const d = locals["Pick List Item"] && locals["Pick List Item"][current_doc];
+			if (d) open_lot_dialog(cur_frm, d);
 		}
 	},
 	page: this.page,
-    description: __('Select Lot from warehouse'),
-    ignore_inputs: true,
+	description: __('Select Lot from warehouse'),
+	ignore_inputs: true,
 });
 
 frappe.ui.keys.add_shortcut({
 	shortcut: 'ctrl+d',
 	// only in the lot dialog of a Pick List, so the browser keeps the key elsewhere
 	condition: () => cur_frm?.doctype === "Pick List" && cur_dialog?.fields_dict?.idx,
-    action: function(e){ 
+	action: function(e) {
 		e.preventDefault();
-
-		if (cur_dialog){	
-		
-			// const current_doc = $('.data-row.editable-row').parent().attr("data-name");
-			// var d = locals["Pick List Item"][current_doc];
-			let next = cint(cur_dialog.fields_dict.idx.value) + 1
-			let next_locations = cur_frm.doc.locations[next - 1]
-			if (next_locations){
-				// cur_frm.get_field('items').grid.get_field("item_code").'$input'.focus()
-				// cur_dialog.cancel();
-				// NewV16: v16 dialogs no longer use btn-primary btn-sm; click the open dialog's own primary (Add) button
-				cur_dialog.get_primary_btn().trigger("click")
-				var d = locals[next_locations.doctype][next_locations.name];
-				let so_date = d.date || (d.sales_order && locals["Sales Order"] && locals["Sales Order"][d.sales_order] ? locals["Sales Order"][d.sales_order].transaction_date : null) || (cur_frm && cur_frm.doc ? (cur_frm.doc.transaction_date || cur_frm.doc.posting_date) : null) || frappe.datetime.nowdate();
-				select_items({
-					frm:cur_frm,
-					item_code: d.item_code,
-					sales_order: d.sales_order,
-					sales_order_item: d.sales_order_item,
-					so_qty: d.so_qty,
-					company: cur_frm.doc.company,
-					customer: d.customer,
-					date: so_date,
-					delivery_date: d.delivery_date,
-					picked_qty: d.picked_qty,
-					so_real_qty: d.so_real_qty,
-					remaining_to_pick: (d.so_qty - d.picked_qty - (d.so_delivered_without_pick || 0)),
-					batch_no: d.batch_no,
-					qty: d.qty,
-					packaging_type: d.packing_type,
-					so_picked_percent: d.so_picked_percent,
-					idx: d.idx,
-					conversion_factor: d.conversion_factor || 1.0,
-					uom: d.uom,
-					stock_uom: d.stock_uom
-				});
-			}
-		}
+		move_lot_dialog(cur_dialog, 1);
 	},
 	page: this.page,
-    description: __('Select Lot from warehouse'),
-    ignore_inputs: true,
+	description: __('Next row in the lot dialog'),
+	ignore_inputs: true,
 });
 
 frappe.ui.keys.add_shortcut({
 	shortcut: 'ctrl+u',
 	// only in the lot dialog of a Pick List, so the browser keeps the key elsewhere
 	condition: () => cur_frm?.doctype === "Pick List" && cur_dialog?.fields_dict?.idx,
-    action: function(e){ 
+	action: function(e) {
 		e.preventDefault();
-
-		if (cur_dialog){	
-		
-			// const current_doc = $('.data-row.editable-row').parent().attr("data-name");
-			// var d = locals["Pick List Item"][current_doc];
-			let previous = cint(cur_dialog.fields_dict.idx.value) - 1
-			let previous_locations = cur_frm.doc.locations[previous - 1]
-			if (previous_locations){
-				// cur_frm.get_field('items').grid.get_field("item_code").'$input'.focus()
-				// cur_dialog.cancel();
-				// NewV16: v16 dialogs no longer use btn-primary btn-sm; click the open dialog's own primary (Add) button
-				cur_dialog.get_primary_btn().trigger("click")
-				var d = locals[previous_locations.doctype][previous_locations.name];
-				let so_date = d.date || (d.sales_order && locals["Sales Order"] && locals["Sales Order"][d.sales_order] ? locals["Sales Order"][d.sales_order].transaction_date : null) || (cur_frm && cur_frm.doc ? (cur_frm.doc.transaction_date || cur_frm.doc.posting_date) : null) || frappe.datetime.nowdate();
-				select_items({
-					frm:cur_frm,
-					item_code: d.item_code,
-					sales_order: d.sales_order,
-					sales_order_item: d.sales_order_item,
-					so_qty: d.so_qty,
-					company: cur_frm.doc.company,
-					customer: d.customer,
-					date: so_date,
-					delivery_date: d.delivery_date,
-					picked_qty: d.picked_qty,
-					so_real_qty: d.so_real_qty,
-					remaining_to_pick: (d.so_qty - d.picked_qty - (d.delivered_real_qty || 0)),
-					batch_no: d.batch_no,
-					qty: d.qty,
-					packaging_type: d.packing_type,
-					so_picked_percent: d.so_picked_percent,
-					idx: d.idx,
-					conversion_factor: d.conversion_factor || 1.0,
-					uom: d.uom,
-					stock_uom: d.stock_uom
-				});
-			}
-		}
+		move_lot_dialog(cur_dialog, -1);
 	},
 	page: this.page,
-    description: __('Select Lot from warehouse'),
-    ignore_inputs: true,
+	description: __('Previous row in the lot dialog'),
+	ignore_inputs: true,
 });
