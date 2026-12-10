@@ -203,12 +203,16 @@ doctype_list_js = {
 # Permissions evaluated in scripted ways
 
 permission_query_conditions = {
-    "Manufacturing Plan": "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.manufacturing_plan_query"
+    "Manufacturing Plan": "ceramic.ceramic.doctype.manufacturing_plan.manufacturing_plan.manufacturing_plan_query",
+    # a Lead, and its Contact, are only for the Lead Owner (and System Manager)
+    "Lead": "ceramic.ceramic.doc_events.lead.get_permission_query_conditions",
+    "Contact": "ceramic.ceramic.doc_events.contact.get_permission_query_conditions",
 }
-#
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
+
+has_permission = {
+    "Lead": "ceramic.ceramic.doc_events.lead.has_permission",
+    "Contact": "ceramic.ceramic.doc_events.contact.has_permission",
+}
 
 # Document Events
 # ---------------

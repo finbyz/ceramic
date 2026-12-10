@@ -57,3 +57,37 @@ def validate(doc, method):
     """Validate document."""
     validator = ContactValidator()
     validator.validate_contact(doc)
+
+# A Contact linked to a Lead belongs to that Lead's owner: other users do not see it.
+# System Manager sees every Contact. Contacts of Customers, Suppliers or nothing keep their usual permissions.
+ALL_CONTACTS_ROLE = "System Manager"
+
+
+def sees_all_contacts(user):
+    return user == "Administrator" or ALL_CONTACTS_ROLE in frappe.get_roles(user)
+
+
+def get_permission_query_conditions(user=None, doctype=None):
+    user = user or frappe.session.user
+    if sees_all_contacts(user):
+        return ""
+
+    return """not exists (
+        select 1 from `tabDynamic Link` lead_link
+        join `tabLead` lead on lead.name = lead_link.link_name
+        where lead_link.parenttype = 'Contact' and lead_link.parent = `tabContact`.name
+            and lead_link.link_doctype = 'Lead' and ifnull(lead.lead_owner, '') != {user}
+    )""".format(user=frappe.db.escape(user))
+
+
+def has_permission(doc, ptype=None, user=None, debug=False):
+    user = user or frappe.session.user
+    if sees_all_contacts(user):
+        return True
+
+    leads = [d.link_name for d in doc.get("links") or [] if d.link_doctype == "Lead" and d.link_name]
+    if not leads:
+        return True
+
+    owners = frappe.get_all("Lead", filters={"name": ["in", leads]}, pluck="lead_owner")
+    return all(owner == user for owner in owners)
