@@ -58,6 +58,7 @@ def get_address(self):
 			self.shipping_address_name=doc.shipping_address_name
 
 def validate(self, method):
+	validate_sales_order_approved(self)
 	calculate_rate(self)
 	if self._action == "submit":
 		check_rate_qty(self)
@@ -71,8 +72,30 @@ def validate(self, method):
 	calculate_totals(self) 
 	#dm changes
 	# remove_file_url(self)
-	
-	
+
+
+def validate_sales_order_approved(self):
+	"""A Delivery Note can be made only against Sales Orders that are Approved in the Sales Order workflow."""
+	if self.get("is_return"):
+		return
+
+	sales_orders = list({d.against_sales_order for d in self.items if d.get("against_sales_order")})
+	if not sales_orders:
+		return
+
+	not_approved = frappe.get_all(
+		"Sales Order",
+		filters={"name": ["in", sales_orders], "workflow_state": ["!=", "Approved"]},
+		fields=["name", "workflow_state"],
+	)
+	if not_approved:
+		frappe.throw(
+			_("Delivery Note can be created only after the Sales Order is Approved. Not approved: {0}").format(
+				", ".join(f"{frappe.bold(so.name)} ({so.workflow_state or _('no state')})" for so in not_approved)
+			),
+			title=_("Sales Order Not Approved"),
+		)
+
 
 def validate_si_ref(self):
 	if self.si_ref:

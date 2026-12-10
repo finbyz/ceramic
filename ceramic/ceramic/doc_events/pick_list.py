@@ -15,6 +15,10 @@ def before_validate(self, method):
 	fill_sales_order_qty(self)
 	update_remaining_qty(self)
 	set_use_serial_batch_fields(self)
+	# NewV16: core validate checks stock before ceramic's before_submit, so a row with no lot got
+	# "Insufficient Stock" instead of "Select a Lot". Check the lot first when submitting.
+	if self.docstatus == 1 and self.get("_action") == "submit":
+		validate_lot_selected(self)
 
 def fill_sales_order_qty(self):
 	# NewV16: only fills Sales Order Qty when it is 0 on a draft row (core rebuilds rows and drops it)

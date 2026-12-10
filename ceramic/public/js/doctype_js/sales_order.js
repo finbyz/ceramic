@@ -501,6 +501,18 @@ erpnext.utils.update_child_items = function (opts) {
               let item_code = this.get_value();
               if (item_code) {
                 this.grid_row.on_grid_fields_dict.rate.set_value(0);
+                // new row: default Packing Type from the Company, as in the item table
+                let grid_row = this.grid_row;
+                if (!grid_row.doc.packing_type) {
+                  frappe.db.get_value("Company", frm.doc.company, "default_packing_type", (r) => {
+                    if (r && r.default_packing_type && !grid_row.doc.packing_type) {
+                      grid_row.doc.packing_type = r.default_packing_type;
+                      let field = grid_row.on_grid_fields_dict && grid_row.on_grid_fields_dict.packing_type;
+                      if (field) field.set_value(r.default_packing_type);
+                      else grid_row.refresh();
+                    }
+                  });
+                }
               }
             },
           },
@@ -1259,11 +1271,19 @@ cur_frm.set_query("company", function () {
 frappe.ui.form.on("Sales Order", {
   //NewV16: Setup field queries using standard frm.set_query API inside form setup hook
   setup: function (frm) {
-    //NewV16: ERPNext v16 colours the item dot by stock availability. Keep the v15 meaning:
-    // red until the row is fully delivered, green once delivered. Runs after core's setup, so it wins.
-    frm.set_indicator_formatter("item_code", function (doc) {
-      return flt(doc.delivered_qty) >= flt(doc.qty) ? "green" : "red";
-    });
+    // ERPNext's own Create > "Delivery Note" button is added after Ceramic's refresh in v16,
+    // so removing it with a timeout misses it. Skip it here; Ceramic adds its own
+    // "Delivery Note " button (trailing space) only for Approved Sales Orders.
+    if (!frm.__ceramic_skip_core_dn_button) {
+      const core_add_custom_button = frm.add_custom_button.bind(frm);
+      frm.add_custom_button = function (label, click, group) {
+        if (label === __("Delivery Note") && group === __("Create")) {
+          return;
+        }
+        return core_add_custom_button(...arguments);
+      };
+      frm.__ceramic_skip_core_dn_button = true;
+    }
     //NewV16: In Frappe v16, customer_query is in ceramic.controllers.queries
     // frm.set_query("customer", function () {
     //   return {
@@ -2335,14 +2355,15 @@ frappe.ui.form.on("Sales Order", {
     setTimeout(() => {
       frm.remove_custom_button("Delivery Note", "Create");
     }, 10);
-    // if (frm.doc.workflow_state == "Approved") {
+    // Delivery Note only after the Sales Order is approved (also enforced in delivery_note.validate)
+    if (frm.doc.docstatus === 1 && frm.doc.workflow_state == "Approved") {
       if (frm.doc.status !== "Closed" && frm.doc.status !== "On Hold") {
         frm.add_custom_button(
           __("Delivery Note "),
           () => make_delivery_note_based_on_delivery_date(frm),
           __("Create")
         );
-      // }
+      }
     }
     //NewV16: Custom buttons from legacy SalesOrderController moved to standard refresh hook
     if (frm.doc.docstatus === 1) {

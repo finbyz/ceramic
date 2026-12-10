@@ -9,12 +9,39 @@ from frappe.utils import today, cint
 
 def execute(filters=None):
     columns, data = [], []
-    columns = get_columns()
+    filters = frappe._dict(filters or {})
+    columns = get_columns(filters)
     data = get_data(filters)
     return columns, data
 
 
-def get_columns():
+def get_columns(filters=None):
+    filters = filters or frappe._dict()
+    columns = get_base_columns()
+
+    if filters.get("show_customer_group"):
+        idx = next(i for i, c in enumerate(columns) if c["fieldname"] == "item_group") + 1
+        columns.insert(idx, {
+            "fieldname": "customer_group",
+            "label": _("Customer Group"),
+            "fieldtype": "Link",
+            "options": "Customer Group",
+            "width": 150
+        })
+
+    if filters.get("include_manufacturing_plans"):
+        idx = next(i for i, c in enumerate(columns) if c["fieldname"] == "to_manufacture")
+        columns.insert(idx, {
+            "fieldname": "manufacturing_planned_qty",
+            "label": _("Manufacturing Planned Qty"),
+            "fieldtype": "Float",
+            "width": 120
+        })
+
+    return columns
+
+
+def get_base_columns():
     columns = [
         {
             "fieldname": "item_code",
@@ -135,11 +162,16 @@ def get_columns():
 def get_data(filters):
     conditions = get_conditions(filters)
     total_qty_data_conditions = get_conditions_total_qty(filters)
+    # "Show Customer Group" splits each item / packing type row per customer group
+    by_customer_group = bool(filters.get('show_customer_group'))
+    cg_select = ", so.`customer_group` as customer_group" if by_customer_group else ""
+    cg_group = ", so.`customer_group`" if by_customer_group else ""
     data = frappe.db.sql(f"""
         SELECT
             so.lock_picked_qty, soi.`item_code`, SUM(soi.delivered_qty) as delivered_qty, i.`item_name`, i.`item_group`, SUM(soi.`qty`) as `ordered_qty`, SUM(soi.`qty` - soi.delivered_qty) as `pending_qty`,
             SUM(soi.picked_qty - soi.delivered_qty - soi.wastage_qty) as picked_total, SUM(soi.qty - soi.picked_qty) as to_pick,
-            SUM(soi.`picked_qty`) as `picked_qty`, soi.packing_type as packing_type, i.punch_no, COUNT(DISTINCT soi.parent) as so_no
+            SUM(soi.`picked_qty`) as `picked_qty`, soi.packing_type as packing_type, i.punch_no, COUNT(DISTINCT soi.parent) as so_no,
+            SUM(IFNULL(soi.manufacturing_planned_qty, 0)) as manufacturing_planned_qty{cg_select}
         FROM
             `tabSales Order Item` as soi JOIN
             `tabSales Order` as so ON so.`name` = soi.`parent` AND so.`docstatus` = 1 JOIN
@@ -149,13 +181,13 @@ def get_data(filters):
             AND so.docstatus = 1
             AND soi.`qty` != soi.delivered_qty
         GROUP BY
-            soi.`item_code`, soi.packing_type
+            soi.`item_code`, soi.packing_type{cg_group}
     """, as_dict=True)
 
     total_qty_data = frappe.db.sql(f"""
         SELECT
             so.lock_picked_qty, soi.`item_code`, SUM(soi.`qty` - soi.delivered_qty) as `total_pending_qty`, SUM(soi.qty - soi.picked_qty) as total_to_pick,
-            soi.packing_type as packing_type
+            soi.packing_type as packing_type{cg_select}
         FROM
             `tabSales Order Item` as soi JOIN
             `tabSales Order` as so ON so.`name` = soi.`parent` AND so.`docstatus` = 1 JOIN
@@ -165,12 +197,12 @@ def get_data(filters):
             AND so.docstatus = 1
             AND soi.`qty` != soi.delivered_qty
         GROUP BY
-            soi.`item_code`, soi.packing_type
+            soi.`item_code`, soi.packing_type{cg_group}
     """, as_dict=True)
 
     total_qty_data_map = {}
     for row in total_qty_data:
-        total_qty_data_map[row.item_code, row.packing_type] = row
+        total_qty_data_map[row.item_code, row.packing_type, row.get('customer_group')] = row
 
     for item in data:
         actual_qty = frappe.db.sql(f"""
@@ -189,10 +221,15 @@ def get_data(filters):
         item['to_manufacture'] = item['pending_qty'] - \
             item['actual_qty'] if item['pending_qty'] > item['actual_qty'] else 0
 
-        item['total_pending_qty'] = total_qty_data_map[item.item_code,
-                                                       item.packing_type].total_pending_qty
-        item['total_to_pick'] = total_qty_data_map[item.item_code,
-                                                   item.packing_type].total_to_pick
+        if filters.get('include_manufacturing_plans'):
+            # qty already planned in Manufacturing Plans no longer needs to be manufactured
+            item['to_manufacture'] = max(
+                item['to_manufacture'] - (item['manufacturing_planned_qty'] or 0), 0)
+
+        total_row = total_qty_data_map.get(
+            (item.item_code, item.packing_type, item.get('customer_group')))
+        item['total_pending_qty'] = total_row.total_pending_qty if total_row else 0
+        item['total_to_pick'] = total_row.total_to_pick if total_row else 0
         item['product_after_stock'] = item['to_pick'] - item['actual_qty']
         item['to_remaining'] = item['actual_qty'] - item['picked_total']
         view_details_html = f"""
@@ -233,9 +270,24 @@ def get_conditions(filters):
     if filters.get('date'):
         conditions += f" AND so.`delivery_date` <= '{filters.get('date')}'"
 
+    conditions += get_customer_group_condition(filters)
+
+    if filters.get('include_only_locked_so'):
+        conditions += " AND so.`lock_picked_qty` = 1"
+
     conditions += " AND so.status not in ('On Hold', 'Completed' , 'Closed')"
 
     return conditions
+
+
+def get_customer_group_condition(filters):
+    # includes child customer groups of the selected group
+    if not filters.get('customer_group'):
+        return ""
+    lft, rgt = frappe.db.get_value(
+        "Customer Group", filters.get('customer_group'), ["lft", "rgt"]) or (0, 0)
+    return f""" AND so.`customer_group` IN (
+        SELECT name FROM `tabCustomer Group` WHERE lft >= {cint(lft)} AND rgt <= {cint(rgt)})"""
 
 
 def get_conditions_total_qty(filters):
@@ -248,6 +300,8 @@ def get_conditions_total_qty(filters):
 
     if filters.get('item_code'):
         conditions += f" AND soi.`item_code` = '{filters.get('item_code')}'"
+
+    conditions += get_customer_group_condition(filters)
 
     conditions += " AND so.status not in ('On Hold', 'Completed' , 'Closed')"
 

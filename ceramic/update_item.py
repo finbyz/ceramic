@@ -790,6 +790,19 @@ def get_non_group_warehouse_for_new_row(parent, item_code, child_docname="items"
     return None
 
 
+def sync_pick_list_so_qty(so_item, old_qty):
+    """NewV16: keep "Sales Order Qty" on draft and submitted Pick List rows in step with the SO row.
+    Without this they kept the qty from when they were picked, and submitting an old draft wrote
+    that stale qty back onto the Sales Order (pick_list.update_item_so_qty).
+    Remaining Qty is left alone: it is a snapshot from picking and drafts recalculate it on save."""
+    frappe.db.sql(
+        """UPDATE `tabPick List Item`
+        SET so_qty = %(qty)s, so_real_qty = %(real_qty)s
+        WHERE sales_order_item = %(soi)s AND docstatus < 2""",
+        {"qty": flt(so_item.qty), "real_qty": flt(so_item.real_qty), "soi": so_item.name},
+    )
+
+
 @frappe.whitelist()
 def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, child_docname="items", from_js=None):
     data = json.loads(trans_items)
@@ -882,6 +895,8 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
             ["item_name", "item_group", "description", "tile_quality"]
         )
         
+        old_so_qty = flt(child_item.qty)
+
         # Update child item fields
         child_item.qty = flt(d.get("qty"))
         child_item.item_name = item_name
@@ -894,8 +909,8 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
         if d.get("packing_type"):
             # User selected a value in dialog - use that
             child_item.packing_type = d.get("packing_type")
-        elif d.get("packing_type") == "":
-            # User cleared the packing_type in dialog
+        elif d.get("packing_type") == "" and not new_child_flag:
+            # User cleared the packing_type in dialog (new rows fall through to the company default)
             child_item.packing_type = None
         elif not child_item.packing_type and parent_doctype == "Sales Order":
             # No value in dialog and no existing value - try to set default from company
@@ -988,7 +1003,9 @@ def update_child_qty_rate(parent_doctype, trans_items, parent_doctype_name, chil
             child_item.insert()
         else:
             child_item.save()
-        
+            if parent_doctype == "Sales Order" and flt(child_item.qty) != old_so_qty:
+                sync_pick_list_so_qty(child_item, old_so_qty)
+
         # Add comment for changes
         if comment and not new_child_flag:
             comment_doc = frappe.new_doc("Comment")

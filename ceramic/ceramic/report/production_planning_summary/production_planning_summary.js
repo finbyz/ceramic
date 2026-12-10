@@ -71,8 +71,29 @@ frappe.query_reports["Production Planning Summary"] = {
 			options: "Sales Person"
 		},
 		{
+			fieldname:"customer_group",
+			label: __("Customer Group"),
+			fieldtype: "Link",
+			options: "Customer Group"
+		},
+		{
 			fieldname:"show_locked_qty",
 			label: __("Show Locked Qty"),
+			fieldtype: "Check",
+		},
+		{
+			fieldname:"include_manufacturing_plans",
+			label: __("Include Manufacturing Plans"),
+			fieldtype: "Check",
+		},
+		{
+			fieldname:"show_customer_group",
+			label: __("Show Customer Group"),
+			fieldtype: "Check",
+		},
+		{
+			fieldname:"include_only_locked_so",
+			label: __("Include only Locked SO"),
 			fieldtype: "Check",
 		}
 	]
