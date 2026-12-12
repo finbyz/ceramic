@@ -59,12 +59,13 @@ def validate(doc, method):
     validator.validate_contact(doc)
 
 # A Contact linked to a Lead belongs to that Lead's owner: other users do not see it.
-# System Manager sees every Contact. Contacts of Customers, Suppliers or nothing keep their usual permissions.
-ALL_CONTACTS_ROLE = "System Manager"
+# System Manager and Local Admin see every Contact and Lead. Contacts of Customers, Suppliers or nothing keep
+# their usual permissions.
+ALL_CONTACTS_ROLES = {"System Manager", "Local Admin"}
 
 
 def sees_all_contacts(user):
-    return user == "Administrator" or ALL_CONTACTS_ROLE in frappe.get_roles(user)
+    return user == "Administrator" or bool(ALL_CONTACTS_ROLES.intersection(frappe.get_roles(user)))
 
 
 def get_permission_query_conditions(user=None, doctype=None):

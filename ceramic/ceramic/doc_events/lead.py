@@ -24,7 +24,7 @@ def validate_phone(self):
 		if str(len(self.phone)) != '13':
 			frappe.throw("Enter valid number")
 
-# A Lead is only for its Lead Owner; System Manager sees every Lead (see contact.py for the Lead's Contacts)
+# A Lead is only for its Lead Owner; System Manager and Local Admin see every Lead (see contact.py for the Lead's Contacts)
 def get_permission_query_conditions(user=None, doctype=None):
     from ceramic.ceramic.doc_events.contact import sees_all_contacts
 
