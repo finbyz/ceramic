@@ -187,17 +187,28 @@ def validate_item_qty(self):
 			frappe.throw(f"Row {row.idx}: Qty can not be greater than sales order qty {row.so_qty}")
 
 def remove_items_without_batch_no(self):
-	if self.locations:
-		items_with_batch = {item.sales_order_item or item.item_code for item in self.locations if item.batch_no}
-		if not items_with_batch:
-			return
-		valid_locations = []
-		for item in self.locations:
-			key = item.sales_order_item or item.item_code
-			if not item.batch_no and key in items_with_batch:
-				continue
-			valid_locations.append(item)
-		self.locations = valid_locations
+	# NewV16: drop every row that is not picked once at least one row is picked, so blank rows no longer
+	# have to be deleted by hand before submit. A row counts as picked when it has a Picked Qty (lot
+	# dialog) or a Batch chosen in the table. A Pick List where nothing is picked yet keeps its rows, so
+	# lots can still be picked after the first save. Runs before core's submit fills picked_qty.
+	if not self.locations or self.docstatus == 2:
+		return
+	if self.docstatus == 1 and self.get("_action") != "submit":
+		return
+
+	def is_picked(item):
+		return flt(item.picked_qty) or item.batch_no or item.serial_and_batch_bundle
+
+	if not any(is_picked(item) for item in self.locations):
+		return
+
+	valid_locations = [item for item in self.locations if is_picked(item)]
+	if len(valid_locations) == len(self.locations):
+		return
+
+	for idx, item in enumerate(valid_locations, start=1):
+		item.idx = idx
+	self.locations = valid_locations
 
 def update_delivered_percent(self):
 	qty = 0
