@@ -9,7 +9,6 @@ from erpnext.stock.get_item_details import (
     get_batch_qty,
     get_bin_details,
     get_default_bom,
-    get_gross_profit,
     get_item_tax_map,
     get_item_tax_template,
     get_party_item_code,
@@ -21,6 +20,13 @@ from erpnext.stock.get_item_details import (
     validate_item_details,
 )
 from erpnext.accounts.doctype.pricing_rule.pricing_rule import get_pricing_rule_for_item
+
+#NewV16: 'get_gross_profit' was removed from erpnext.stock.get_item_details in later v16 releases; defined locally with the same logic
+def get_gross_profit(out):
+    if out.valuation_rate:
+        out.update({"gross_profit": ((out.base_rate - out.valuation_rate) * out.stock_qty)})
+
+    return out
 
 from ceramic.ceramic.override.stock.batch import get_batch_no
 from six import string_types, iteritems
