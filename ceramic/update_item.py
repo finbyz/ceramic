@@ -787,7 +787,19 @@ def get_non_group_warehouse_for_new_row(parent, item_code, child_docname="items"
         if row.warehouse and not frappe.db.get_value("Warehouse", row.warehouse, "is_group"):
             return row.warehouse
 
-    return None
+    # NewV16: every row is in the group too; use the non-group warehouse under that group that is most often an item default for this company
+    leaf = frappe.db.sql(
+        """SELECT d.default_warehouse
+        FROM `tabItem Default` d
+        JOIN `tabWarehouse` w ON w.name = d.default_warehouse
+        WHERE d.company = %(company)s AND w.parent_warehouse = %(group)s
+            AND w.is_group = 0 AND w.disabled = 0
+        GROUP BY d.default_warehouse
+        ORDER BY COUNT(*) DESC
+        LIMIT 1""",
+        {"company": parent.company, "group": default_warehouse},
+    )
+    return leaf[0][0] if leaf else None
 
 
 def sync_pick_list_so_qty(so_item, old_qty):
