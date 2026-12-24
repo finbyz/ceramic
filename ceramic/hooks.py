@@ -357,6 +357,7 @@ doctype_js = {
     # "Bank Statement Transaction Entry": "public/js/doctype_js/bank_statement_transaction_entry.js",
     "Contact": "public/js/doctype_js/contact.js",
     "Contract": "public/js/doctype_js/contract.js",
+    "Lead": "public/js/doctype_js/lead.js",
 }
 
 doc_events = {
