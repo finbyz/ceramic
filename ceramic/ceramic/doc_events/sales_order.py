@@ -1977,6 +1977,93 @@ def check_verify_mobile_no(self):
 #             "message": f"Error updating quantities: {str(e)}"
 #         }
 
+def apply_delivered_quantities(sales_order):
+    """Set each Sales Order row qty to its delivered qty, remove rows with nothing delivered and
+    recalculate totals. No commit or rollback: callers decide (close_sales_order runs it in the close)."""
+    so = frappe.get_doc("Sales Order", sales_order)
+
+    updated_items = []
+    items_to_remove = []
+    items_to_keep = []
+
+    # 🔁 Process items
+    for item in so.items:
+        delivered = flt(item.delivered_qty)
+
+        if delivered > 0:
+            if flt(item.qty) != delivered:
+                frappe.db.set_value(
+                    "Sales Order Item",
+                    item.name,
+                    "qty",
+                    delivered
+                )
+            updated_items.append(item.name)
+            items_to_keep.append(item.name)
+        else:
+            items_to_remove.append(item.name)
+
+    if not updated_items:
+        frappe.throw(_("❗ Please cancel undelivered Sales Order."))
+
+    # ❌ Delete undelivered items
+    if items_to_remove:
+        frappe.db.sql(
+            f"""
+            DELETE FROM `tabSales Order Item`
+            WHERE name IN ({",".join(["%s"] * len(items_to_remove))})
+            """,
+            tuple(items_to_remove),
+        )
+
+    # 🔢 Recalculate totals
+    total_qty = total_weight = total_picked_qty = 0
+
+    if items_to_keep:
+        result = frappe.db.sql(
+            f"""
+            SELECT
+                SUM(qty),
+                SUM(total_weight),
+                SUM(picked_qty)
+            FROM `tabSales Order Item`
+            WHERE parent = %s
+            AND name IN ({",".join(["%s"] * len(items_to_keep))})
+            """,
+            tuple([sales_order] + items_to_keep),
+        )
+
+        if result and result[0]:
+            total_qty = flt(result[0][0])
+            total_weight = flt(result[0][1])
+            total_picked_qty = flt(result[0][2])
+
+    pending_order_qty = total_qty - total_picked_qty
+    delivered_per = (total_picked_qty / total_qty *
+                     100) if total_qty else 0
+
+    # ✅ Update Sales Order
+    frappe.db.set_value(
+        "Sales Order",
+        sales_order,
+        {
+            "total_qty": total_qty,
+            "total_net_weight": total_weight,
+            "pending_order_qty": pending_order_qty,
+            "per_delivered": delivered_per,
+        },
+    )
+
+    return {
+        "status": "success",
+        "message": _("✅ Delivered quantities updated & undelivered items removed."),
+        "updated_items": len(updated_items),
+        "total_qty": total_qty,
+        "pending_order_qty": pending_order_qty,
+    }
+
+
+
 @frappe.whitelist()
 def update_delivered_quantities(sales_order=None, doc=None, method=None):
     """
@@ -1997,89 +2084,9 @@ def update_delivered_quantities(sales_order=None, doc=None, method=None):
         frappe.throw(_("Sales Order is required"))
 
     try:
-        so = frappe.get_doc("Sales Order", sales_order)
-
-        updated_items = []
-        items_to_remove = []
-        items_to_keep = []
-
-        # 🔁 Process items
-        for item in so.items:
-            delivered = flt(item.delivered_qty)
-
-            if delivered > 0:
-                if flt(item.qty) != delivered:
-                    frappe.db.set_value(
-                        "Sales Order Item",
-                        item.name,
-                        "qty",
-                        delivered
-                    )
-                updated_items.append(item.name)
-                items_to_keep.append(item.name)
-            else:
-                items_to_remove.append(item.name)
-
-        if not updated_items:
-            frappe.throw(_("❗ Please cancel undelivered Sales Order."))
-
-        # ❌ Delete undelivered items
-        if items_to_remove:
-            frappe.db.sql(
-                f"""
-                DELETE FROM `tabSales Order Item`
-                WHERE name IN ({",".join(["%s"] * len(items_to_remove))})
-                """,
-                tuple(items_to_remove),
-            )
-
-        # 🔢 Recalculate totals
-        total_qty = total_weight = total_picked_qty = 0
-
-        if items_to_keep:
-            result = frappe.db.sql(
-                f"""
-                SELECT
-                    SUM(qty),
-                    SUM(total_weight),
-                    SUM(picked_qty)
-                FROM `tabSales Order Item`
-                WHERE parent = %s
-                AND name IN ({",".join(["%s"] * len(items_to_keep))})
-                """,
-                tuple([sales_order] + items_to_keep),
-            )
-
-            if result and result[0]:
-                total_qty = flt(result[0][0])
-                total_weight = flt(result[0][1])
-                total_picked_qty = flt(result[0][2])
-
-        pending_order_qty = total_qty - total_picked_qty
-        delivered_per = (total_picked_qty / total_qty *
-                         100) if total_qty else 0
-
-        # ✅ Update Sales Order
-        frappe.db.set_value(
-            "Sales Order",
-            sales_order,
-            {
-                "total_qty": total_qty,
-                "total_net_weight": total_weight,
-                "pending_order_qty": pending_order_qty,
-                "per_delivered": delivered_per,
-            },
-        )
-
+        result = apply_delivered_quantities(sales_order)
         frappe.db.commit()
-
-        return {
-            "status": "success",
-            "message": _("✅ Delivered quantities updated & undelivered items removed."),
-            "updated_items": len(updated_items),
-            "total_qty": total_qty,
-            "pending_order_qty": pending_order_qty,
-        }
+        return result
 
     except Exception as e:
         frappe.db.rollback()

@@ -324,6 +324,11 @@ override_doctype_class = {
     "Bulk Update": "ceramic.ceramic.override.bulkupdate.CustomBulkUpdate"
 }
 
+# Closing a Sales Order unpicks undelivered qty and sets row qty to delivered qty before the status changes
+extend_doctype_class = {
+    "Sales Order": ["ceramic.ceramic.override.sales_order_close.SalesOrderCloseMixin"],
+}
+
 override_doctype_dashboards = {
     # "Sales Order": "ceramic.ceramic.dashboard.sales_order.get_data",
     "Pick List": "ceramic.ceramic.dashboard.pick_list.get_data",

@@ -1055,49 +1055,13 @@ erpnext.selling.SalesOrderController = class SalesOrderController extends (
   // 	return current_tax_amount;
   // }
   close_sales_order() {
+    // Closing runs on the server (ceramic/override/sales_order_close.py): unpick undelivered qty, set row qty to
+    // delivered qty, then close, in one step. Before, unpick and the qty update ran here as two separate calls.
     let me = this;
-    frappe.call({
-      method: "ceramic.ceramic.doc_events.pick_list.unpick_item",
-      args: {
-        sales_order: me.frm.doc.name,
-      },
-      callback: function (r) {
-        if (r.message) {
-          frappe.msgprint(r.message);
-        }
-      },
-    });
-
-    // 2️⃣ Update delivered quantities & close
-    frappe.call({
-      method:
-        "ceramic.ceramic.doc_events.sales_order.update_delivered_quantities",
-      args: {
-        sales_order: me.frm.doc.name,
-      },
-      freeze: true,
-      freeze_message: __("Updating delivered quantities..."),
-      callback: (r) => {
-        if (r.message && r.message.status === "error") {
-          frappe.msgprint({
-            title: __("Error"),
-            indicator: "red",
-            message: r.message.message,
-          });
-          return;
-        }
-
-        frappe.msgprint({
-          title: __("Success"),
-          indicator: "green",
-          message: r.message.message,
-        });
-
-        // ✅ Correct usage
-        me.frm.cscript.update_status("Close", "Closed");
-        me.frm.reload_doc();
-      },
-    });
+    frappe.confirm(
+      __("Close this Sales Order? Undelivered picked qty is unpicked and each row's qty is set to its delivered qty."),
+      () => me.frm.cscript.update_status("Close", "Closed")
+    );
   }
 
   update_status(label, status) {
