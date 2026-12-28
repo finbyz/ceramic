@@ -509,13 +509,16 @@ SALES_TEAM_FIELD_MAP = (
 @frappe.whitelist()
 def get_sales_persons_from_sales_team(customer, company, primary_customer=None):
     """Sales Head, Regional Sales Manager and Dispatch Person for an invoice, read from the
-    Customer's Sales Team row whose Company matches. Falls back to the Primary Customer's
-    Sales Team. The Customer's own Sales Head / Sales Representative / Dispatch Person
+    Customer's Sales Team row whose Company is the invoice company's Alternate Company
+    (set on the Company master). Falls back to the Primary Customer's Sales Team.
+    A company with no Alternate Company matches its own name, as before.
+    The Customer's own Sales Head / Sales Representative / Dispatch Person
     fields are not used."""
     if not company:
         return {}
 
     company = company.strip()
+    alternate_company = (frappe.db.get_value("Company", company, "alternate_company") or "").strip()
     for party in (customer, primary_customer):
         if not party:
             continue
@@ -526,7 +529,11 @@ def get_sales_persons_from_sales_team(customer, company, primary_customer=None):
             order_by="idx asc",
         )
         for row in rows:
-            if company in ((row.company or "").strip(), (row.company_ or "").strip()):
+            if alternate_company:
+                matched = (row.company or "").strip() == alternate_company
+            else:
+                matched = company in ((row.company or "").strip(), (row.company_ or "").strip())
+            if matched:
                 return {target: row.get(source) for source, target in SALES_TEAM_FIELD_MAP}
     return {}
 
