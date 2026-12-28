@@ -120,8 +120,7 @@ def validate_verify_mobile_no_and_email(self):
 
         if not re.match(pattern, self.verify_mobile_no):
             frappe.throw('Please enter a valid mobile number for the selected country code.')
-    else:
-        frappe.throw('Please enter Verify Mobile No')
+    # Verify Mobile No is optional on submit; the format is checked only when it is filled.
 
     # Validate Email Address
     if self.contact_email:
@@ -679,7 +678,7 @@ def on_submit(self, test):
     validate_credit_note_amount(self)
     contract_status_validate(self)
     credit_limit_exceeded_validation(self)
-    check_verify_mobile_no(self)
+    # check_verify_mobile_no(self)  # Verify Mobile No is no longer mandatory on submit
     # match = re.search(r"-(\d{4})(?:-\d+)?$", self.name)
     # if match:
     #     series_num = match.group(1)
