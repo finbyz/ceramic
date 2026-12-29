@@ -566,8 +566,9 @@ const lot_dialog_target = (frm, row_name, step) => {
 
 // Prev/Next in the lot dialog, and Ctrl+U/Ctrl+D: add this row's lots, then open the row before or after it
 const move_lot_dialog = (dialog, step) => {
-	// a second click while the dialog is still closing would open the next row's dialog twice
-	if (!dialog.is_visible) return;
+	// is_visible is false once the dialog starts closing, display is true once it is fully open. A click while it
+	// closes would open the next row's dialog twice; while it opens, Bootstrap ignores hide() and it would stay open
+	if (!dialog.is_visible || !dialog.display) return;
 	const frm = cur_frm;
 	// chosen before Add, which rewrites the table's rows
 	const target = lot_dialog_target(frm, dialog.row_name, step);
