@@ -212,7 +212,8 @@ ItemSelector = Class.extend({
 
 			var picked_qty = me.values.picked_qty + me.picked_qty
 			var so_qty = flt(me.values.so_qty)
-			if (picked_qty == 0){
+			// no lot picked here: leave the row as it is, also when other Pick Lists already picked part of it
+			if (!flt(me.values.picked_qty)){
 				me.dialog.hide();
 			}
 			else if (so_qty >= picked_qty){
@@ -225,11 +226,12 @@ ItemSelector = Class.extend({
 
 		// Prev/Next: add this row's lots and open the row before or after it in Locations
 		if (me.on_move) {
+			me.dialog.row_name = me.row_name;
 			me.dialog.add_custom_action(__("Prev"), () => me.on_move(me.dialog, -1));
 			me.dialog.add_custom_action(__("Next"), () => me.on_move(me.dialog, 1));
 			const [prev_btn, next_btn] = me.dialog.custom_actions.children().toArray();
-			$(prev_btn).prop("disabled", !me.move_target(me.frm, me.idx, -1));
-			$(next_btn).prop("disabled", !me.move_target(me.frm, me.idx, 1));
+			$(prev_btn).prop("disabled", !me.move_target(me.frm, me.row_name, -1));
+			$(next_btn).prop("disabled", !me.move_target(me.frm, me.row_name, 1));
 		}
 
 		var $package_wrapper = this.get_item_location_wrapper();

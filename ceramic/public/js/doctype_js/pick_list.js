@@ -540,6 +540,7 @@ const open_lot_dialog = (frm, d) => {
 		packaging_type: d.packing_type,
 		so_picked_percent: d.so_picked_percent,
 		idx: d.idx,
+		row_name: d.name,
 		delivered_without_pick: d.so_delivered_without_pick,
 		conversion_factor: d.conversion_factor || 1.0,
 		uom: d.uom,
@@ -549,13 +550,15 @@ const open_lot_dialog = (frm, d) => {
 	});
 };
 
-// the row Prev (step -1) or Next (step 1) goes to from row idx: the nearest one of another Sales Order item,
+// the row Prev (step -1) or Next (step 1) goes to from the row row_name: the nearest one of another Sales Order item,
 // since the dialog already covers every row of its own item
-const lot_dialog_target = (frm, idx, step) => {
+const lot_dialog_target = (frm, row_name, step) => {
 	const rows = frm.doc.locations || [];
-	const current = rows[cint(idx) - 1];
-	if (!current) return null;
-	for (let i = cint(idx) - 1 + step; i >= 0 && i < rows.length; i += step) {
+	// by name, not idx: a saved Pick List can have gaps in its row numbers after rows were removed
+	const at = rows.findIndex((r) => r.name === row_name);
+	if (at === -1) return null;
+	const current = rows[at];
+	for (let i = at + step; i >= 0 && i < rows.length; i += step) {
 		if (rows[i].sales_order_item !== current.sales_order_item) return rows[i];
 	}
 	return null;
@@ -563,9 +566,11 @@ const lot_dialog_target = (frm, idx, step) => {
 
 // Prev/Next in the lot dialog, and Ctrl+U/Ctrl+D: add this row's lots, then open the row before or after it
 const move_lot_dialog = (dialog, step) => {
+	// a second click while the dialog is still closing would open the next row's dialog twice
+	if (!dialog.is_visible) return;
 	const frm = cur_frm;
 	// chosen before Add, which rewrites the table's rows
-	const target = lot_dialog_target(frm, dialog.get_value('idx'), step);
+	const target = lot_dialog_target(frm, dialog.row_name, step);
 	if (!target) return;
 	dialog.get_primary_btn().trigger("click");
 	// Add keeps the dialog open when the picked qty is too high; its message says why, so stay on this row
