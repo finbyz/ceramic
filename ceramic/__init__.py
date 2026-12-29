@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import unicode_literals
 
-__version__ = '0.0.2'
+__version__ = '0.0.3'
 
 #NewV16: Ensure customer_query is attached to erpnext.controllers.queries for backward compatibility
 try:

@@ -1,2 +1,3 @@
 ceramic.patches.fix_unpicked_pick_list_rows
 ceramic.patches.show_lead_all_activities
+ceramic.patches.free_sales_invoice_row_size
