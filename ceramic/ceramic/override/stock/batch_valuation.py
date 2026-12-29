@@ -25,7 +25,7 @@ def get_sle_for_batches(self):
 	from erpnext.stock.utils import get_combine_datetime
 
 	if not self.batchwise_valuation_batches or not has_legacy_batch_ledgers(
-		self.sle.item_code, self.sle.warehouse
+		tuple(sorted(self.batchwise_valuation_batches))
 	):
 		return []
 
@@ -79,7 +79,7 @@ def get_sle_for_batches(self):
 def set_balance_value_from_sl_entries(self) -> None:
 	from erpnext.stock.utils import get_combine_datetime
 
-	if not has_legacy_batch_ledgers(self.sle.item_code, self.sle.warehouse):
+	if not has_legacy_batch_ledgers(tuple(sorted(self.non_batchwise_valuation_batches))):
 		return
 
 	sle = frappe.qb.DocType("Stock Ledger Entry")
