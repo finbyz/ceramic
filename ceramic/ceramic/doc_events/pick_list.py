@@ -549,12 +549,35 @@ def get_pick_list_so(sales_order, item_code, sales_order_item):
 		
 	return pick_list_list
 
+def get_delivered_qty_from_delivery_notes(doc):
+	"""Qty (stock UOM) that submitted Delivery Notes show for a Pick List Item, by either link field."""
+	return flt(frappe.db.sql("""
+		SELECT SUM(stock_qty) FROM `tabDelivery Note Item`
+		WHERE docstatus = 1
+			AND (pick_list_item = %(row)s OR (against_pick_list = %(pick_list)s AND pl_detail = %(row)s))
+	""", {"row": doc.name, "pick_list": doc.parent})[0][0])
+
+def validate_unpick_against_delivery_notes(doc, new_stock_qty):
+	# NewV16: Pick List Item delivered_qty can be lower than what was really delivered (see
+	# delivery_note.set_pick_list_item_link), so check the Delivery Notes before reducing the picked qty.
+	if new_stock_qty >= get_row_picked_qty(doc):
+		return
+	delivered = get_delivered_qty_from_delivery_notes(doc)
+	if new_stock_qty + 0.001 < delivered + flt(doc.wastage_qty):
+		frappe.throw(
+			_("Cannot unpick {0} in Pick List {1}: picked qty would become {2}, but Delivery Notes show {3} delivered.").format(
+				frappe.bold(doc.item_code), frappe.bold(doc.parent), flt(new_stock_qty), delivered
+			),
+			title=_("Already Delivered"),
+		)
+
 def set_picked_row_qty(doc, new_qty):
 	# NewV16: ceramic keeps the picked qty in Pick List Item.qty, but v16 core reads stock_qty and picked_qty
 	# (update_sales_order_item_qty, validate_picked_qty). Changing only qty left the old picked_qty behind, so core
 	# still saw the unpicked qty as picked and blocked a new Pick List with "picking more than required quantity".
 	new_qty = flt(new_qty)
 	stock_qty = new_qty * (flt(doc.conversion_factor) or 1.0)
+	validate_unpick_against_delivery_notes(doc, stock_qty)
 	doc.db_set({"qty": new_qty, "stock_qty": stock_qty, "picked_qty": stock_qty})
 
 def remove_fully_unpicked_row(pick_list_item):

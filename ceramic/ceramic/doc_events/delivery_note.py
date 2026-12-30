@@ -36,6 +36,7 @@ def before_validate(self, method):
 		
 		# if (not item.discounted_rate) and (item.so_detail):
 		# 	item.discounted_rate = frappe.db.get_value("Sales Order Item", item.so_detail, 'discounted_rate')
+	set_pick_list_item_link(self)
 	validate_item_from_so(self)
 	sales_order_list = list(set([x.against_sales_order for x in self.items if x.against_sales_order]))
 
@@ -46,6 +47,20 @@ def before_validate(self, method):
 		so_doc.db_set("customer_name",self.customer_name)
 	
 	update_tax_paid_check_in_taxes(self)
+
+def set_pick_list_item_link(self):
+	# NewV16: ERPNext recalculates Pick List Item delivered_qty from rows linked by pick_list_item only, while
+	# ceramic links by pl_detail. A row with only pl_detail was left out, so its delivered qty was lost on the
+	# next delivery and could then be unpicked. Fill the missing link. Returns are left as they are for now.
+	if self.get("is_return"):
+		return
+	for item in self.items:
+		# against_pick_list is needed too: a duplicated Delivery Note keeps pl_detail but is not made from the Pick List
+		if item.get("against_pick_list") and item.get("pl_detail") and not item.get("pick_list_item"):
+			if frappe.db.exists("Pick List Item", {
+				"name": item.pl_detail, "parent": item.against_pick_list, "item_code": item.item_code
+			}):
+				item.pick_list_item = item.pl_detail
 
 def get_address(self):
     # Dm Changes
